@@ -1,0 +1,14 @@
+# Add a small, manually reviewed list of MedlinePlus diabetes topic URLs.
+# No URLs were present in the initial repository; this list is intentionally empty.
+sources:
+  medlineplus:
+    enabled: true
+    urls:
+      - "https://medlineplus.gov/diabetestype2.html"
+      - "https://medlineplus.gov/diabetes.html"
+      - "https://medlineplus.gov/a1c.html"
+      - "https://medlineplus.gov/druginfo/meds/a696005.html"
+      - "https://medlineplus.gov/ency/article/000494.htm"
+    source_type: authoritative_medical
+    timeout: 20
+    delay: 1
