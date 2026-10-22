@@ -1,2 +1,14 @@
-# Reserved for a later milestone. No runtime behavior is configured.
-{}
+chunking:
+  target_words: 220
+  max_words: 300
+  overlap_words: 40
+  min_words: 40
+  preserve_sections: true
+bm25:
+  default_top_k: 5
+  lowercase: true
+  remove_stopwords: false
+  k1: 1.5
+  b: 0.75
+evaluation:
+  ks: [1, 3, 5]
