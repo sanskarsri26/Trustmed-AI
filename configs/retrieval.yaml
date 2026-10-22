@@ -12,3 +12,14 @@ bm25:
   b: 0.75
 evaluation:
   ks: [1, 3, 5]
+dense:
+  model_name: "sentence-transformers/multi-qa-mpnet-base-cos-v1"
+  default_top_k: 5
+  batch_size: 16
+  device: "cpu"
+  normalize_embeddings: true
+  cache_dir: null  # Uses HF_HOME/default cache; prefer a short path on Windows.
+  revision: "d51b22a1dfa8184e9258074e56e2875e50612dca"  # Fixed public model snapshot.
+cleanup:
+  enabled: true
+  version: "medlineplus-clean-v1"

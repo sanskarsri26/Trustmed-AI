@@ -21,3 +21,7 @@ dist/
 !/data/*/.gitkeep
 
 !/data/eval/dev_retrieval_questions.jsonl
+
+# Local model download cache and generated development reports
+.cache/
+/data/reports/

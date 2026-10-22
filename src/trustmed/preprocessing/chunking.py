@@ -195,7 +195,10 @@ def chunk_document(document: Document, config: ChunkingConfig | None = None) -> 
                     "char_count": len(text),
                     "chunking_version": CHUNKING_VERSION,
                     "content_hash": digest,
-                    "original_document_content_hash": document.content_hash,
+                    "original_document_content_hash": document.metadata.get(
+                        "original_document_content_hash", document.content_hash
+                    ),
+                    "parent_document_content_hash": document.content_hash,
                     "chunking_config": config.model_dump(),
                     "oversized_sentence": word_count(text) > config.max_words,
                 }
