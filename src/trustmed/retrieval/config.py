@@ -1,6 +1,7 @@
 """Validated local chunking, lexical retrieval, and evaluation configuration."""
 
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import Field, model_validator
@@ -42,9 +43,28 @@ class EvaluationConfig(Contract):
         return self
 
 
+class CleanupConfig(Contract):
+    enabled: bool = True
+    version: Literal["medlineplus-clean-v1"] = "medlineplus-clean-v1"
+
+
+class DenseConfig(Contract):
+    model_name: str = Field(
+        default="sentence-transformers/multi-qa-mpnet-base-cos-v1", min_length=1
+    )
+    default_top_k: int = Field(default=5, ge=1)
+    batch_size: int = Field(default=16, ge=1)
+    device: Literal["cpu", "cuda", "auto"] = "cpu"
+    normalize_embeddings: bool = True
+    cache_dir: str | None = None
+    revision: str | None = None
+
+
 class RetrievalConfig(Contract):
     chunking: ChunkingConfig = Field(default_factory=ChunkingConfig)
     bm25: BM25Config = Field(default_factory=BM25Config)
+    dense: DenseConfig = Field(default_factory=DenseConfig)
+    cleanup: CleanupConfig = Field(default_factory=CleanupConfig)
     evaluation: EvaluationConfig = Field(default_factory=EvaluationConfig)
 
 
