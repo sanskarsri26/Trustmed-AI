@@ -1,0 +1,3 @@
+A1C is a blood test that measures average glucose over three months.
+The laboratory reports A1C as a percentage, including values such as 5.7 and 6.5.
+Results are interpreted with clinical context rather than in isolation.

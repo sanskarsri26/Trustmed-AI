@@ -19,3 +19,5 @@ dist/
 *.safetensors
 /data/*/*
 !/data/*/.gitkeep
+
+!/data/eval/dev_retrieval_questions.jsonl
