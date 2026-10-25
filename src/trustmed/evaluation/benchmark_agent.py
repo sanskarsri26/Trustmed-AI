@@ -206,3 +206,30 @@ def run_system(
         )
         predictions.append(result)
     return predictions
+
+
+def retrieval_adapter(retriever: Any) -> Callable[[dict], dict]:
+    """Wrap the existing BM25 or dense retriever without inventing an answer.
+
+    Return full unique-document ranking for the small current corpus. Larger
+    corpora should implement a bounded adapter and report observed RR honestly.
+    """
+    def retrieve(request: dict) -> dict:
+        start = time.perf_counter()
+        results = retriever.search(request["question"], top_k=max(1, len(retriever.chunks)))
+        documents = []
+        evidence = []
+        seen = set()
+        for result in results:
+            if result.evidence is None:
+                continue
+            item = result.evidence
+            evidence.append(item.model_dump(mode="json"))
+            if item.document_id not in seen:
+                seen.add(item.document_id)
+                documents.append(item.document_id)
+        return {"retrieved_document_ids": documents, "evidence": evidence,
+                "evidence_ids": [e["evidence_id"] for e in evidence],
+                "retrieval_ms": (time.perf_counter() - start) * 1000}
+
+    return retrieve
