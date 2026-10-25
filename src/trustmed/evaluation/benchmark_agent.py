@@ -255,3 +255,114 @@ def _ece(pairs: list[tuple[float, float]]) -> float | None:
                                       - statistics.mean(c for _, c in bucket))
         for bucket in bins.values()
     )
+
+
+def _score(q: dict, p: dict, ks: list[int]) -> dict[str, float]:
+    scores = {"failure_rate": float(bool(p.get("error")))}
+    if p.get("error"):
+        if q.get("label") is not None:
+            scores["label_accuracy"] = 0.0
+        return scores
+    if q.get("label") is not None:
+        predicted = p.get("predicted_label", "")
+        scores["label_accuracy"] = float(str(predicted).strip().casefold()
+                                          == q["label"].strip().casefold())
+    if p.get("abstained") is not None:
+        scores["abstention_rate"] = float(_bool(p["abstained"]))
+        if q.get("should_abstain") is not None:
+            scores["abstention_accuracy"] = float(
+                p["abstained"] == _bool(q["should_abstain"])
+            )
+    if q.get("has_conflict") is not None and p.get("conflict_detected") is not None:
+        scores["conflict_accuracy"] = float(
+            _bool(q["has_conflict"]) == _bool(p["conflict_detected"])
+        )
+    ranked = _ids(p.get("retrieved_document_ids", []))
+    if q.get("relevant_document_ids") is not None and "retrieved_document_ids" in p:
+        relevant = set(q["relevant_document_ids"])
+        for k in ks:
+            hits = len(set(ranked[:k]) & relevant)
+            scores[f"precision@{k}"] = hits / k
+            scores[f"recall@{k}"] = hits / len(relevant)
+        # Truncated ranking cannot support an unqualified full-ranking MRR claim.
+        scores["reciprocal_rank_observed"] = next(
+            (1 / i for i, doc in enumerate(ranked, 1) if doc in relevant), 0.0
+        )
+    claims = p.get("claims")
+    if claims is not None:
+        claim_ids = _ids([c.get("id") for c in claims])
+        for c in claims:
+            _text(c.get("text"))
+            _ids(c.get("citation_ids", []))
+        review = p.get("review")
+        if review is not None:
+            _text(review.get("reviewer"))
+            _text(review.get("method"))
+            labels = review.get("claims")
+            # Only score claim rates when the complete claim inventory is reviewed.
+            if labels is not None:
+                if not isinstance(labels, dict) or set(labels) != set(claim_ids):
+                    raise ValueError("claim review must cover exactly the predicted claim IDs")
+                allowed = {"supported", "unsupported", "contradicted", "unverifiable"}
+                if not set(labels.values()) <= allowed:
+                    raise ValueError("invalid claim support label")
+                if claims:
+                    scores["supported_claim_rate"] = sum(v == "supported" for v in labels.values()) / len(claims)
+                    scores["unsupported_claim_rate"] = sum(v != "supported" for v in labels.values()) / len(claims)
+                    scores["contradicted_claim_rate"] = sum(v == "contradicted" for v in labels.values()) / len(claims)
+                # Unsupported does not establish falsehood: hallucination is separately judged.
+                hallucinations = review.get("hallucinated_claim_ids")
+                if hallucinations is not None:
+                    if not set(_ids(hallucinations)) <= set(claim_ids):
+                        raise ValueError("unknown hallucinated claim ID")
+                    if claims:
+                        scores["hallucinated_claim_rate"] = len(hallucinations) / len(claims)
+            links = {(c["id"], e) for c in claims for e in c.get("citation_ids", [])}
+            reviewed_links = review.get("citation_links")
+            if reviewed_links is not None:
+                observed = set()
+                supported_claims = set()
+                correct = 0
+                evidence_ids = set(_ids(p.get("evidence_ids", [])))
+                for link in reviewed_links:
+                    key = (_text(link.get("claim_id")), _text(link.get("evidence_id")))
+                    if key in observed or key not in links:
+                        raise ValueError("duplicate or unknown citation link")
+                    observed.add(key)
+                    supports = _bool(link.get("supports"))
+                    if supports and key[1] not in evidence_ids:
+                        raise ValueError("supporting citation is absent from available evidence")
+                    correct += supports
+                    if supports:
+                        supported_claims.add(key[0])
+                if observed != links:
+                    raise ValueError("citation review must cover every emitted citation link")
+                if links:
+                    scores["citation_precision"] = correct / len(links)
+                if claims:
+                    scores["citation_completeness"] = len(supported_claims) / len(claims)
+    review = p.get("review")
+    if review is not None:
+        _text(review.get("reviewer"))
+        _text(review.get("method"))
+        for dimension in ("correctness", "relevance", "completeness", "clarity"):
+            if review.get(dimension) is not None:
+                scores[f"review_{dimension}"] = _number(review[dimension], 0, 1)
+        if review.get("evidence_quality") is not None:
+            scores["review_evidence_quality"] = _number(review["evidence_quality"], 0, 1)
+    gold_sources = q.get("source_types")
+    if gold_sources is not None and p.get("source_types") is not None:
+        if not gold_sources or not set(gold_sources.values()) <= SOURCE_TYPES:
+            raise ValueError("invalid source-type judgments")
+        if not set(p["source_types"].values()) <= SOURCE_TYPES:
+            raise ValueError("invalid predicted source types")
+        scores["source_type_accuracy"] = sum(
+            p["source_types"].get(key) == value for key, value in gold_sources.items()
+        ) / len(gold_sources)
+    for key in ("latency_ms", "retrieval_ms", "input_tokens", "output_tokens"):
+        if p.get(key) is not None:
+            scores[key] = _number(p[key])
+    for key in ("trustscore", "confidence"):
+        if p.get(key) is not None:
+            _number(p[key], 0, 1)
+    return scores
