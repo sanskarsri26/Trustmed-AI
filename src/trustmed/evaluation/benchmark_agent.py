@@ -47,3 +47,32 @@ def fingerprint(value: Any) -> str:
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False).encode()
     ).hexdigest()
+
+
+def _text(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("expected a nonempty string")
+    return value.strip()
+
+
+def _number(value: Any, low: float = 0, high: float = math.inf) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("expected a finite number")
+    if not math.isfinite(value) or not low <= value <= high:
+        raise ValueError(f"number must be finite and between {low} and {high}")
+    return float(value)
+
+
+def _bool(value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise ValueError("expected a boolean")
+    return value
+
+
+def _ids(values: Any) -> list[str]:
+    if not isinstance(values, list):
+        raise ValueError("expected a list of identifiers")
+    result = [_text(v) for v in values]
+    if len(set(result)) != len(result):
+        raise ValueError("duplicate identifiers")
+    return result
