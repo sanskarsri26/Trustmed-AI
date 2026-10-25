@@ -107,3 +107,49 @@ def validate_questions(questions: list[dict]) -> None:
             _text(value)
         if options and q.get("label") not in options:
             raise ValueError("gold option label is missing from options")
+
+
+def import_benchmark(
+    rows: list[dict], dataset: str, split: str, source: str,
+    *, limit: int | None = None, seed: int = 573,
+) -> list[dict]:
+    """Convert local original-release records; sample by seeded content hash order.
+
+    MedMCQA original JSON uses 1-based cop, not the 0-based HF mirror convention.
+    HealthSearchQA has questions only. No reference answers are manufactured.
+    """
+    if dataset not in DATASETS - {"synthetic"}:
+        raise ValueError("unsupported dataset")
+    converted = []
+    for row in rows:
+        question = _text(row.get("question", row.get("QUESTION")))
+        result = {
+            "id": f"{dataset}:" + fingerprint(question)[:24],
+            "dataset": dataset, "split": split, "source": source,
+            "question": question,
+        }
+        if dataset == "pubmedqa":
+            label = _text(row.get("final_decision")).lower()
+            if label not in {"yes", "no", "maybe"}:
+                raise ValueError("PubMedQA final_decision must be yes/no/maybe")
+            result["label"] = label
+        elif dataset == "medqa":
+            result.update(options=row["options"], label=row["answer_idx"])
+        elif dataset == "medmcqa":
+            cop = row.get("cop")
+            if type(cop) is not int or cop not in range(1, 5):
+                raise ValueError("original MedMCQA cop must be an integer from 1 to 4")
+            if row.get("choice_type", "single") != "single":
+                raise ValueError("only single-answer MedMCQA rows are supported")
+            result.update(
+                options={k: row["op" + k.lower()] for k in "ABCD"}, label="ABCD"[cop - 1]
+            )
+        elif dataset == "curated":
+            result.update({k: v for k, v in row.items() if k not in result})
+        converted.append(result)
+    validate_questions(converted)
+    if limit is not None:
+        if limit < 1 or limit > len(converted):
+            raise ValueError("limit must be positive and no greater than dataset size")
+        converted = sorted(converted, key=lambda q: fingerprint([seed, q["id"]]))[:limit]
+    return converted
