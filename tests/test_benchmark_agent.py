@@ -86,3 +86,23 @@ class BenchmarkAgentTests(unittest.TestCase):
         p["review"]["claims"].pop("c2")
         with self.assertRaises(ValueError):
             self.agent.evaluate([question()], [p])
+
+    def test_empty_claims_do_not_score_perfect_grounding(self):
+        p = prediction()
+        p.update(claims=[], review={"reviewer": "tester", "method": "human", "claims": {}, "citation_links": []})
+        self.assertNotIn("supported_claim_rate", metrics(self.agent.evaluate([question()], [p])))
+
+    def test_calibration_is_for_confidence_not_trustscore(self):
+        p = prediction()
+        p["trustscore"] = 0.99
+        scores = metrics(self.agent.evaluate([question()], [p]))
+        self.assertAlmostEqual(scores["confidence_brier"]["value"], 0.04)
+        self.assertAlmostEqual(scores["confidence_ece_10_bins"]["value"], 0.2)
+        self.assertIsNone(scores["trustscore_evidence_pearson"]["value"])
+
+    def test_numeric_validation(self):
+        for value in [float("nan"), -1, float("inf"), True]:
+            p = prediction()
+            p["latency_ms"] = value
+            with self.assertRaises(ValueError):
+                self.agent.evaluate([question()], [p])
