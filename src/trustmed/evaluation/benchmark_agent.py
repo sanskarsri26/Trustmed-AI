@@ -76,3 +76,34 @@ def _ids(values: Any) -> list[str]:
     if len(set(result)) != len(result):
         raise ValueError("duplicate identifiers")
     return result
+
+
+def validate_questions(questions: list[dict]) -> None:
+    if not questions:
+        raise ValueError("empty benchmark")
+    seen = set()
+    texts = set()
+    for q in questions:
+        key = _text(q.get("id"))
+        normalized = " ".join(_text(q.get("question")).casefold().split())
+        if key in seen or normalized in texts:
+            raise ValueError("duplicate question ID or normalized question text")
+        seen.add(key)
+        texts.add(normalized)
+        if q.get("dataset") not in DATASETS:
+            raise ValueError("unknown benchmark dataset")
+        _text(q.get("split"))
+        _text(q.get("source"))
+        if q.get("relevant_document_ids") is not None:
+            if not _ids(q["relevant_document_ids"]):
+                raise ValueError("use null for absent relevance judgments")
+        if q.get("label") is not None:
+            _text(q["label"])
+        options = q.get("options", {})
+        if not isinstance(options, dict):
+            raise ValueError("options must be an object")
+        for key, value in options.items():
+            _text(key)
+            _text(value)
+        if options and q.get("label") not in options:
+            raise ValueError("gold option label is missing from options")
