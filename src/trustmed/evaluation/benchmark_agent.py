@@ -366,3 +366,21 @@ def _score(q: dict, p: dict, ks: list[int]) -> dict[str, float]:
         if p.get(key) is not None:
             _number(p[key], 0, 1)
     return scores
+
+
+class EvaluationAgent:
+    """Score identical question grids, preserving unscored metrics and failures.
+
+    Each system name identifies one baseline or ablation. Reports group by dataset
+    and split, never pool exam accuracy with consumer-health review ratings.
+    """
+
+    def __init__(self, ks: tuple[int, ...] = (1, 3, 5), seed: int = 573,
+                 bootstrap_samples: int = 1000):
+        if not ks or any(type(k) is not int or k < 1 for k in ks):
+            raise ValueError("cutoffs must be positive integers")
+        if not 0 <= bootstrap_samples <= 10000:
+            raise ValueError("bootstrap_samples must be between 0 and 10000")
+        self.ks = sorted(set(ks))
+        self.seed = seed
+        self.bootstrap_samples = bootstrap_samples
