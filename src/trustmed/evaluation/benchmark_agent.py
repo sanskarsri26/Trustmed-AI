@@ -233,3 +233,12 @@ def retrieval_adapter(retriever: Any) -> Callable[[dict], dict]:
                 "retrieval_ms": (time.perf_counter() - start) * 1000}
 
     return retrieve
+
+
+def _correlation(pairs: list[tuple[float, float]]) -> float | None:
+    if len(pairs) < 2:
+        return None
+    xs, ys = zip(*pairs)
+    mx, my = statistics.mean(xs), statistics.mean(ys)
+    denominator = math.sqrt(sum((x - mx) ** 2 for x in xs) * sum((y - my) ** 2 for y in ys))
+    return sum((x - mx) * (y - my) for x, y in pairs) / denominator if denominator else None
