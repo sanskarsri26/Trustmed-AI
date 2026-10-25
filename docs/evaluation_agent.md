@@ -89,3 +89,62 @@ claim extraction; audit the inventory against the full answer. Do not let a syst
 omit difficult claims from the reviewed list. Use a separate judge and manual checks
 if adding an LLM review workflow. No automatic judge is included here.
 
+## Canonical input formats
+
+Questions JSONL, one record per line:
+
+```json
+{"id":"pubmedqa:example","dataset":"pubmedqa","split":"held_out","source":"release URL and revision","question":"Synthetic research question?","label":"yes","relevant_document_ids":["doc-1"]}
+```
+
+Optional question fields: `options` (label-to-text map), `should_abstain`,
+`has_conflict`, `source_types` (evidence-ID-to-type map). Omit
+`relevant_document_ids` when unjudged; do not invent qrels from retrieved results.
+
+Prediction JSONL:
+
+```json
+{"question_id":"pubmedqa:example","system":"trustmed_full","predicted_label":"yes","answer":"Synthetic answer","retrieved_document_ids":["doc-1"],"evidence_ids":["e1"],"claims":[{"id":"c1","text":"Synthetic claim","citation_ids":["e1"]}],"review":{"reviewer":"blinded-rater-1","method":"human","correctness":1,"evidence_quality":0.8,"claims":{"c1":"supported"},"hallucinated_claim_ids":[],"citation_links":[{"claim_id":"c1","evidence_id":"e1","supports":true}]},"trustscore":0.8,"confidence":0.7,"abstained":false,"latency_ms":100,"input_tokens":50,"output_tokens":10}
+```
+
+Save actual evidence passages and provenance in an `evidence` field for review.
+Citation reviews cover every emitted link, including broken links marked false.
+Supported citation IDs must exist in `evidence_ids`. Claim labels are `supported`,
+`unsupported`, `contradicted`, or `unverifiable`. Provide every question for every
+system. Failures use `{"question_id":"...","system":"...","error":"TimeoutError"}`.
+
+## Commands
+
+From repository root after the normal editable installation:
+
+```sh
+python scripts/evaluate_agent.py import --dataset pubmedqa --format pubmedqa-original --input path/to/ori_pqal.json --split held_out --source "https://github.com/pubmedqa/pubmedqa @ PINNED_REVISION" --limit 100 --seed 573 --output data/eval/pubmedqa_heldout.jsonl
+python scripts/evaluate_agent.py retrieve --questions data/eval/pubmedqa_heldout.jsonl --chunks data/chunks/medlineplus_chunks.jsonl --corpus data/cleaned/medlineplus_documents.jsonl --retriever bm25 --output data/eval/bm25_predictions.jsonl
+python scripts/evaluate_agent.py score --questions data/eval/pubmedqa_heldout.jsonl --predictions data/eval/predictions.jsonl --output data/reports/evaluation.json
+python -m unittest discover -s tests -p test_benchmark_agent.py -v
+```
+
+Import supports JSONL and JSON arrays. Original PubMedQA PMID-keyed JSON uses the
+explicit `pubmedqa-original` format. HealthSearchQA local records need `question`;
+CSV exports must first be converted without changing question wording. The importer
+does not silently download or insert abstracts/gold answers into the corpus.
+Sampling is stable under input reordering and records canonical IDs in the output.
+Never tune on the frozen held-out sample. Output paths must be new and cannot
+overwrite inputs.
+
+For actual existing retrievers, use the Python boundary:
+
+```python
+from trustmed.evaluation.benchmark_agent import EvaluationAgent, retrieval_adapter, run_system
+from trustmed.retrieval.bm25 import BM25Retriever
+
+# questions are canonical benchmark records, chunks are existing typed Chunk objects.
+# corpus contains the original document dictionaries, used for leakage checking.
+predictions = run_system(questions, retrieval_adapter(BM25Retriever(chunks)),
+                         "bm25_retrieval", {"version": "pinned revision"}, corpus)
+report = EvaluationAgent().evaluate(questions, predictions, corpus=corpus)
+```
+
+DenseRetriever can use the same adapter. Full answer-generating systems later
+provide their own callable returning the documented prediction fields. Existing
+13-question title-based development evaluation remains unchanged.
