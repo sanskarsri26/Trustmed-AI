@@ -1,5 +1,8 @@
 # TrustMedAI
 
+Evaluation additions: [benchmark and metrics guide](docs/evaluation_agent.md) and
+[implementation, validation, and delivery record](docs/evaluation_delivery.md).
+
 An evidence-based conversational medical information retrieval research project for
 CSE 573 Semantic Web Mining. Diabetes is the initial domain; the shared ontology is
 general medical.

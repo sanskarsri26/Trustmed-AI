@@ -106,3 +106,35 @@ class BenchmarkAgentTests(unittest.TestCase):
             p["latency_ms"] = value
             with self.assertRaises(ValueError):
                 self.agent.evaluate([question()], [p])
+
+    def test_leakage_and_corpus_mismatch(self):
+        with self.assertRaises(ValueError):
+            check_leakage([question()], [{"text": "Synthetic TEST question alpha!"}])
+        with self.assertRaises(ValueError):
+            check_leakage([question()], [{"text": "unrelated", "metadata": {"evaluation_only": True}}])
+        with self.assertRaises(ValueError):
+            self.agent.evaluate([question()], [prediction()], corpus=[])
+
+    def test_importers_and_original_medmcqa_indexing(self):
+        hs = import_benchmark([{"question": "Synthetic consumer question?"}], "healthsearchqa", "held_out", "fixture")
+        self.assertNotIn("label", hs[0])
+        mc = {"question": "Synthetic exam question?", "cop": 1,
+              "opa": "first", "opb": "second", "opc": "third", "opd": "fourth"}
+        self.assertEqual(import_benchmark([mc], "medmcqa", "dev", "fixture")[0]["label"], "A")
+        mc["cop"] = 0
+        with self.assertRaises(ValueError):
+            import_benchmark([mc], "medmcqa", "dev", "fixture")
+
+    def test_reproducible_reports_and_separate_dataset_groups(self):
+        q2 = question("q2", "Second synthetic question?")
+        p2 = prediction("q2")
+        p2["predicted_label"] = "no"
+        report = self.agent.evaluate([question(), q2], [prediction(), p2])
+        self.assertEqual(report, self.agent.evaluate([question(), q2], [prediction(), p2]))
+        changed = copy.deepcopy(q2)
+        changed["dataset"] = "pubmedqa"
+        self.assertEqual(len(self.agent.evaluate([question(), changed], [prediction(), p2])["groups"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
