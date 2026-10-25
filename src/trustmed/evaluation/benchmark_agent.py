@@ -384,3 +384,89 @@ class EvaluationAgent:
         self.ks = sorted(set(ks))
         self.seed = seed
         self.bootstrap_samples = bootstrap_samples
+
+    def evaluate(self, questions: list[dict], predictions: list[dict],
+                 corpus: list[dict] | None = None) -> dict:
+        validate_questions(questions)
+        if not predictions:
+            raise ValueError("empty prediction set")
+        by_id = {q["id"]: q for q in questions}
+        systems = defaultdict(dict)
+        for p in predictions:
+            system, key = _text(p.get("system")), _text(p.get("question_id"))
+            if key not in by_id or key in systems[system]:
+                raise ValueError("unknown or duplicate system/question prediction")
+            systems[system][key] = p
+        for system, rows in systems.items():
+            if set(rows) != set(by_id):
+                raise ValueError(f"{system}: every question requires a prediction or error record")
+        leakage = check_leakage(questions, corpus) if corpus is not None else {"status": "not_checked"}
+        if corpus is not None:
+            for p in predictions:
+                if p.get("corpus_sha256") != leakage["corpus_sha256"]:
+                    raise ValueError("prediction corpus fingerprint differs or is missing")
+        groups = defaultdict(list)
+        for system, rows in systems.items():
+            for key, p in rows.items():
+                q = by_id[key]
+                scores = _score(q, p, self.ks)
+                groups[(system, q["dataset"], q["split"])].append((q, p, scores))
+        report = []
+        for (system, dataset, split), rows in sorted(groups.items()):
+            buckets = defaultdict(list)
+            confidence_pairs = []
+            trust_pairs = []
+            for q, p, scores in rows:
+                for metric, value in scores.items():
+                    buckets[metric].append(value)
+                if p.get("confidence") is not None and "label_accuracy" in scores and not p.get("error"):
+                    confidence_pairs.append((p["confidence"], scores["label_accuracy"]))
+                if p.get("trustscore") is not None and "review_evidence_quality" in scores:
+                    trust_pairs.append((p["trustscore"], scores["review_evidence_quality"]))
+            metrics = {}
+            for metric, values in sorted(buckets.items()):
+                estimate = statistics.mean(values)
+                ci = None
+                if len(values) > 1 and self.bootstrap_samples:
+                    rng = random.Random(self.seed)
+                    means = sorted(statistics.mean(rng.choices(values, k=len(values)))
+                                   for _ in range(self.bootstrap_samples))
+                    ci = [means[int((len(means) - 1) * 0.025)],
+                          means[int((len(means) - 1) * 0.975)]]
+                metrics[metric] = {"value": estimate, "n": len(values),
+                                   "coverage": len(values) / len(rows), "ci95": ci}
+            metrics["confidence_ece_10_bins"] = {"value": _ece(confidence_pairs), "n": len(confidence_pairs)}
+            metrics["confidence_brier"] = {
+                "value": statistics.mean((p - c) ** 2 for p, c in confidence_pairs) if confidence_pairs else None,
+                "n": len(confidence_pairs),
+            }
+            metrics["trustscore_evidence_pearson"] = {"value": _correlation(trust_pairs), "n": len(trust_pairs)}
+            if "latency_ms" in buckets:
+                timings = sorted(buckets["latency_ms"])
+                metrics["latency_p95_ms"] = {"value": timings[math.ceil(0.95 * len(timings)) - 1], "n": len(timings)}
+            report.append({"system": system, "dataset": dataset, "split": split,
+                           "questions": len(rows), "metrics": metrics})
+        return {
+            "schema_version": 1, "seed": self.seed, "ks": self.ks,
+            "bootstrap_samples": self.bootstrap_samples,
+            "benchmark_sha256": fingerprint(questions), "predictions_sha256": fingerprint(predictions),
+            "run_manifests": {
+                system: [{"question_id": key, "config": p.get("run_config"),
+                          "corpus_sha256": p.get("corpus_sha256")}
+                         for key, p in sorted(rows.items())]
+                for system, rows in sorted(systems.items())
+            },
+            "leakage_check": leakage, "groups": report,
+            "per_question": [
+                {"system": system, "question_id": key, "metrics": _score(by_id[key], p, self.ks)}
+                for system, rows in sorted(systems.items()) for key, p in sorted(rows.items())
+            ],
+            "limitations": [
+                "Unreported metrics are unscored, never assumed to be zero or perfect.",
+                "Review rates depend on reviewer accuracy and complete atomic claim inventories.",
+                "HealthSearchQA supplies no gold answers or retrieval relevance judgments.",
+                "TrustScore measures evidence strength; only confidence is scored as probability of correctness.",
+                "Containment checks cannot establish absence of paraphrase or pretraining leakage.",
+                "Bootstrap intervals describe the evaluated sample, not clinical safety.",
+            ],
+        }
