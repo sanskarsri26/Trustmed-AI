@@ -49,3 +49,40 @@ class BenchmarkAgentTests(unittest.TestCase):
             self.agent.evaluate([question(), question("q2", "Another synthetic question?")], [prediction()])
         with self.assertRaises(ValueError):
             self.agent.evaluate([question()], [prediction(), prediction()])
+
+    def test_failures_count_toward_accuracy(self):
+        q2 = question("q2", "Another synthetic question?")
+        failed = {"system": "example", "question_id": "q2", "error": "TimeoutError"}
+        scores = metrics(self.agent.evaluate([question(), q2], [prediction(), failed]))
+        self.assertEqual(scores["label_accuracy"]["value"], 0.5)
+        self.assertEqual(scores["failure_rate"]["value"], 0.5)
+
+    def test_no_gold_crosses_adapter_boundary_and_errors_are_preserved(self):
+        observed = []
+
+        def adapter(request):
+            observed.append(request)
+            raise RuntimeError("private error text")
+
+        result = run_system([question()], adapter, "base_llm", {"model": "fixture"}, [])
+        self.assertEqual(set(observed[0]), {"question", "options"})
+        self.assertEqual(result[0]["error"], "RuntimeError")
+        self.assertNotIn("private error text", str(result))
+
+    def test_claims_and_citations_have_different_denominators(self):
+        p = prediction()
+        p.update(claims=[{"id": "c1", "text": "Synthetic claim one", "citation_ids": ["e1", "e2"]},
+                         {"id": "c2", "text": "Synthetic claim two", "citation_ids": []}],
+                 evidence_ids=["e1", "e2"], review={"reviewer": "tester", "method": "human",
+                    "claims": {"c1": "supported", "c2": "unverifiable"},
+                    "hallucinated_claim_ids": [],
+                    "citation_links": [{"claim_id": "c1", "evidence_id": "e1", "supports": True},
+                                       {"claim_id": "c1", "evidence_id": "e2", "supports": False}]})
+        scores = metrics(self.agent.evaluate([question()], [p]))
+        self.assertEqual(scores["citation_precision"]["value"], 0.5)
+        self.assertEqual(scores["citation_completeness"]["value"], 0.5)
+        self.assertEqual(scores["unsupported_claim_rate"]["value"], 0.5)
+        self.assertEqual(scores["hallucinated_claim_rate"]["value"], 0)
+        p["review"]["claims"].pop("c2")
+        with self.assertRaises(ValueError):
+            self.agent.evaluate([question()], [p])
