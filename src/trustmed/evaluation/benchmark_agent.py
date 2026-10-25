@@ -153,3 +153,25 @@ def import_benchmark(
             raise ValueError("limit must be positive and no greater than dataset size")
         converted = sorted(converted, key=lambda q: fingerprint([seed, q["id"]]))[:limit]
     return converted
+
+
+def check_leakage(questions: list[dict], corpus: list[dict]) -> dict:
+    """Block benchmark-marked documents and normalized question containment.
+
+    This is a preflight check, not a proof against paraphrase or model pretraining leakage.
+    Gold labels and benchmark contexts must also be excluded by corpus policy.
+    """
+    def normalize(text: str) -> str:
+        return " ".join(re.findall(r"\w+", text.casefold()))
+
+    questions_normalized = [(q["id"], normalize(q["question"])) for q in questions]
+    for document in corpus:
+        meta = document.get("metadata") or {}
+        if meta.get("benchmark_dataset") or meta.get("evaluation_only"):
+            raise ValueError("benchmark-marked material found in retrieval corpus")
+        text = normalize(document.get("raw_text", document.get("text", "")))
+        for key, question in questions_normalized:
+            if question and question in text:
+                raise ValueError(f"potential benchmark leakage: {key}")
+    return {"status": "passed", "method": "normalized_question_containment_and_metadata",
+            "documents_checked": len(corpus), "corpus_sha256": fingerprint(corpus)}
