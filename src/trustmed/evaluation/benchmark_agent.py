@@ -175,3 +175,34 @@ def check_leakage(questions: list[dict], corpus: list[dict]) -> dict:
                 raise ValueError(f"potential benchmark leakage: {key}")
     return {"status": "passed", "method": "normalized_question_containment_and_metadata",
             "documents_checked": len(corpus), "corpus_sha256": fingerprint(corpus)}
+
+
+def run_system(
+    questions: list[dict], adapter: Callable[[dict], dict], system: str, config: dict,
+    corpus: list[dict],
+) -> list[dict]:
+    """Run a caller-supplied pipeline. Adapter gets no gold fields or benchmark context.
+
+    Callable wiring is local Python only; CLI never imports arbitrary plugin strings.
+    All systems should record the same corpus fingerprint and base model config.
+    """
+    validate_questions(questions)
+    leakage = check_leakage(questions, corpus)
+    predictions = []
+    for q in questions:
+        request = {"question": q["question"], "options": dict(q.get("options", {}))}
+        start = time.perf_counter()
+        try:
+            result = adapter(request)
+            if not isinstance(result, dict):
+                raise ValueError("adapter output must be an object")
+            result = dict(result)
+        except Exception as exc:
+            # Keep failed cases in the report, with the exception class, not secret error text.
+            result = {"error": type(exc).__name__}
+        result.update(
+            question_id=q["id"], system=system, latency_ms=(time.perf_counter() - start) * 1000,
+            run_config=dict(config), corpus_sha256=leakage["corpus_sha256"],
+        )
+        predictions.append(result)
+    return predictions
