@@ -242,3 +242,16 @@ def _correlation(pairs: list[tuple[float, float]]) -> float | None:
     mx, my = statistics.mean(xs), statistics.mean(ys)
     denominator = math.sqrt(sum((x - mx) ** 2 for x in xs) * sum((y - my) ** 2 for y in ys))
     return sum((x - mx) * (y - my) for x, y in pairs) / denominator if denominator else None
+
+
+def _ece(pairs: list[tuple[float, float]]) -> float | None:
+    if not pairs:
+        return None
+    bins = defaultdict(list)
+    for probability, correct in pairs:
+        bins[min(int(probability * 10), 9)].append((probability, correct))
+    return sum(
+        len(bucket) / len(pairs) * abs(statistics.mean(p for p, _ in bucket)
+                                      - statistics.mean(c for _, c in bucket))
+        for bucket in bins.values()
+    )
