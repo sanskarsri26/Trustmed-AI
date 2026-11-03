@@ -140,11 +140,36 @@ from trustmed.retrieval.bm25 import BM25Retriever
 
 # questions are canonical benchmark records, chunks are existing typed Chunk objects.
 # corpus contains the original document dictionaries, used for leakage checking.
-predictions = run_system(questions, retrieval_adapter(BM25Retriever(chunks)),
-                         "bm25_retrieval", {"version": "pinned revision"}, corpus)
+predictions = run_system(
+    questions,
+    retrieval_adapter(BM25Retriever(chunks)),
+    "bm25_retrieval",
+    {"version": "pinned revision"},
+    corpus,
+)
 report = EvaluationAgent().evaluate(questions, predictions, corpus=corpus)
 ```
 
 DenseRetriever can use the same adapter. Full answer-generating systems later
 provide their own callable returning the documented prediction fields. Existing
 13-question title-based development evaluation remains unchanged.
+
+
+## Integrated development evaluation (Milestones 10–12)
+
+Exact normalized question containment now returns REVIEW and continues with findings.
+Explicit benchmark metadata and answer-key records/text abort with FAIL. No override
+is provided. PASS/REVIEW counts appear in retrieve/score CLI summaries. This preflight
+cannot prove absence of paraphrase or pretraining leakage.
+
+Use `python scripts/convert_dev_benchmark.py` for a generated canonical view of the
+original title-based questions. The source file remains the single question authority.
+The bridge rejects absent/ambiguous titles and duplicate source document IDs.
+`--retriever hybrid` uses the same prediction adapter as BM25/dense.
+
+Each report group adds `retrieval_views`: total_count, success_count, coverage,
+failure_rate, success_only, and all_queries. Failures or missing retrieval outputs
+contribute zero in all_queries. Old metrics retain eligible-case semantics.
+Section judgments are separately versioned in `dev_retrieval_judgments_v2.jsonl`.
+`python scripts/compare_three.py` runs the real corpus comparison and writes document
+and section reports plus manual top-three diagnostics to local ignored output.

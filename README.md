@@ -9,7 +9,7 @@ general medical.
 
 ## Current status
 
-Implemented through Milestones 7–9: Python src-layout scaffold, shared Pydantic v2
+Implemented through Milestones 7Ã¢â‚¬â€œ9: Python src-layout scaffold, shared Pydantic v2
 contracts, MedlinePlus ingestion, deterministic artifact cleanup, section/sentence
 chunking, independent BM25 and Sentence Transformers dense baselines, and fixed-set
 retrieval comparison with per-query diagnostics. Hybrid retrieval, knowledge graphs,
@@ -223,3 +223,45 @@ The previous uncleaned baseline had 37 chunks and BM25 P@1 0.6923, P@3 0.3590, P
 chunks for both methods, keeping the exact same development questions and judgments.
 This remains a five-document development experiment, not evidence of medical safety or
 benchmark-level generalization. Section-level judgments are not yet implemented.
+
+
+## Milestones 10â€“12: integrated evaluation and hybrid retrieval
+
+The benchmark evaluator is outside the runtime specialist path. BM25, Dense, and
+RRF Hybrid remain independent experimental systems. No LLM generation, TrustScore,
+or KG is implemented. The local five-document corpus does not need ASU Sol.
+
+```text
+MedlinePlus -> raw -> cleanup -> chunks -> BM25 / Dense -> RRF Hybrid
+                                      independent outputs -> benchmark evaluator
+                                             document + section metrics
+                                             coverage + failures + diagnostics
+```
+
+```powershell
+python scripts/convert_dev_benchmark.py
+python scripts/search_hybrid.py --query "What kidney tests are used for people with diabetes?" --top-k 5
+python scripts/compare_three.py
+```
+
+The original 13 questions remain unchanged. `dev_retrieval_judgments_v2.jsonl` adds
+separately versioned section labels. Judgments were chosen from question intent before
+running retrieval: disease cause/symptom/prevention/diagnosis headings, drug indication/
+side-effect/warning headings, and kidney cause/symptom/test headings. A1C stays unjudged
+at section level because it has no section heading. Independent annotation review is
+still needed. Combined section labels split on ` / `; section K counts unique
+(document title, section title) pairs. Empty section judgments are excluded, with
+coverage reported. Document K counts unique document IDs.
+
+Leakage overlap yields visible REVIEW findings and continues. Explicit answer-key or
+benchmark contamination aborts with FAIL. This heuristic does not detect every leak.
+Evaluator groups expose `retrieval_views.success_only` and `all_queries`; the latter
+counts failed or missing retrieval outputs as zero. Existing `metrics` retain their
+eligible-case semantics. RRF defaults: k=60, candidate_k=20; candidate depth grows above
+requested output size when possible, capped to corpus size. Equal fusion scores sort
+by best base rank, then chunk ID. Model scores are never directly added.
+
+
+Measured Milestones 10–12 reports: [engineering](docs/milestones_10_12_engineering.md)
+and [beginner explanation](docs/milestones_10_12_explained.md). Dense remains strongest;
+hybrid improves BM25 but does not beat dense on this fixed development set.

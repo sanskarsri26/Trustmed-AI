@@ -60,9 +60,15 @@ class DenseConfig(Contract):
     revision: str | None = None
 
 
+class HybridConfig(Contract):
+    rrf_k: int = Field(default=60, ge=1)
+    candidate_k: int = Field(default=20, ge=1)
+
+
 class RetrievalConfig(Contract):
     chunking: ChunkingConfig = Field(default_factory=ChunkingConfig)
     bm25: BM25Config = Field(default_factory=BM25Config)
+    hybrid: HybridConfig = Field(default_factory=HybridConfig)
     dense: DenseConfig = Field(default_factory=DenseConfig)
     cleanup: CleanupConfig = Field(default_factory=CleanupConfig)
     evaluation: EvaluationConfig = Field(default_factory=EvaluationConfig)

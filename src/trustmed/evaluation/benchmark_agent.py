@@ -40,7 +40,9 @@ def read_records(path: str | Path) -> list[dict]:
 def write_records(rows: list[dict], path: str | Path) -> None:
     output = Path(path)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text("".join(json.dumps(r, allow_nan=False) + "\n" for r in rows), encoding="utf-8")
+    output.write_text(
+        "".join(json.dumps(r, allow_nan=False) + "\n" for r in rows), encoding="utf-8"
+    )
 
 
 def fingerprint(value: Any) -> str:
@@ -110,8 +112,13 @@ def validate_questions(questions: list[dict]) -> None:
 
 
 def import_benchmark(
-    rows: list[dict], dataset: str, split: str, source: str,
-    *, limit: int | None = None, seed: int = 573,
+    rows: list[dict],
+    dataset: str,
+    split: str,
+    source: str,
+    *,
+    limit: int | None = None,
+    seed: int = 573,
 ) -> list[dict]:
     """Convert local original-release records; sample by seeded content hash order.
 
@@ -125,7 +132,9 @@ def import_benchmark(
         question = _text(row.get("question", row.get("QUESTION")))
         result = {
             "id": f"{dataset}:" + fingerprint(question)[:24],
-            "dataset": dataset, "split": split, "source": source,
+            "dataset": dataset,
+            "split": split,
+            "source": source,
             "question": question,
         }
         if dataset == "pubmedqa":
@@ -141,9 +150,7 @@ def import_benchmark(
                 raise ValueError("original MedMCQA cop must be an integer from 1 to 4")
             if row.get("choice_type", "single") != "single":
                 raise ValueError("only single-answer MedMCQA rows are supported")
-            result.update(
-                options={k: row["op" + k.lower()] for k in "ABCD"}, label="ABCD"[cop - 1]
-            )
+            result.update(options={k: row["op" + k.lower()] for k in "ABCD"}, label="ABCD"[cop - 1])
         elif dataset == "curated":
             result.update({k: v for k, v in row.items() if k not in result})
         converted.append(result)
@@ -161,24 +168,58 @@ def check_leakage(questions: list[dict], corpus: list[dict]) -> dict:
     This is a preflight check, not a proof against paraphrase or model pretraining leakage.
     Gold labels and benchmark contexts must also be excluded by corpus policy.
     """
+
     def normalize(text: str) -> str:
         return " ".join(re.findall(r"\w+", text.casefold()))
 
-    questions_normalized = [(q["id"], normalize(q["question"])) for q in questions]
+    findings = []
     for document in corpus:
         meta = document.get("metadata") or {}
-        if meta.get("benchmark_dataset") or meta.get("evaluation_only"):
-            raise ValueError("benchmark-marked material found in retrieval corpus")
+        raw = document.get("raw_text", document.get("text", ""))
+        if (
+            "question" in document
+            and any(
+                k in document for k in ("answer", "answer_idx", "final_decision", "gold_answer")
+            )
+        ) or re.search(r"(?i)\b(?:benchmark answer key|gold answer|answer key)\s*:", raw):
+            raise ValueError("FAIL: answer-key/benchmark record contamination")
+        if any(
+            meta.get(k)
+            for k in (
+                "benchmark_dataset",
+                "evaluation_only",
+                "answer_key",
+                "gold_answer",
+                "benchmark_rationale",
+            )
+        ):
+            raise ValueError("FAIL: benchmark-marked material found in retrieval corpus")
         text = normalize(document.get("raw_text", document.get("text", "")))
-        for key, question in questions_normalized:
+        for q in questions:
+            question = normalize(q["question"])
             if question and question in text:
-                raise ValueError(f"potential benchmark leakage: {key}")
-    return {"status": "passed", "method": "normalized_question_containment_and_metadata",
-            "documents_checked": len(corpus), "corpus_sha256": fingerprint(corpus)}
+                findings.append(
+                    {
+                        "severity": "REVIEW",
+                        "question_id": q["id"],
+                        "document_id": document.get("document_id"),
+                        "reason": "Exact question overlap; inspect FAQ/source context",
+                    }
+                )
+    return {
+        "status": "REVIEW" if findings else "PASS",
+        "findings": findings,
+        "counts": {"PASS": 0 if findings else 1, "REVIEW": len(findings), "FAIL": 0},
+        "documents_checked": len(corpus),
+        "corpus_sha256": fingerprint(corpus),
+    }
 
 
 def run_system(
-    questions: list[dict], adapter: Callable[[dict], dict], system: str, config: dict,
+    questions: list[dict],
+    adapter: Callable[[dict], dict],
+    system: str,
+    config: dict,
     corpus: list[dict],
 ) -> list[dict]:
     """Run a caller-supplied pipeline. Adapter gets no gold fields or benchmark context.
@@ -201,8 +242,11 @@ def run_system(
             # Keep failed cases in the report, with the exception class, not secret error text.
             result = {"error": type(exc).__name__}
         result.update(
-            question_id=q["id"], system=system, latency_ms=(time.perf_counter() - start) * 1000,
-            run_config=dict(config), corpus_sha256=leakage["corpus_sha256"],
+            question_id=q["id"],
+            system=system,
+            latency_ms=(time.perf_counter() - start) * 1000,
+            run_config=dict(config),
+            corpus_sha256=leakage["corpus_sha256"],
         )
         predictions.append(result)
     return predictions
@@ -214,6 +258,7 @@ def retrieval_adapter(retriever: Any) -> Callable[[dict], dict]:
     Return full unique-document ranking for the small current corpus. Larger
     corpora should implement a bounded adapter and report observed RR honestly.
     """
+
     def retrieve(request: dict) -> dict:
         start = time.perf_counter()
         results = retriever.search(request["question"], top_k=max(1, len(retriever.chunks)))
@@ -228,9 +273,12 @@ def retrieval_adapter(retriever: Any) -> Callable[[dict], dict]:
             if item.document_id not in seen:
                 seen.add(item.document_id)
                 documents.append(item.document_id)
-        return {"retrieved_document_ids": documents, "evidence": evidence,
-                "evidence_ids": [e["evidence_id"] for e in evidence],
-                "retrieval_ms": (time.perf_counter() - start) * 1000}
+        return {
+            "retrieved_document_ids": documents,
+            "evidence": evidence,
+            "evidence_ids": [e["evidence_id"] for e in evidence],
+            "retrieval_ms": (time.perf_counter() - start) * 1000,
+        }
 
     return retrieve
 
@@ -251,8 +299,9 @@ def _ece(pairs: list[tuple[float, float]]) -> float | None:
     for probability, correct in pairs:
         bins[min(int(probability * 10), 9)].append((probability, correct))
     return sum(
-        len(bucket) / len(pairs) * abs(statistics.mean(p for p, _ in bucket)
-                                      - statistics.mean(c for _, c in bucket))
+        len(bucket)
+        / len(pairs)
+        * abs(statistics.mean(p for p, _ in bucket) - statistics.mean(c for _, c in bucket))
         for bucket in bins.values()
     )
 
@@ -265,14 +314,13 @@ def _score(q: dict, p: dict, ks: list[int]) -> dict[str, float]:
         return scores
     if q.get("label") is not None:
         predicted = p.get("predicted_label", "")
-        scores["label_accuracy"] = float(str(predicted).strip().casefold()
-                                          == q["label"].strip().casefold())
+        scores["label_accuracy"] = float(
+            str(predicted).strip().casefold() == q["label"].strip().casefold()
+        )
     if p.get("abstained") is not None:
         scores["abstention_rate"] = float(_bool(p["abstained"]))
         if q.get("should_abstain") is not None:
-            scores["abstention_accuracy"] = float(
-                p["abstained"] == _bool(q["should_abstain"])
-            )
+            scores["abstention_accuracy"] = float(p["abstained"] == _bool(q["should_abstain"]))
     if q.get("has_conflict") is not None and p.get("conflict_detected") is not None:
         scores["conflict_accuracy"] = float(
             _bool(q["has_conflict"]) == _bool(p["conflict_detected"])
@@ -307,9 +355,15 @@ def _score(q: dict, p: dict, ks: list[int]) -> dict[str, float]:
                 if not set(labels.values()) <= allowed:
                     raise ValueError("invalid claim support label")
                 if claims:
-                    scores["supported_claim_rate"] = sum(v == "supported" for v in labels.values()) / len(claims)
-                    scores["unsupported_claim_rate"] = sum(v != "supported" for v in labels.values()) / len(claims)
-                    scores["contradicted_claim_rate"] = sum(v == "contradicted" for v in labels.values()) / len(claims)
+                    scores["supported_claim_rate"] = sum(
+                        v == "supported" for v in labels.values()
+                    ) / len(claims)
+                    scores["unsupported_claim_rate"] = sum(
+                        v != "supported" for v in labels.values()
+                    ) / len(claims)
+                    scores["contradicted_claim_rate"] = sum(
+                        v == "contradicted" for v in labels.values()
+                    ) / len(claims)
                 # Unsupported does not establish falsehood: hallucination is separately judged.
                 hallucinations = review.get("hallucinated_claim_ids")
                 if hallucinations is not None:
@@ -375,8 +429,9 @@ class EvaluationAgent:
     and split, never pool exam accuracy with consumer-health review ratings.
     """
 
-    def __init__(self, ks: tuple[int, ...] = (1, 3, 5), seed: int = 573,
-                 bootstrap_samples: int = 1000):
+    def __init__(
+        self, ks: tuple[int, ...] = (1, 3, 5), seed: int = 573, bootstrap_samples: int = 1000
+    ):
         if not ks or any(type(k) is not int or k < 1 for k in ks):
             raise ValueError("cutoffs must be positive integers")
         if not 0 <= bootstrap_samples <= 10000:
@@ -385,8 +440,9 @@ class EvaluationAgent:
         self.seed = seed
         self.bootstrap_samples = bootstrap_samples
 
-    def evaluate(self, questions: list[dict], predictions: list[dict],
-                 corpus: list[dict] | None = None) -> dict:
+    def evaluate(
+        self, questions: list[dict], predictions: list[dict], corpus: list[dict] | None = None
+    ) -> dict:
         validate_questions(questions)
         if not predictions:
             raise ValueError("empty prediction set")
@@ -400,7 +456,9 @@ class EvaluationAgent:
         for system, rows in systems.items():
             if set(rows) != set(by_id):
                 raise ValueError(f"{system}: every question requires a prediction or error record")
-        leakage = check_leakage(questions, corpus) if corpus is not None else {"status": "not_checked"}
+        leakage = (
+            check_leakage(questions, corpus) if corpus is not None else {"status": "not_checked"}
+        )
         if corpus is not None:
             for p in predictions:
                 if p.get("corpus_sha256") != leakage["corpus_sha256"]:
@@ -419,7 +477,11 @@ class EvaluationAgent:
             for q, p, scores in rows:
                 for metric, value in scores.items():
                     buckets[metric].append(value)
-                if p.get("confidence") is not None and "label_accuracy" in scores and not p.get("error"):
+                if (
+                    p.get("confidence") is not None
+                    and "label_accuracy" in scores
+                    and not p.get("error")
+                ):
                     confidence_pairs.append((p["confidence"], scores["label_accuracy"]))
                 if p.get("trustscore") is not None and "review_evidence_quality" in scores:
                     trust_pairs.append((p["trustscore"], scores["review_evidence_quality"]))
@@ -429,43 +491,110 @@ class EvaluationAgent:
                 ci = None
                 if len(values) > 1 and self.bootstrap_samples:
                     rng = random.Random(self.seed)
-                    means = sorted(statistics.mean(rng.choices(values, k=len(values)))
-                                   for _ in range(self.bootstrap_samples))
-                    ci = [means[int((len(means) - 1) * 0.025)],
-                          means[int((len(means) - 1) * 0.975)]]
-                metrics[metric] = {"value": estimate, "n": len(values),
-                                   "coverage": len(values) / len(rows), "ci95": ci}
-            metrics["confidence_ece_10_bins"] = {"value": _ece(confidence_pairs), "n": len(confidence_pairs)}
-            metrics["confidence_brier"] = {
-                "value": statistics.mean((p - c) ** 2 for p, c in confidence_pairs) if confidence_pairs else None,
+                    means = sorted(
+                        statistics.mean(rng.choices(values, k=len(values)))
+                        for _ in range(self.bootstrap_samples)
+                    )
+                    ci = [
+                        means[int((len(means) - 1) * 0.025)],
+                        means[int((len(means) - 1) * 0.975)],
+                    ]
+                metrics[metric] = {
+                    "value": estimate,
+                    "n": len(values),
+                    "coverage": len(values) / len(rows),
+                    "ci95": ci,
+                }
+            metrics["confidence_ece_10_bins"] = {
+                "value": _ece(confidence_pairs),
                 "n": len(confidence_pairs),
             }
-            metrics["trustscore_evidence_pearson"] = {"value": _correlation(trust_pairs), "n": len(trust_pairs)}
+            metrics["confidence_brier"] = {
+                "value": statistics.mean((p - c) ** 2 for p, c in confidence_pairs)
+                if confidence_pairs
+                else None,
+                "n": len(confidence_pairs),
+            }
+            metrics["trustscore_evidence_pearson"] = {
+                "value": _correlation(trust_pairs),
+                "n": len(trust_pairs),
+            }
             if "latency_ms" in buckets:
                 timings = sorted(buckets["latency_ms"])
-                metrics["latency_p95_ms"] = {"value": timings[math.ceil(0.95 * len(timings)) - 1], "n": len(timings)}
-            report.append({"system": system, "dataset": dataset, "split": split,
-                           "questions": len(rows), "metrics": metrics})
+                metrics["latency_p95_ms"] = {
+                    "value": timings[math.ceil(0.95 * len(timings)) - 1],
+                    "n": len(timings),
+                }
+            judged = [
+                (q, p, scores)
+                for q, p, scores in rows
+                if q.get("relevant_document_ids") is not None
+            ]
+            success = [
+                scores
+                for q, p, scores in judged
+                if not p.get("error") and "retrieved_document_ids" in p
+            ]
+            retrieval_names = (
+                [f"precision@{k}" for k in self.ks]
+                + [f"recall@{k}" for k in self.ks]
+                + ["reciprocal_rank_observed"]
+            )
+            views = {
+                "total_count": len(judged),
+                "success_count": len(success),
+                "coverage": len(success) / len(judged) if judged else None,
+                "failure_rate": sum(bool(p.get("error")) for q, p, _ in judged) / len(judged)
+                if judged
+                else None,
+                "success_only": {},
+                "all_queries": {},
+            }
+            for name in retrieval_names:
+                values = [scores[name] for scores in success if name in scores]
+                views["success_only"][name] = statistics.mean(values) if values else None
+                views["all_queries"][name] = sum(values) / len(judged) if judged else None
+            report.append(
+                {
+                    "system": system,
+                    "dataset": dataset,
+                    "split": split,
+                    "questions": len(rows),
+                    "metrics": metrics,
+                    "retrieval_views": views,
+                }
+            )
         return {
-            "schema_version": 1, "seed": self.seed, "ks": self.ks,
+            "schema_version": 1,
+            "seed": self.seed,
+            "ks": self.ks,
             "bootstrap_samples": self.bootstrap_samples,
-            "benchmark_sha256": fingerprint(questions), "predictions_sha256": fingerprint(predictions),
+            "benchmark_sha256": fingerprint(questions),
+            "predictions_sha256": fingerprint(predictions),
             "run_manifests": {
-                system: [{"question_id": key, "config": p.get("run_config"),
-                          "corpus_sha256": p.get("corpus_sha256")}
-                         for key, p in sorted(rows.items())]
+                system: [
+                    {
+                        "question_id": key,
+                        "config": p.get("run_config"),
+                        "corpus_sha256": p.get("corpus_sha256"),
+                    }
+                    for key, p in sorted(rows.items())
+                ]
                 for system, rows in sorted(systems.items())
             },
-            "leakage_check": leakage, "groups": report,
+            "leakage_check": leakage,
+            "groups": report,
             "per_question": [
                 {"system": system, "question_id": key, "metrics": _score(by_id[key], p, self.ks)}
-                for system, rows in sorted(systems.items()) for key, p in sorted(rows.items())
+                for system, rows in sorted(systems.items())
+                for key, p in sorted(rows.items())
             ],
             "limitations": [
                 "Unreported metrics are unscored, never assumed to be zero or perfect.",
                 "Review rates depend on reviewer accuracy and complete atomic claim inventories.",
                 "HealthSearchQA supplies no gold answers or retrieval relevance judgments.",
-                "TrustScore measures evidence strength; only confidence is scored as probability of correctness.",
+                "TrustScore measures evidence strength; "
+                "only confidence is scored as probability of correctness.",
                 "Containment checks cannot establish absence of paraphrase or pretraining leakage.",
                 "Bootstrap intervals describe the evaluated sample, not clinical safety.",
             ],
