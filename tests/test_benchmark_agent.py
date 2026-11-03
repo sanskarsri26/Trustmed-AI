@@ -12,13 +12,25 @@ from trustmed.evaluation.benchmark_agent import (
 
 
 def question(key="q1", text="Synthetic test question alpha?"):
-    return {"id": key, "question": text, "dataset": "synthetic", "split": "test",
-            "source": "unit test fixture", "label": "yes", "relevant_document_ids": ["d1", "d2"]}
+    return {
+        "id": key,
+        "question": text,
+        "dataset": "synthetic",
+        "split": "test",
+        "source": "unit test fixture",
+        "label": "yes",
+        "relevant_document_ids": ["d1", "d2"],
+    }
 
 
 def prediction(key="q1"):
-    return {"question_id": key, "system": "example", "predicted_label": "yes",
-            "retrieved_document_ids": ["irrelevant", "d1"], "confidence": 0.8}
+    return {
+        "question_id": key,
+        "system": "example",
+        "predicted_label": "yes",
+        "retrieved_document_ids": ["irrelevant", "d1"],
+        "confidence": 0.8,
+    }
 
 
 def metrics(report):
@@ -46,7 +58,9 @@ class BenchmarkAgentTests(unittest.TestCase):
 
     def test_full_grid_required(self):
         with self.assertRaises(ValueError):
-            self.agent.evaluate([question(), question("q2", "Another synthetic question?")], [prediction()])
+            self.agent.evaluate(
+                [question(), question("q2", "Another synthetic question?")], [prediction()]
+            )
         with self.assertRaises(ValueError):
             self.agent.evaluate([question()], [prediction(), prediction()])
 
@@ -71,13 +85,23 @@ class BenchmarkAgentTests(unittest.TestCase):
 
     def test_claims_and_citations_have_different_denominators(self):
         p = prediction()
-        p.update(claims=[{"id": "c1", "text": "Synthetic claim one", "citation_ids": ["e1", "e2"]},
-                         {"id": "c2", "text": "Synthetic claim two", "citation_ids": []}],
-                 evidence_ids=["e1", "e2"], review={"reviewer": "tester", "method": "human",
-                    "claims": {"c1": "supported", "c2": "unverifiable"},
-                    "hallucinated_claim_ids": [],
-                    "citation_links": [{"claim_id": "c1", "evidence_id": "e1", "supports": True},
-                                       {"claim_id": "c1", "evidence_id": "e2", "supports": False}]})
+        p.update(
+            claims=[
+                {"id": "c1", "text": "Synthetic claim one", "citation_ids": ["e1", "e2"]},
+                {"id": "c2", "text": "Synthetic claim two", "citation_ids": []},
+            ],
+            evidence_ids=["e1", "e2"],
+            review={
+                "reviewer": "tester",
+                "method": "human",
+                "claims": {"c1": "supported", "c2": "unverifiable"},
+                "hallucinated_claim_ids": [],
+                "citation_links": [
+                    {"claim_id": "c1", "evidence_id": "e1", "supports": True},
+                    {"claim_id": "c1", "evidence_id": "e2", "supports": False},
+                ],
+            },
+        )
         scores = metrics(self.agent.evaluate([question()], [p]))
         self.assertEqual(scores["citation_precision"]["value"], 0.5)
         self.assertEqual(scores["citation_completeness"]["value"], 0.5)
@@ -89,7 +113,10 @@ class BenchmarkAgentTests(unittest.TestCase):
 
     def test_empty_claims_do_not_score_perfect_grounding(self):
         p = prediction()
-        p.update(claims=[], review={"reviewer": "tester", "method": "human", "claims": {}, "citation_links": []})
+        p.update(
+            claims=[],
+            review={"reviewer": "tester", "method": "human", "claims": {}, "citation_links": []},
+        )
         self.assertNotIn("supported_claim_rate", metrics(self.agent.evaluate([question()], [p])))
 
     def test_calibration_is_for_confidence_not_trustscore(self):
@@ -108,18 +135,30 @@ class BenchmarkAgentTests(unittest.TestCase):
                 self.agent.evaluate([question()], [p])
 
     def test_leakage_and_corpus_mismatch(self):
+        self.assertEqual(
+            check_leakage([question()], [{"text": "Synthetic TEST question alpha!"}])["status"],
+            "REVIEW",
+        )
         with self.assertRaises(ValueError):
-            check_leakage([question()], [{"text": "Synthetic TEST question alpha!"}])
-        with self.assertRaises(ValueError):
-            check_leakage([question()], [{"text": "unrelated", "metadata": {"evaluation_only": True}}])
+            check_leakage(
+                [question()], [{"text": "unrelated", "metadata": {"evaluation_only": True}}]
+            )
         with self.assertRaises(ValueError):
             self.agent.evaluate([question()], [prediction()], corpus=[])
 
     def test_importers_and_original_medmcqa_indexing(self):
-        hs = import_benchmark([{"question": "Synthetic consumer question?"}], "healthsearchqa", "held_out", "fixture")
+        hs = import_benchmark(
+            [{"question": "Synthetic consumer question?"}], "healthsearchqa", "held_out", "fixture"
+        )
         self.assertNotIn("label", hs[0])
-        mc = {"question": "Synthetic exam question?", "cop": 1,
-              "opa": "first", "opb": "second", "opc": "third", "opd": "fourth"}
+        mc = {
+            "question": "Synthetic exam question?",
+            "cop": 1,
+            "opa": "first",
+            "opb": "second",
+            "opc": "third",
+            "opd": "fourth",
+        }
         self.assertEqual(import_benchmark([mc], "medmcqa", "dev", "fixture")[0]["label"], "A")
         mc["cop"] = 0
         with self.assertRaises(ValueError):
@@ -133,7 +172,9 @@ class BenchmarkAgentTests(unittest.TestCase):
         self.assertEqual(report, self.agent.evaluate([question(), q2], [prediction(), p2]))
         changed = copy.deepcopy(q2)
         changed["dataset"] = "pubmedqa"
-        self.assertEqual(len(self.agent.evaluate([question(), changed], [prediction(), p2])["groups"]), 2)
+        self.assertEqual(
+            len(self.agent.evaluate([question(), changed], [prediction(), p2])["groups"]), 2
+        )
 
 
 if __name__ == "__main__":

@@ -23,3 +23,7 @@ dense:
 cleanup:
   enabled: true
   version: "medlineplus-clean-v1"
+
+hybrid:
+  rrf_k: 60
+  candidate_k: 20

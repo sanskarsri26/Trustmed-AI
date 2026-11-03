@@ -25,3 +25,5 @@ dist/
 # Local model download cache and generated development reports
 .cache/
 /data/reports/
+
+!/data/eval/dev_retrieval_judgments_v2.jsonl
