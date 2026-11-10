@@ -40,7 +40,7 @@ class SentenceTransformerEncoder:
         )
         self.info = {
             "model_name": config.model_name,
-            "resolved_revision": getattr(model_config, "_commit_hash", None),
+            "resolved_revision": getattr(model_config, "_commit_hash", None) or config.revision,
             "device": str(self.model.device),
             "max_seq_length": self.model.max_seq_length,
             "embedding_dimension": dimension(),

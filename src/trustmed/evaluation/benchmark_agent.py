@@ -17,7 +17,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Callable
 
-DATASETS = {"healthsearchqa", "pubmedqa", "medqa", "medmcqa", "curated", "synthetic"}
+DATASETS = {"healthsearchqa", "pubmedqa", "medqa", "medmcqa", "nfcorpus", "curated", "synthetic"}
 SOURCE_TYPES = {"authoritative_medical", "patient_experience"}
 
 
@@ -99,6 +99,14 @@ def validate_questions(questions: list[dict]) -> None:
         if q.get("relevant_document_ids") is not None:
             if not _ids(q["relevant_document_ids"]):
                 raise ValueError("use null for absent relevance judgments")
+        if q.get("relevance_grades") is not None:
+            grades = q["relevance_grades"]
+            if not isinstance(grades, dict) or not grades:
+                raise ValueError("relevance grades must be a nonempty document-ID map")
+            if any(type(grade) is not int or grade < 1 for grade in grades.values()):
+                raise ValueError("relevance grades must be positive integers")
+            if {_text(key) for key in grades} != set(q.get("relevant_document_ids") or []):
+                raise ValueError("relevance grades must match relevant document IDs")
         if q.get("label") is not None:
             _text(q["label"])
         options = q.get("options", {})
@@ -173,6 +181,14 @@ def check_leakage(questions: list[dict], corpus: list[dict]) -> dict:
         return " ".join(re.findall(r"\w+", text.casefold()))
 
     findings = []
+    normalized_questions = [
+        (q["id"], normalized)
+        for q in questions
+        if (
+            (len((normalized := normalize(q["question"]))) >= 20 and len(normalized.split()) >= 4)
+            or (q["question"].rstrip().endswith("?") and len(normalized.split()) >= 3)
+        )
+    ]
     for document in corpus:
         meta = document.get("metadata") or {}
         raw = document.get("raw_text", document.get("text", ""))
@@ -195,13 +211,12 @@ def check_leakage(questions: list[dict], corpus: list[dict]) -> dict:
         ):
             raise ValueError("FAIL: benchmark-marked material found in retrieval corpus")
         text = normalize(document.get("raw_text", document.get("text", "")))
-        for q in questions:
-            question = normalize(q["question"])
+        for question_id, question in normalized_questions:
             if question and question in text:
                 findings.append(
                     {
                         "severity": "REVIEW",
-                        "question_id": q["id"],
+                        "question_id": question_id,
                         "document_id": document.get("document_id"),
                         "reason": "Exact question overlap; inspect FAQ/source context",
                     }
@@ -252,16 +267,24 @@ def run_system(
     return predictions
 
 
-def retrieval_adapter(retriever: Any) -> Callable[[dict], dict]:
+def retrieval_adapter(
+    retriever: Any, *, max_chunks: int | None = None, evidence_limit: int | None = None
+) -> Callable[[dict], dict]:
     """Wrap the existing BM25 or dense retriever without inventing an answer.
 
     Return full unique-document ranking for the small current corpus. Larger
     corpora should implement a bounded adapter and report observed RR honestly.
     """
 
+    if max_chunks is not None and max_chunks < 1:
+        raise ValueError("max_chunks must be positive")
+    if evidence_limit is not None and evidence_limit < 0:
+        raise ValueError("evidence_limit must be nonnegative")
+
     def retrieve(request: dict) -> dict:
         start = time.perf_counter()
-        results = retriever.search(request["question"], top_k=max(1, len(retriever.chunks)))
+        depth = min(len(retriever.chunks), max_chunks or len(retriever.chunks))
+        results = retriever.search(request["question"], top_k=max(1, depth))
         documents = []
         evidence = []
         seen = set()
@@ -269,7 +292,8 @@ def retrieval_adapter(retriever: Any) -> Callable[[dict], dict]:
             if result.evidence is None:
                 continue
             item = result.evidence
-            evidence.append(item.model_dump(mode="json"))
+            if evidence_limit is None or len(evidence) < evidence_limit:
+                evidence.append(item.model_dump(mode="json"))
             if item.document_id not in seen:
                 seen.add(item.document_id)
                 documents.append(item.document_id)
@@ -277,6 +301,7 @@ def retrieval_adapter(retriever: Any) -> Callable[[dict], dict]:
             "retrieved_document_ids": documents,
             "evidence": evidence,
             "evidence_ids": [e["evidence_id"] for e in evidence],
+            "ranking_depth_chunks": depth,
             "retrieval_ms": (time.perf_counter() - start) * 1000,
         }
 
@@ -306,13 +331,13 @@ def _ece(pairs: list[tuple[float, float]]) -> float | None:
     )
 
 
-def _score(q: dict, p: dict, ks: list[int]) -> dict[str, float]:
+def _score(q: dict, p: dict, ks: list[int], *, label_enabled: bool = True) -> dict[str, float]:
     scores = {"failure_rate": float(bool(p.get("error")))}
     if p.get("error"):
-        if q.get("label") is not None:
+        if label_enabled and q.get("label") is not None:
             scores["label_accuracy"] = 0.0
         return scores
-    if q.get("label") is not None:
+    if label_enabled and q.get("label") is not None:
         predicted = p.get("predicted_label", "")
         scores["label_accuracy"] = float(
             str(predicted).strip().casefold() == q["label"].strip().casefold()
@@ -332,6 +357,20 @@ def _score(q: dict, p: dict, ks: list[int]) -> dict[str, float]:
             hits = len(set(ranked[:k]) & relevant)
             scores[f"precision@{k}"] = hits / k
             scores[f"recall@{k}"] = hits / len(relevant)
+            scores[f"hit@{k}"] = float(hits > 0)
+            correct = 0
+            precision_sum = 0.0
+            for rank, document_id in enumerate(ranked[:k], 1):
+                if document_id in relevant:
+                    correct += 1
+                    precision_sum += correct / rank
+            scores[f"map@{k}"] = precision_sum / min(k, len(relevant))
+            grades = q.get("relevance_grades") or {key: 1 for key in relevant}
+            gains = [2 ** grades.get(document_id, 0) - 1 for document_id in ranked[:k]]
+            dcg = sum(gain / math.log2(rank + 1) for rank, gain in enumerate(gains, 1))
+            ideal = sorted((2**grade - 1 for grade in grades.values()), reverse=True)[:k]
+            idcg = sum(gain / math.log2(rank + 1) for rank, gain in enumerate(ideal, 1))
+            scores[f"ndcg@{k}"] = dcg / idcg
         # Truncated ranking cannot support an unqualified full-ranking MRR claim.
         scores["reciprocal_rank_observed"] = next(
             (1 / i for i, doc in enumerate(ranked, 1) if doc in relevant), 0.0
@@ -456,6 +495,17 @@ class EvaluationAgent:
         for system, rows in systems.items():
             if set(rows) != set(by_id):
                 raise ValueError(f"{system}: every question requires a prediction or error record")
+        label_enabled = {
+            system: any(
+                "predicted_label" in row
+                or (
+                    isinstance(row.get("run_config"), dict)
+                    and row["run_config"].get("task") in {"answer", "classification"}
+                )
+                for row in rows.values()
+            )
+            for system, rows in systems.items()
+        }
         leakage = (
             check_leakage(questions, corpus) if corpus is not None else {"status": "not_checked"}
         )
@@ -467,7 +517,7 @@ class EvaluationAgent:
         for system, rows in systems.items():
             for key, p in rows.items():
                 q = by_id[key]
-                scores = _score(q, p, self.ks)
+                scores = _score(q, p, self.ks, label_enabled=label_enabled[system])
                 groups[(system, q["dataset"], q["split"])].append((q, p, scores))
         report = []
         for (system, dataset, split), rows in sorted(groups.items()):
@@ -538,6 +588,9 @@ class EvaluationAgent:
             retrieval_names = (
                 [f"precision@{k}" for k in self.ks]
                 + [f"recall@{k}" for k in self.ks]
+                + [f"hit@{k}" for k in self.ks]
+                + [f"map@{k}" for k in self.ks]
+                + [f"ndcg@{k}" for k in self.ks]
                 + ["reciprocal_rank_observed"]
             )
             views = {
@@ -585,7 +638,11 @@ class EvaluationAgent:
             "leakage_check": leakage,
             "groups": report,
             "per_question": [
-                {"system": system, "question_id": key, "metrics": _score(by_id[key], p, self.ks)}
+                {
+                    "system": system,
+                    "question_id": key,
+                    "metrics": _score(by_id[key], p, self.ks, label_enabled=label_enabled[system]),
+                }
                 for system, rows in sorted(systems.items())
                 for key, p in sorted(rows.items())
             ],

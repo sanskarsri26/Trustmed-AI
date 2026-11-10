@@ -1,6 +1,7 @@
 # Stage 1: authoritative corpus and frozen evaluation workflow
 
-This workflow uses the cleanup and chunking tools from the Milestones 4–12 baseline (6524835). The development questions and judgments come from that baseline.
+This workflow uses the repository's cleanup and chunking tools. The development questions
+and judgments come from the Milestones 4–12 baseline (`6524835`).
 
 ## Corpus
 

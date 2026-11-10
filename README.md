@@ -1,16 +1,24 @@
 # TrustMedAI
 
+Evaluation additions: [benchmark and metrics guide](docs/evaluation_agent.md) and
+[implementation, validation, and delivery record](docs/evaluation_delivery.md).
+For a fresh corpus and scored retrieval run, see the
+[retrieval benchmark command](docs/run_retrieval_benchmark.md).
+For the external held-out biomedical retrieval test, see the
+[NFCorpus benchmark guide](docs/nfcorpus_benchmark.md) and
+[measured test run](docs/nfcorpus_run_2026_11_10.md).
+
 An evidence-based conversational medical information retrieval research project for
 CSE 573 Semantic Web Mining. Diabetes is the initial domain; the shared ontology is
 general medical.
 
 ## Current status
 
-Implemented: Python schemas, bounded ingestion from MedlinePlus/CDC/DailyMed,
-frozen evaluation releases, BM25, Dense and Hybrid retrieval over Chunk JSONL,
-and verified loading of Sol-generated corpus vectors. The cleanup and chunking
-tools are available in the Milestones 4–12 baseline at commit `6524835`.
-Knowledge graph, agents, TrustScore, and answer generation are not implemented.
+TrustMedAI supports bounded ingestion from MedlinePlus, CDC, and DailyMed, followed by
+deterministic cleanup and section-aware chunking. BM25, Dense, and RRF Hybrid retrieval
+support the frozen development evaluation. The project also includes a checksum-verified
+NFCorpus test split with graded relevance metrics, verified reuse of Sol-generated
+vectors, and optional PostgreSQL storage.
 
 ## Architecture principles
 
@@ -26,18 +34,35 @@ Knowledge graph, agents, TrustScore, and answer generation are not implemented.
 Run from the repository root with Python 3.11 or newer:
 
 ```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+# A short environment path avoids PyTorch's Windows MAX_PATH installation failure.
+$trustmedEnv = Join-Path $env:TEMP 'tm789-env'
+py -3.13 -m venv $trustmedEnv
+& (Join-Path $trustmedEnv 'Scripts\Activate.ps1')
 python -m pip install -e ".[dev]"
-python -m pytest
+python -m pytest --basetemp "$env:TEMP\trustmed-pytest-$([guid]::NewGuid().ToString('N'))"
 python -m ruff check .
 python -m ruff format --check .
 ```
 
-If activation is restricted, use `.\.venv\Scripts\python.exe` in place of `python`.
-The example uses an installed Python 3.13; select another installed 3.11+ version if needed.
-`.env.example` documents that no secrets are needed; `.env` and generated data are ignored.
-Small saved HTML fixtures remain source controlled.
+If activation is restricted, invoke `& (Join-Path $trustmedEnv 'Scripts\python.exe')`
+in place of `python`. Python 3.13 is the tested version; select another installed 3.11+
+version if needed. The short environment above is temporary and can be recreated.
+The repository-local `.venv` used in earlier milestones still supports the lightweight
+tests, but installing PyTorch there hit a Windows path-length error; dense validation
+uses the short environment. No global packages or system settings were changed.
+
+The first real dense run downloads one public model; subsequent runs reuse its local
+weight cache. Inference runs locally. Keep the cache outside this deeply nested
+OneDrive checkout, for example:
+
+```powershell
+$env:HF_HOME = Join-Path $env:TEMP 'tm789-hf'
+```
+
+`dense.cache_dir: null` respects the library cache defaults/`HF_HOME`. An explicit short
+cache directory can also be configured. Downloaded weights are not an embedding index.
+Ordinary tests inject a fake encoder and never download a model. `.env` and generated
+data are ignored; small fixtures and the fixed development questions are tracked.
 
 ## MedlinePlus ingestion
 
@@ -92,3 +117,180 @@ search commands, and results against the frozen development questions.
 See [PostgreSQL setup, import and parity](docs/postgresql_persistence.md) for the
 Compose service, Alembic migration, verified backfill, and database-backed retrieval.
 File mode and the external Sol vector artifacts remain supported.
+
+
+## Cleanup, independent retrievers, and comparison
+
+Current data flow:
+
+```text
+MedlinePlus URL -> HTTP ingestion -> raw Document
+                                      |
+                              deterministic cleanup
+                                      |
+                                cleaned Document
+                                      |
+                           section-aware Chunk[]
+                              /             \
+                           BM25        Dense embeddings
+                              \             /
+                            RetrievalResult[]
+                                      |
+                    same 13 questions -> metrics + diagnostics
+```
+
+Run these from the repository root after editable installation:
+
+```powershell
+python scripts/clean_documents.py --input data/raw/medlineplus_documents.jsonl --output data/cleaned/medlineplus_documents.jsonl
+python scripts/chunk_documents.py --input data/cleaned/medlineplus_documents.jsonl --output data/chunks/medlineplus_chunks.jsonl --config configs/retrieval.yaml
+python scripts/build_bm25.py --chunks data/chunks/medlineplus_chunks.jsonl
+python scripts/search_bm25.py --chunks data/chunks/medlineplus_chunks.jsonl --query "What are symptoms of type 2 diabetes?" --top-k 5
+python scripts/evaluate_bm25.py --chunks data/chunks/medlineplus_chunks.jsonl --questions data/eval/dev_retrieval_questions.jsonl --top-k 5 --show-failures
+# Real-model integration/manual command (downloads weights on first use):
+python scripts/search_dense.py --chunks data/chunks/medlineplus_chunks.jsonl --query "What does an A1C test measure?" --top-k 5
+python scripts/compare_retrievers.py --chunks data/chunks/medlineplus_chunks.jsonl --questions data/eval/dev_retrieval_questions.jsonl --top-k 5 --output data/reports/bm25_dense_comparison.json
+```
+
+The optional build command validates chunks and builds an ephemeral index; it saves no
+index artifact. Search and evaluation rebuild the tiny index in memory. The pipeline CLIs
+accept `--config configs/retrieval.yaml`. Chunking also accepts a positive `--limit`;
+input and output must be different paths. JSONL validation errors identify the line.
+Chunk output is overwritten, so use another output path when comparing configurations.
+
+Chunking defaults to target/max/min sizes of 220/300/40 words with up to 40 overlap
+words. Documents at or below the maximum stay whole. Longer documents use conservative
+question headings, short standalone title lines, common medical heading hints, and
+uppercase subheadings. Small neighboring sections may be combined without moving their
+headings. Oversized sections pack whole sentences, repeat their heading, and overlap
+only complete trailing sentences within the same section and available size budget.
+Overlap is a cap rather than a guarantee: a sentence longer than its budget is omitted
+from overlap. Small final groups are merged or rebalanced where size permits. An
+indivisible oversized sentence is retained intact and flagged in metadata; there is no
+arbitrary character slicing. The sentence splitter is heuristic, not a biomedical NLP
+model. Stored wording, case, qualifiers, units, and numbers are retained.
+
+Chunk IDs hash document ID, ordinal, and normalized text hash. Chunk metadata includes
+section labels, counts, algorithm version, configuration, text hash, and parent content
+hash, alongside copied document metadata. Schema provenance fields are copied unchanged.
+Merged short sections have combined labels; unheaded chunks use null section titles.
+
+BM25 uses Okapi term-frequency/length normalization (k1=1.5, b=0.75) and positive IDF
+`log(1 + (N - df + 0.5)/(df + 0.5))`. Query terms are unique. Tokens use Unicode NFKC,
+configurable lowercase and optional minimal stopwords (off by default), retaining
+alphanumeric terms and decimal/slash measurements such as A1C, 6.5, and 130/80.
+Passages are never token-normalized in storage. Only positive-scoring chunks are
+returned; unknown or empty queries can return no results. Ties sort by chunk ID.
+Retrieval results contain the original query, rank, score, section metadata, and a
+citable EvidenceItem copied from the source chunk. Preview text is capped at 240
+characters and unsupported legacy Windows console characters are escaped.
+
+The source-controlled 13-question JSONL file is a manually specified development set,
+not a benchmark or a clinical validation set. Judgments follow the requested five
+article titles and were fixed before retrieval runs. Section hints are descriptive and
+not required for credit. Title comparisons ignore case and repeated whitespace.
+Evaluation retrieves all matching chunks and ranks unique document titles by their
+first chunk occurrence. K counts unique documents, whereas the search CLI shows chunk
+ranks and can return several chunks from one document. Duplicate titles would be
+indistinguishable in this small title-based judgment scheme.
+
+Precision@K is relevant unique documents divided by K (including unfilled slots);
+Recall@K divides by the number of judged relevant documents. MRR averages the reciprocal
+rank of the first relevant document over the full document ranking, with zero for no
+match. Scores are macro-averaged over questions. Missing judged corpus titles, duplicate
+question IDs, and empty evaluation sets are errors. With only five documents, Recall@5
+is an easy ceiling and must not be treated as evidence of section-level precision.
+
+
+## Conservative cleanup and dense model
+
+Cleanup uses NFC and an explicit map of recognizable UTF-8 mojibake (including the
+registered trademark and en-dash artifacts), then normalizes whitespace. It removes
+anchored MedlinePlus breadcrumb/URL prefixes, a narrow drug title/pronunciation preamble,
+and contiguous duplicated heading-only navigation menus only when every menu heading
+appears again later in the article. It retains actual warnings, instructions, thresholds,
+qualifiers, units, references, and section headings. It does not summarize or paraphrase.
+The version is `medlineplus-clean-v1`; `cleanup.enabled: false` bypasses cleanup.
+
+Cleaned documents keep their source IDs, timestamps, title, URL, source type, and metadata.
+`content_hash` describes cleaned text; metadata records the original hash, cleaned hash,
+cleanup version, and applied rules. Chunks carry both the original raw document hash and
+the immediate parent (cleaned) hash. Raw files are never overwritten by the cleanup CLI.
+Repeated cleanup is idempotent, including its metadata.
+
+Dense retrieval uses one configured model:
+[`sentence-transformers/multi-qa-mpnet-base-cos-v1`](https://huggingface.co/sentence-transformers/multi-qa-mpnet-base-cos-v1).
+It produces 768-dimensional semantic-search vectors. Corpus text uses `encode_document()`;
+queries use `encode_query()`, following
+[Sentence Transformers retrieval guidance](https://www.sbert.net/docs/sentence_transformer/usage/usage.html).
+This model does not need distinct query/document prompts; the API boundary remains useful
+for future model choices. Batch size defaults to 16 and device to CPU. `cuda` and `auto`
+are supported; an explicit unavailable CUDA request is an error. Model revision can be
+pinned using `dense.revision`; comparison reports record the resolved revision and runtime
+package versions. No remote model code is trusted.
+
+Dense retrieval can build an in-memory matrix from chunk text or load verified Sol vectors.
+Query vectors are compared against that matrix using cosine similarity, including when model-side
+normalization is disabled. Ties sort by chunk ID. Invalid/zero/non-finite vectors are
+errors, and empty corpora or blank queries return no results without downloading a model.
+Dense similarity is a ranking score, not a probability or a medical correctness score.
+Unlike BM25, dense search returns nearest neighbors even for queries with weak relevance;
+there is no relevance threshold calibrated on this tiny set.
+
+## Validation reports
+
+See [Report A: engineering results](docs/milestones_7_9_engineering.md) and
+[Report B: beginner-friendly explanation](docs/milestones_7_9_explained.md) for the measured
+comparison and manual top-three results. The generated JSON report includes all 13
+per-query diagnoses, winner counts, model/configuration details, and corpus/question
+hashes. Add repeatable `--inspect-query "..."` flags to compare extra manual queries
+without adding them to the scored dataset. Per-query winners use first relevant
+*document* rank, with `Neither` when both lack a hit. Top-three previews use *chunk* ranks.
+
+The previous uncleaned baseline had 37 chunks and BM25 P@1 0.6923, P@3 0.3590, P@5
+0.2154, R@1 0.6538, R@3/R@5 1.0, and MRR 0.8462. Cleanup is evaluated on regenerated
+chunks for both methods, keeping the exact same development questions and judgments.
+This remains a five-document development experiment, not evidence of medical safety or
+benchmark-level generalization. Section-level judgments are not yet implemented.
+
+
+## Milestones 10â€“12: integrated evaluation and hybrid retrieval
+
+The benchmark evaluator is outside the runtime specialist path. BM25, Dense, and
+RRF Hybrid remain independent experimental systems. No LLM generation, TrustScore,
+or KG is implemented. The local five-document corpus does not need ASU Sol.
+
+```text
+MedlinePlus -> raw -> cleanup -> chunks -> BM25 / Dense -> RRF Hybrid
+                                      independent outputs -> benchmark evaluator
+                                             document + section metrics
+                                             coverage + failures + diagnostics
+```
+
+```powershell
+python scripts/convert_dev_benchmark.py
+python scripts/search_hybrid.py --query "What kidney tests are used for people with diabetes?" --top-k 5
+python scripts/compare_three.py
+```
+
+The original 13 questions remain unchanged. `dev_retrieval_judgments_v2.jsonl` adds
+separately versioned section labels. Judgments were chosen from question intent before
+running retrieval: disease cause/symptom/prevention/diagnosis headings, drug indication/
+side-effect/warning headings, and kidney cause/symptom/test headings. A1C stays unjudged
+at section level because it has no section heading. Independent annotation review is
+still needed. Combined section labels split on ` / `; section K counts unique
+(document title, section title) pairs. Empty section judgments are excluded, with
+coverage reported. Document K counts unique document IDs.
+
+Leakage overlap yields visible REVIEW findings and continues. Explicit answer-key or
+benchmark contamination aborts with FAIL. This heuristic does not detect every leak.
+Evaluator groups expose `retrieval_views.success_only` and `all_queries`; the latter
+counts failed or missing retrieval outputs as zero. Existing `metrics` retain their
+eligible-case semantics. RRF defaults: k=60, candidate_k=20; candidate depth grows above
+requested output size when possible, capped to corpus size. Equal fusion scores sort
+by best base rank, then chunk ID. Model scores are never directly added.
+
+
+Measured Milestones 10–12 reports: [engineering](docs/milestones_10_12_engineering.md)
+and [beginner explanation](docs/milestones_10_12_explained.md). Dense remains strongest;
+hybrid improves BM25 but does not beat dense on this fixed development set.
