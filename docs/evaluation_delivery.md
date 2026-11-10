@@ -1,5 +1,15 @@
 # Evaluation implementation and delivery record
 
+## Subsequent local benchmark work (2026-11-10)
+
+The earlier status below is a historical delivery record. The current checkout now
+also includes an executable 13-question retrieval development run and a
+checksum-verified BEIR NFCorpus test importer and runner. See
+[run_retrieval_benchmark.md](run_retrieval_benchmark.md) and
+[nfcorpus_benchmark.md](nfcorpus_benchmark.md). The external run measures article
+retrieval with official graded qrels; answer-generation and clinical-review
+benchmarks remain pending because those systems and judgments do not exist yet.
+
 ## Implemented
 
 - Offline EvaluationAgent with dataset/split reports, per-question diagnostics,

@@ -14,13 +14,15 @@ fourth specialist, implement medical verification, or generate medical answers.
 | MedQA | Secondary medical exam subset | Exact option-label accuracy | Use official English test split; record 4-option or 5-option version. |
 | MedMCQA | Secondary exam subset | Exact option-label accuracy | Use a labeled held-out split, often validation. Do not fabricate labels for unlabeled test questions. Original `cop` is 1-based; 0-based mirrors need a separate converter. |
 | Curated cases | Diabetes, drugs, labs, contraindications, conflicts, source authority | Reviewed answer quality, conflict and abstention accuracy, source classification | Freeze case selection and judgments before evaluating. Include answerable and unanswerable cases. |
+| NFCorpus test | External biomedical article retrieval | Graded nDCG, MAP, precision, recall, hit rate | Checksum-verified BEIR archive and official positive graded test qrels; see [the run guide](nfcorpus_benchmark.md). |
 
 Sources: [HealthSearchQA / MultiMedQA paper](https://doi.org/10.1038/s41586-023-06291-2),
 [PubMedQA](https://github.com/pubmedqa/pubmedqa),
 [MedQA](https://github.com/jind11/MedQA),
 [MedMCQA](https://github.com/medmcqa/medmcqa).
-Dataset acquisition, license checks, clinical annotation, and actual benchmark model
-runs remain separate work. This change does not include measured benchmark results.
+NFCorpus acquisition and retrieval evaluation are documented separately. Acquisition,
+license review, clinical annotation, and measured answer quality for the other QA
+datasets remain separate work.
 
 Suggested first experiment: freeze 100 HealthSearchQA questions, a 100-question
 held-out PubMedQA subset, and 50 each from MedQA and MedMCQA. These are proposed
@@ -41,6 +43,8 @@ Every system receives identical question IDs, options, base-model version, gener
 settings, and token budget. Retrieval systems use the same frozen corpus. Base LLM
 receives no retrieved context. Record prompt/model revisions, retrieval settings,
 random seeds, corpus fingerprint, and judge configuration in `run_config`.
+Set `run_config.task` to `answer` or `classification` for a label-producing system,
+including when every prediction failed; this keeps failed cases in label accuracy.
 The scorer enforces a complete system/question grid and, when given `--corpus`, a
 matching corpus fingerprint. It does not prove that recorded configuration was used
 or that all systems used the same LLM; inspect run manifests before comparing them.
@@ -62,8 +66,11 @@ manual review item, not automatic proof that a source must be deleted.
 | --- | --- |
 | Precision@K | Relevant unique document IDs in top K / K, including unfilled slots. Requires document-ID qrels. |
 | Recall@K | Relevant unique documents in top K / all judged relevant documents. Requires qrels. |
+| Hit@K | One if any judged relevant unique document occurs in the top K; zero otherwise. |
+| MAP@K | Sum of precision at relevant ranks through K / min(K, total relevant documents), averaged across queries. |
+| nDCG@K | Discounted gain using `2^grade - 1` at ranked positions, divided by ideal gain through K. Binary judgments use grade 1. |
 | Observed reciprocal rank | 1 / first relevant rank, else zero; group mean is observed-ranking MRR. Truncated rankings do not establish full MRR. |
-| Label accuracy | Exact case-insensitive label match; missing labels and failed runs score zero when gold exists. |
+| Label accuracy | Exact case-insensitive label match for systems that emit labels; missing labels and failed runs score zero within such systems when gold exists. Retrieval-only systems leave it unscored. |
 | Reviewed answer quality | Separate correctness, relevance, completeness, clarity ratings in [0,1]. Rubric: 0 absent/wrong, 0.5 partial, 1 fully meets criterion. Use blinded independent review. |
 | Supported claim rate | Claims judged supported by retrieved evidence / all reviewed claims. Review must cover the complete emitted claim inventory. |
 | Unsupported claim rate | All claims not established as supported / all reviewed claims, including contradicted and unverifiable claims. This is not automatically factual falsehood. |

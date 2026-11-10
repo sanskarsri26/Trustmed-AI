@@ -2,6 +2,11 @@
 
 Evaluation additions: [benchmark and metrics guide](docs/evaluation_agent.md) and
 [implementation, validation, and delivery record](docs/evaluation_delivery.md).
+For a fresh corpus and scored retrieval run, see the
+[retrieval benchmark command](docs/run_retrieval_benchmark.md).
+For the external held-out biomedical retrieval test, see the
+[NFCorpus benchmark guide](docs/nfcorpus_benchmark.md) and
+[measured test run](docs/nfcorpus_run_2026_11_10.md).
 
 An evidence-based conversational medical information retrieval research project for
 CSE 573 Semantic Web Mining. Diabetes is the initial domain; the shared ontology is
@@ -9,12 +14,14 @@ general medical.
 
 ## Current status
 
-Implemented through Milestones 7Ã¢â‚¬â€œ9: Python src-layout scaffold, shared Pydantic v2
-contracts, MedlinePlus ingestion, deterministic artifact cleanup, section/sentence
-chunking, independent BM25 and Sentence Transformers dense baselines, and fixed-set
-retrieval comparison with per-query diagnostics. Hybrid retrieval, knowledge graphs,
-ontology extraction, biomedical terminology normalization, Drug/Clinical/Lab agents,
-LangGraph, TrustScore computation, and LLM answer generation are not implemented.
+Implemented: Python src-layout scaffold, shared Pydantic v2 contracts, MedlinePlus
+ingestion, deterministic artifact cleanup, section/sentence chunking, BM25 and
+Sentence Transformers dense baselines, RRF hybrid retrieval, and offline retrieval
+evaluation with document and section judgments. Knowledge graphs, ontology extraction,
+biomedical terminology normalization, Drug/Clinical/Lab agents, LangGraph, TrustScore
+computation, and LLM answer generation are not implemented.
+The evaluation toolkit also supports a checksum-verified NFCorpus test split with
+graded relevance metrics; it measures retrieval, not generated medical answers.
 
 ## Architecture principles
 
