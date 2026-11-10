@@ -1,5 +1,5 @@
 # Add a small, manually reviewed list of MedlinePlus diabetes topic URLs.
-# No URLs were present in the initial repository; this list is intentionally empty.
+# The legacy MedlinePlus command uses this list. Use corpus.yaml for expansion.
 sources:
   medlineplus:
     enabled: true

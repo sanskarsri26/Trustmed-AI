@@ -6,10 +6,11 @@ general medical.
 
 ## Current status
 
-Implemented: Python 3.11+ src-layout scaffold, shared Pydantic v2 contracts, and a small
-configurable MedlinePlus HTML-to-Document JSONL ingestion prototype. All other package
-directories are placeholders. No chunking, retrieval, models, knowledge graph, agents,
-TrustScore computation, or answer generation is implemented.
+Implemented: Python schemas, bounded ingestion from MedlinePlus/CDC/DailyMed,
+frozen evaluation releases, BM25, Dense and Hybrid retrieval over Chunk JSONL,
+and verified loading of Sol-generated corpus vectors. The cleanup and chunking
+tools are available in the Milestones 4–12 baseline at commit `6524835`.
+Knowledge graph, agents, TrustScore, and answer generation are not implemented.
 
 ## Architecture principles
 
@@ -40,8 +41,7 @@ Small saved HTML fixtures remain source controlled.
 
 ## MedlinePlus ingestion
 
-`configs/sources.yaml` intentionally starts with an empty URL list because the original
-repository contained no source URLs. Add a few manually reviewed diabetes topic URLs
+`configs/sources.yaml` contains the original five diabetes sources. Add only reviewed URLs
 under `sources.medlineplus.urls` (HTTPS on medlineplus.gov). No discovery or whole-site
 crawl occurs. Configuration supports enabled, source_type, timeout in seconds, and
 inter-request delay in seconds. Source type must be authoritative_medical.
@@ -64,6 +64,31 @@ URL-derived IDs stay stable across content changes. Publication dates remain unk
 rather than inferred. Topic-summary extraction does not attempt a complete site archive.
 Tests use saved HTML and mocked HTTP and require no live internet.
 
-Future GPU-heavy embeddings, biomedical inference, clustering, and evaluation sweeps
-will run on ASU HPC via Slurm. Current work is local/CPU; see `hpc/README.md` for the
-intentionally incomplete job templates.
+The expanded corpus was embedded on Sol using CPU Slurm jobs.
+See [Sol workflow](hpc/README.md) for setup and job details.
+
+
+## Authoritative expansion and evaluation releases
+
+See [Stage 1 handoff](docs/stage1_corpus_and_evaluation.md) for measured corpus counts,
+release review/freeze commands, integration details, and the Sol coordination checkpoint.
+Use the manifest-driven ingest to build a separate corpus without overwriting the pilot.
+Release preflight and scoring use the benchmark evaluator.
+
+```powershell
+python scripts/ingest_corpus.py
+python scripts/evaluate_release.py verify
+```
+
+
+## Reuse Sol vectors
+
+See [Saved embedding retrieval](docs/saved_embedding_retrieval.md) for verification,
+search commands, and results against the frozen development questions.
+
+
+## Optional PostgreSQL persistence
+
+See [PostgreSQL setup, import and parity](docs/postgresql_persistence.md) for the
+Compose service, Alembic migration, verified backfill, and database-backed retrieval.
+File mode and the external Sol vector artifacts remain supported.

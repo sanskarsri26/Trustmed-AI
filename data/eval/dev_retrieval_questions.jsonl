@@ -1,0 +1,13 @@
+{"id": "q001", "question": "What are common symptoms of type 2 diabetes?", "relevant_document_titles": ["Diabetes Type 2"], "domain": "clinical", "relevant_sections": ["What are the symptoms of type 2 diabetes?"]}
+{"id": "q002", "question": "What causes type 2 diabetes?", "relevant_document_titles": ["Diabetes Type 2"], "domain": "clinical", "relevant_sections": []}
+{"id": "q003", "question": "What types of diabetes are there?", "relevant_document_titles": ["Diabetes"], "domain": "clinical", "relevant_sections": []}
+{"id": "q004", "question": "How can type 2 diabetes be prevented?", "relevant_document_titles": ["Diabetes Type 2", "Diabetes"], "domain": "clinical", "relevant_sections": []}
+{"id": "q005", "question": "What does an A1C test measure?", "relevant_document_titles": ["A1C"], "domain": "lab", "relevant_sections": []}
+{"id": "q006", "question": "What A1C percentage indicates diabetes?", "relevant_document_titles": ["A1C"], "domain": "lab", "relevant_sections": []}
+{"id": "q007", "question": "What tests are used to diagnose type 2 diabetes?", "relevant_document_titles": ["Diabetes Type 2"], "domain": "lab", "relevant_sections": []}
+{"id": "q008", "question": "What is metformin prescribed for?", "relevant_document_titles": ["Metformin"], "domain": "drug", "relevant_sections": []}
+{"id": "q009", "question": "What are common side effects of metformin?", "relevant_document_titles": ["Metformin"], "domain": "drug", "relevant_sections": []}
+{"id": "q010", "question": "What should someone know about metformin and kidney disease?", "relevant_document_titles": ["Metformin"], "domain": "drug", "relevant_sections": []}
+{"id": "q011", "question": "What kidney tests may be checked in people with diabetes?", "relevant_document_titles": ["Diabetes and kidney disease"], "domain": "clinical/lab", "relevant_sections": []}
+{"id": "q012", "question": "What are symptoms of diabetic kidney disease?", "relevant_document_titles": ["Diabetes and kidney disease"], "domain": "clinical", "relevant_sections": []}
+{"id": "q013", "question": "How does diabetes damage the kidneys?", "relevant_document_titles": ["Diabetes and kidney disease"], "domain": "clinical", "relevant_sections": []}

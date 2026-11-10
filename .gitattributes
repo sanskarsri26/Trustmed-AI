@@ -1,0 +1,4 @@
+
+data/eval/releases/**/*.jsonl text eol=lf
+data/eval/releases/**/*.json text eol=lf
+hpc/*.slurm text eol=lf
