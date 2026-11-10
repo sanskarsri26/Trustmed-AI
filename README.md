@@ -14,14 +14,11 @@ general medical.
 
 ## Current status
 
-Implemented: Python src-layout scaffold, shared Pydantic v2 contracts, MedlinePlus
-ingestion, deterministic artifact cleanup, section/sentence chunking, BM25 and
-Sentence Transformers dense baselines, RRF hybrid retrieval, and offline retrieval
-evaluation with document and section judgments. Knowledge graphs, ontology extraction,
-biomedical terminology normalization, Drug/Clinical/Lab agents, LangGraph, TrustScore
-computation, and LLM answer generation are not implemented.
-The evaluation toolkit also supports a checksum-verified NFCorpus test split with
-graded relevance metrics; it measures retrieval, not generated medical answers.
+TrustMedAI supports bounded ingestion from MedlinePlus, CDC, and DailyMed, followed by
+deterministic cleanup and section-aware chunking. BM25, Dense, and RRF Hybrid retrieval
+support the frozen development evaluation. The project also includes a checksum-verified
+NFCorpus test split with graded relevance metrics, verified reuse of Sol-generated
+vectors, and optional PostgreSQL storage.
 
 ## Architecture principles
 
@@ -69,8 +66,8 @@ data are ignored; small fixtures and the fixed development questions are tracked
 
 ## MedlinePlus ingestion
 
-`configs/sources.yaml` holds a small explicitly configured diabetes URL list under
-`sources.medlineplus.urls` (HTTPS on medlineplus.gov). No discovery or whole-site
+`configs/sources.yaml` contains the original five diabetes sources. Add only reviewed URLs
+under `sources.medlineplus.urls` (HTTPS on medlineplus.gov). No discovery or whole-site
 crawl occurs. Configuration supports enabled, source_type, timeout in seconds, and
 inter-request delay in seconds. Source type must be authoritative_medical.
 
@@ -92,9 +89,34 @@ URL-derived IDs stay stable across content changes. Publication dates remain unk
 rather than inferred. Topic-summary extraction does not attempt a complete site archive.
 Tests use saved HTML and mocked HTTP and require no live internet.
 
-Future GPU-heavy embeddings, biomedical inference, clustering, and evaluation sweeps
-will run on ASU HPC via Slurm. Current work is local/CPU; see `hpc/README.md` for the
-intentionally incomplete job templates.
+The expanded corpus was embedded on Sol using CPU Slurm jobs.
+See [Sol workflow](hpc/README.md) for setup and job details.
+
+
+## Authoritative expansion and evaluation releases
+
+See [Stage 1 handoff](docs/stage1_corpus_and_evaluation.md) for measured corpus counts,
+release review/freeze commands, integration details, and the Sol coordination checkpoint.
+Use the manifest-driven ingest to build a separate corpus without overwriting the pilot.
+Release preflight and scoring use the benchmark evaluator.
+
+```powershell
+python scripts/ingest_corpus.py
+python scripts/evaluate_release.py verify
+```
+
+
+## Reuse Sol vectors
+
+See [Saved embedding retrieval](docs/saved_embedding_retrieval.md) for verification,
+search commands, and results against the frozen development questions.
+
+
+## Optional PostgreSQL persistence
+
+See [PostgreSQL setup, import and parity](docs/postgresql_persistence.md) for the
+Compose service, Alembic migration, verified backfill, and database-backed retrieval.
+File mode and the external Sol vector artifacts remain supported.
 
 
 ## Cleanup, independent retrievers, and comparison
@@ -207,8 +229,8 @@ are supported; an explicit unavailable CUDA request is an error. Model revision 
 pinned using `dense.revision`; comparison reports record the resolved revision and runtime
 package versions. No remote model code is trusted.
 
-Each chunk is encoded independently and cached only in an in-memory matrix. Query vectors
-are compared against that matrix using cosine similarity, including when model-side
+Dense retrieval can build an in-memory matrix from chunk text or load verified Sol vectors.
+Query vectors are compared against that matrix using cosine similarity, including when model-side
 normalization is disabled. Ties sort by chunk ID. Invalid/zero/non-finite vectors are
 errors, and empty corpora or blank queries return no results without downloading a model.
 Dense similarity is a ranking score, not a probability or a medical correctness score.

@@ -1,0 +1,89 @@
+timeout: 20
+delay: 1
+entries:
+- source: medlineplus
+  method: html
+  url: https://medlineplus.gov/diabetestype2.html
+  domain: clinical
+  topics:
+  - type-2
+- source: medlineplus
+  method: html
+  url: https://medlineplus.gov/diabetes.html
+  domain: clinical
+  topics:
+  - overview
+- source: medlineplus
+  method: html
+  url: https://medlineplus.gov/a1c.html
+  domain: lab
+  topics:
+  - a1c
+- source: medlineplus
+  method: html
+  url: https://medlineplus.gov/druginfo/meds/a696005.html
+  domain: drug
+  topics:
+  - metformin
+- source: medlineplus
+  method: html
+  url: https://medlineplus.gov/ency/article/000494.htm
+  domain: clinical
+  topics:
+  - kidney-complications
+- source: medlineplus
+  method: html
+  url: https://medlineplus.gov/diabetestype1.html
+  domain: clinical
+  topics:
+  - type-1
+- source: medlineplus
+  method: html
+  url: https://medlineplus.gov/lab-tests/diabetes-tests/
+  domain: lab
+  topics:
+  - fasting-glucose
+- source: medlineplus
+  method: html
+  url: https://medlineplus.gov/lab-tests/microalbumin-creatinine-ratio/
+  domain: lab
+  topics:
+  - kidney-testing
+- source: cdc
+  method: html
+  url: https://www.cdc.gov/diabetes/about/
+  domain: clinical
+  topics:
+  - overview
+- source: cdc
+  method: html
+  url: https://www.cdc.gov/diabetes/diabetes-testing/
+  domain: lab
+  topics:
+  - diagnosis
+- source: cdc
+  method: html
+  url: https://www.cdc.gov/diabetes-prevention/about-prediabetes-type-2/index.html
+  domain: clinical
+  topics:
+  - prevention
+- source: cdc
+  method: html
+  url: https://www.cdc.gov/diabetes/about/low-blood-sugar-hypoglycemia.html
+  domain: clinical
+  topics:
+  - hypoglycemia
+- source: dailymed
+  method: spl_xml
+  set_id: d5e07a0c-7e14-4756-9152-9fea485d654a
+  domain: drug
+  topics:
+  - insulin-glargine
+  category: prescribing-label
+- source: dailymed
+  method: spl_xml
+  set_id: ac018f64-fd9d-4b3c-b0ac-ca305b8df635
+  domain: drug
+  topics:
+  - glipizide-metformin
+  category: prescribing-label

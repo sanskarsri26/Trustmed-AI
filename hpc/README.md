@@ -7,8 +7,12 @@ Confirm ASU partition, account, resource requests, modules, environment, and com
 before replacing placeholders and removing the explicit exit guard. No GPU model or
 module names are assumed.
 
-Dense embedding generation becomes a candidate for HPC when the corpus grows substantially.
-The current five-document experiment runs on local CPU. The encoder adapter accepts CPU,
-CUDA, or automatic device selection and batch size without changing the retrieval API.
-No embedding index persistence or production dense Slurm job is implemented. The same
-model/configuration can later be used by an ASU embedding job after resources are confirmed.
+
+## Verified Sol smoke test
+
+The smoke run used the CSE 573 Slurm account, class QoS, public CPU nodes, writable
+course storage, and mamba/latest (2.9.0). The smoke job uses two CPUs, 4 GiB, and
+15 minutes. Follow [the smoke handoff](../docs/sol_embedding_smoke.md) to transfer
+the bundle, install in an isolated environment on a compute node, and submit.
+Do not submit the older template jobs. Smoke job 840744 passed. See the
+[full-corpus handoff](../docs/sol_full_embeddings.md) for the next batch job.

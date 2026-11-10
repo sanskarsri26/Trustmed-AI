@@ -4,6 +4,7 @@ from copy import deepcopy
 
 import numpy as np
 
+from trustmed.retrieval.batch_embeddings import load_corpus_embeddings, validate_corpus_embeddings
 from trustmed.retrieval.config import DenseConfig
 from trustmed.retrieval.embeddings import RetrievalEncoder, SentenceTransformerEncoder
 from trustmed.schemas import Chunk, EvidenceItem, RetrievalResult
@@ -40,6 +41,39 @@ class DenseRetriever:
         self.chunks = [c.model_copy(deep=True) for c in chunks]
         self.encoder = encoder
         self._vectors: np.ndarray | None = None
+        self._artifact_manifest: dict | None = None
+
+    @classmethod
+    def from_artifacts(cls, chunks_path, artifact_dir, config: DenseConfig, *, encoder=None):
+        """Load the corpus matrix without encoding any document texts."""
+        chunks, vectors, manifest = load_corpus_embeddings(
+            chunks_path,
+            artifact_dir,
+            model=config.model_name,
+            revision=config.revision,
+            normalize=config.normalize_embeddings,
+        )
+        return cls._from_verified_vectors(chunks, vectors, manifest, config, encoder)
+
+    @classmethod
+    def from_corpus_artifacts(cls, chunks, chunk_file_hash, artifact_dir, config, *, encoder=None):
+        """Use artifact rows bound to a verified snapshot supplied by a storage adapter."""
+        vectors, manifest = validate_corpus_embeddings(
+            chunks,
+            chunk_file_hash,
+            artifact_dir,
+            model=config.model_name,
+            revision=config.revision,
+            normalize=config.normalize_embeddings,
+        )
+        return cls._from_verified_vectors(chunks, vectors, manifest, config, encoder)
+
+    @classmethod
+    def _from_verified_vectors(cls, chunks, vectors, manifest, config, encoder):
+        retriever = cls(chunks, config, encoder=encoder)
+        retriever._vectors = _unit_vectors(vectors, len(chunks))
+        retriever._artifact_manifest = manifest
+        return retriever
 
     @property
     def model_info(self) -> dict:
@@ -55,6 +89,8 @@ class DenseRetriever:
 
     def build_index(self) -> None:
         """Compute a fresh in-memory matrix. Empty corpora never load/download a model."""
+        if self._artifact_manifest is not None:
+            return
         if not self.chunks:
             self._vectors = np.empty((0, 0))
             return
@@ -74,6 +110,14 @@ class DenseRetriever:
             return []
         if self._vectors is None:
             self.build_index()
+        if self.encoder is None:
+            self.encoder = SentenceTransformerEncoder(self.config)
+        info = self.model_info
+        if self._artifact_manifest is not None:
+            if info.get("resolved_revision") not in (None, self.config.revision):
+                raise ValueError("Query encoder revision differs from saved embeddings")
+            if info.get("model_name") not in (None, self.config.model_name):
+                raise ValueError("Query encoder model differs from saved embeddings")
         vector = _unit_vectors(self.encoder.encode_query([query], **self._encode_options()), 1)
         if vector.shape[1] != self._vectors.shape[1]:
             raise ValueError("Query and document embedding dimensions differ")
@@ -111,6 +155,7 @@ class DenseRetriever:
                         "dense_config": self.config.model_dump(),
                         "model_info": self.model_info,
                         "similarity": "cosine",
+                        "index_source": "saved" if self._artifact_manifest else "on_demand",
                     },
                 )
             )
