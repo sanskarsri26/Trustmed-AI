@@ -9,6 +9,7 @@ from trustmed.evaluation.benchmark_agent import (
     import_benchmark,
     run_system,
 )
+from trustmed.evaluation.paired import paired_retrieval_deltas
 
 
 def question(key="q1", text="Synthetic test question alpha?"):
@@ -47,6 +48,22 @@ class BenchmarkAgentTests(unittest.TestCase):
         self.assertEqual(scores["recall@3"]["value"], 0.5)
         self.assertEqual(scores["reciprocal_rank_observed"]["value"], 0.5)
 
+    def test_graded_ranking_metrics_and_retrieval_only_label_coverage(self):
+        q = question()
+        q["relevance_grades"] = {"d1": 2, "d2": 1}
+        p = prediction()
+        del p["predicted_label"]
+        scores = metrics(self.agent.evaluate([q], [p]))
+        self.assertNotIn("label_accuracy", scores)
+        self.assertEqual(scores["hit@1"]["value"], 0)
+        self.assertEqual(scores["map@3"]["value"], 0.25)
+        self.assertAlmostEqual(
+            scores["ndcg@3"]["value"], (3 / 1.584962500721156) / (3 + 1 / 1.584962500721156)
+        )
+        q["relevance_grades"]["d2"] = 0
+        with self.assertRaises(ValueError):
+            self.agent.evaluate([q], [p])
+
     def test_unjudged_is_not_a_perfect_score(self):
         q = question()
         del q["relevant_document_ids"]
@@ -70,6 +87,16 @@ class BenchmarkAgentTests(unittest.TestCase):
         scores = metrics(self.agent.evaluate([question(), q2], [prediction(), failed]))
         self.assertEqual(scores["label_accuracy"]["value"], 0.5)
         self.assertEqual(scores["failure_rate"]["value"], 0.5)
+
+    def test_all_failed_answer_task_still_scores_label_accuracy(self):
+        failed = {
+            "system": "answerer",
+            "question_id": "q1",
+            "error": "TimeoutError",
+            "run_config": {"task": "answer"},
+        }
+        scores = metrics(self.agent.evaluate([question()], [failed]))
+        self.assertEqual(scores["label_accuracy"]["value"], 0)
 
     def test_no_gold_crosses_adapter_boundary_and_errors_are_preserved(self):
         observed = []
@@ -175,6 +202,22 @@ class BenchmarkAgentTests(unittest.TestCase):
         self.assertEqual(
             len(self.agent.evaluate([question(), changed], [prediction(), p2])["groups"]), 2
         )
+
+    def test_paired_differences_count_failed_queries_as_zero(self):
+        questions = [question(), question("q2", "Second synthetic question?")]
+        good = prediction()
+        good["system"] = "a"
+        second = prediction("q2")
+        second["system"] = "a"
+        second["retrieved_document_ids"] = ["d1"]
+        other = prediction()
+        other["system"] = "b"
+        failed = {"system": "b", "question_id": "q2", "error": "TimeoutError"}
+        report = self.agent.evaluate(questions, [good, second, other, failed])
+        deltas = paired_retrieval_deltas(questions, report, ("recall@1",), seed=1, samples=50)
+        self.assertEqual(len(deltas), 1)
+        self.assertEqual(deltas[0]["delta_a_minus_b"], 0.25)
+        self.assertEqual(deltas[0]["n"], 2)
 
 
 if __name__ == "__main__":
