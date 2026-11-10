@@ -4,6 +4,21 @@ This module implements a deterministic offline research evaluator. It runs adapt
 imports local benchmark releases, checks the question grid, and scores saved outputs.
 It is outside the online Drug/Clinical/Lab agent architecture. It does not add a
 fourth specialist, implement medical verification, or generate medical answers.
+The [proposal status audit](project_status.md) distinguishes this scoring framework
+from the full answer-quality experiment described in the proposal and slides.
+
+## What can be run now
+
+| Evaluation | Data and systems | Measured result |
+| --- | --- | --- |
+| Diabetes retrieval development | Five MedlinePlus pages; 13 questions; BM25, dense, RRF hybrid | Document and section ranking; [run and commands](run_retrieval_benchmark.md) |
+| NFCorpus external test | 3,633 biomedical articles; 323 test queries; the same three retrieval methods | Graded document ranking and paired intervals; [run and commands](nfcorpus_benchmark.md) |
+| Frozen route pilot | 120 MedQuAD-derived Drug/Clinical/Lab questions; 120 MedlinePlus pages; three retrievers | Source-linked document proxy measured; 1,995 top-ten pooled passages await two blinded reviews; [protocol and commands](route_pilot_benchmark.md) |
+| General answer/claim scorer | Accepts saved system predictions and independent reviews | No measured TrustMed answer results: answer systems and reviewed predictions are absent |
+
+Neither retrieval run evaluates the proposal's base LLM, BM25 RAG, dense RAG,
+graph RAG, specialist agents, TrustScore, or ablations. Their metrics cannot
+establish answer correctness, citation support, or medical safety.
 
 ## Benchmark plan
 
@@ -24,12 +39,15 @@ NFCorpus acquisition and retrieval evaluation are documented separately. Acquisi
 license review, clinical annotation, and measured answer quality for the other QA
 datasets remain separate work.
 
-Suggested first experiment: freeze 100 HealthSearchQA questions, a 100-question
-held-out PubMedQA subset, and 50 each from MedQA and MedMCQA. These are proposed
-pilot sizes, not existing samples or claims of statistical power. Preserve the
-full benchmark and selected IDs. Define diabetes membership before seeing outputs;
-report diabetes-focused and general-medical questions separately. The current
-five-document corpus cannot support broad medical coverage.
+The presentation's **120-question retrieval pilot** across Drug, Clinical, and
+Lab routes is now frozen and has a source-linked proxy run. Its 40 development
+and 80 test questions are collected records; independent passage relevance
+annotations are still pending. HealthSearchQA and PubMedQA are the
+primary proposed answer benchmarks; selected MedQA/MedMCQA questions are secondary.
+Freeze IDs, route strata, source families, rubrics, and corpus snapshots before
+testing. Report diabetes-focused and general-medical questions separately. The
+original five-document development corpus cannot support broad medical coverage;
+the route pilot uses a separate 120-page corpus.
 
 ## Fair comparisons and ablations
 
@@ -90,6 +108,8 @@ eligible sample count, coverage, and a seeded percentile bootstrap 95% interval
 when at least two cases exist. These are individual system intervals, not paired
 significance tests. Do not infer significance by overlap. Calibration/correlation
 and P95 show eligible counts but do not currently include confidence intervals.
+The two retrieval runners additionally report paired bootstrap intervals over
+identical judged question IDs; these are still conditional on the evaluated set.
 Missing judgments yield absent metrics or null, never a perfect score. Empty claim
 lists do not get perfect groundedness. Review quality depends on complete atomic
 claim extraction; audit the inventory against the full answer. Do not let a system
@@ -122,14 +142,41 @@ system. Failures use `{"question_id":"...","system":"...","error":"TimeoutError"
 
 ## Commands
 
-From repository root after the normal editable installation:
+Use [README setup](../README.md#run-the-evaluations) first. The complete runnable
+retrieval commands are in the [diabetes development guide](run_retrieval_benchmark.md)
+and [NFCorpus test guide](nfcorpus_benchmark.md). To rescore a saved NFCorpus run
+after changing only the scorer or its diagnostics, preserve the matching model
+provenance from the original report:
+
+```sh
+python scripts/run_nfcorpus_benchmark.py \
+  --predictions data/reports/nfcorpus-run-001/predictions.jsonl \
+  --previous-report data/reports/nfcorpus-run-001/report.json \
+  --output data/reports/nfcorpus-rescored-001
+```
+
+The import/score interface for future answer systems accepts local benchmark
+releases and saved predictions. This example imports original PubMedQA records;
+it does **not** run a medical answer system or generate answer-quality results:
 
 ```sh
 python scripts/evaluate_agent.py import --dataset pubmedqa --format pubmedqa-original --input path/to/ori_pqal.json --split held_out --source "https://github.com/pubmedqa/pubmedqa @ PINNED_REVISION" --limit 100 --seed 573 --output data/eval/pubmedqa_heldout.jsonl
-python scripts/evaluate_agent.py retrieve --questions data/eval/pubmedqa_heldout.jsonl --chunks data/chunks/medlineplus_chunks.jsonl --corpus data/cleaned/medlineplus_documents.jsonl --retriever bm25 --output data/eval/bm25_predictions.jsonl
-python scripts/evaluate_agent.py score --questions data/eval/pubmedqa_heldout.jsonl --predictions data/eval/predictions.jsonl --output data/reports/evaluation.json
-python -m unittest discover -s tests -p test_benchmark_agent.py -v
 ```
+
+After an answer system emits a complete prediction JSONL and independent
+reviewers add judgments, score it with:
+
+```sh
+python scripts/evaluate_agent.py score \
+  --questions data/eval/pubmedqa_heldout.jsonl \
+  --predictions path/to/reviewed_predictions.jsonl \
+  --output data/reports/pubmedqa_answer_eval.json
+```
+
+Supply `--corpus path/to/original_documents.jsonl` to enforce the recorded
+corpus fingerprint and run the corpus leakage preflight. The scorer enforces a
+complete system/question grid, but it cannot verify that a reported model,
+prompt, or review protocol was actually used.
 
 Import supports JSONL and JSON arrays. Original PubMedQA PMID-keyed JSON uses the
 explicit `pubmedqa-original` format. HealthSearchQA local records need `question`;

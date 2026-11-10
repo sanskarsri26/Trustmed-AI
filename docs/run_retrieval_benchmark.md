@@ -6,7 +6,9 @@ MedlinePlus articles. Document judgments are in
 `data/eval/dev_retrieval_judgments_v2.jsonl`. The set is small and was used during
 development, so it is not a held-out medical QA benchmark.
 
-From a Python 3.11+ environment with `pip install -e '.[dev]'`:
+Use the [README setup](../README.md#run-the-evaluations) and run from the repo
+root. The commands below fetch the five configured live pages and create a
+fresh report directory:
 
 ```sh
 python scripts/ingest_medlineplus.py
@@ -22,6 +24,9 @@ The first dense run downloads the configured public model. Keep the raw, cleaned
 and chunk JSONL files for any result you intend to compare or publish. Source
 pages can change; the report records the SHA-256 of each input file and the
 resolved dense model information. Use a new output directory for each run.
+If the corpus has already been prepared, start at `run_retrieval_benchmark.py`.
+The local measured [2026-11-10 development run](benchmark_run_2026_11_10.md)
+used five documents and 35 chunks; repeating live ingestion may change results.
 
 The run directory contains:
 
@@ -48,7 +53,8 @@ evaluator's leakage preflight flags exact question overlap for review and blocks
 explicit answer-key contamination. A preflight pass does not prove a corpus is
 free of all leakage.
 
-For a held-out benchmark, import a pinned release with `scripts/evaluate_agent.py`
-and obtain independent relevance or answer judgments. The importers and scorer
-are described in [evaluation_agent.md](evaluation_agent.md). The 13-question set
-cannot support claims about general medical answer quality or clinical safety.
+For an external held-out **retrieval** test, use the
+[NFCorpus guide](nfcorpus_benchmark.md). The proposed HealthSearchQA/PubMedQA
+answer benchmarks require answer-producing systems and independent judgments;
+see [evaluation_agent.md](evaluation_agent.md). This 13-question set cannot
+support claims about general medical answer quality or clinical safety.

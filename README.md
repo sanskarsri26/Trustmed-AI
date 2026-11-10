@@ -7,10 +7,12 @@ For a fresh corpus and scored retrieval run, see the
 For the external held-out biomedical retrieval test, see the
 [NFCorpus benchmark guide](docs/nfcorpus_benchmark.md) and
 [measured test run](docs/nfcorpus_run_2026_11_10.md).
+For the frozen 120-question Drug/Clinical/Lab pilot, see the
+[pilot guide](docs/route_pilot_benchmark.md) and [measured proxy run](docs/route_pilot_run_2026_11_10.md).
 
 An evidence-based conversational medical information retrieval research project for
-CSE 573 Semantic Web Mining. Diabetes is the initial domain; the shared ontology is
-general medical.
+CSE 573 Semantic Web Mining. Diabetes is the initial development domain; a shared
+general medical ontology is planned.
 
 ## Current status
 
@@ -19,14 +21,79 @@ deterministic cleanup and section-aware chunking. BM25, Dense, and RRF Hybrid re
 support the frozen development evaluation. The project also includes a checksum-verified
 NFCorpus test split with graded relevance metrics, verified reuse of Sol-generated
 vectors, and optional PostgreSQL storage.
+The 13-question diabetes development set, the 323-query NFCorpus test, and the
+120-question Drug/Clinical/Lab pilot have measured retrieval results. The route
+pilot's passage relevance review is pending. See the
+[proposal-to-repo status audit](docs/project_status.md) for planned components.
+
+## Run the evaluations
+
+Use Python 3.11 or newer from the repository root. On macOS or Linux:
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+```
+
+If `python3.12` is unavailable, use another installed Python 3.11+ interpreter.
+The first dense run downloads the pinned model; inference then runs locally.
+
+**Diabetes development set (13 questions; five live MedlinePlus pages):**
+
+```sh
+python scripts/ingest_medlineplus.py
+python scripts/clean_documents.py
+python scripts/chunk_documents.py --input data/cleaned/medlineplus_documents.jsonl
+python scripts/run_retrieval_benchmark.py --systems bm25 dense hybrid \
+  --output data/reports/retrieval-run-001
+```
+
+**External NFCorpus test (323 biomedical article-retrieval queries):**
+
+```sh
+python scripts/prepare_nfcorpus.py --download --split test \
+  --output data/benchmarks/nfcorpus_test
+python scripts/run_nfcorpus_benchmark.py --systems bm25 dense hybrid \
+  --output data/reports/nfcorpus-run-001
+```
+
+**Frozen Drug/Clinical/Lab pilot (120 questions; 40 development, 80 test):**
+
+```sh
+python scripts/prepare_route_pilot.py --output data/benchmarks/route_pilot_v1
+python scripts/run_route_pilot.py --output data/reports/route_pilot_v1_run_001
+```
+
+This run scores source-linked document ranking and creates two blinded passage
+review templates. Human passage scores require two completed review files and
+adjudication; see the [pilot review commands](docs/route_pilot_benchmark.md#two-independent-passage-reviews).
+
+NFCorpus preparation needs its academic-use archive and a new output directory.
+Once prepared, reuse `data/benchmarks/nfcorpus_test`; each benchmark run needs a
+new report directory. Use `--systems bm25` for a lexical run without model
+loading. Each report directory contains `report.json` and `predictions.jsonl`;
+the NFCorpus run also writes `diagnostics.jsonl`. Generated data and reports
+are ignored by Git. See the [development guide](docs/run_retrieval_benchmark.md),
+[NFCorpus guide](docs/nfcorpus_benchmark.md), [route pilot guide](docs/route_pilot_benchmark.md),
+and [evaluation format and metrics](docs/evaluation_agent.md).
+
+To check code health:
+
+```sh
+python -m pytest -q
+python -m ruff check .
+python -m ruff format --check .
+```
 
 ## Architecture principles
 
 - Exactly three future specialist agents: Drug, Clinical, Lab.
 - Patient experience is an evidence type, never a separate agent, and remains distinct
   from authoritative medical evidence.
-- One shared general medical ontology supports all components.
-- Documents, future chunks, claims, and evidence retain provenance and citation links.
+- One shared general medical ontology is planned for all components.
+- Documents and chunks retain provenance; future claims and evidence should keep
+  links to their source passages and citations.
 - TrustScore will express evidence strength, not the probability an answer is correct.
 
 ## Windows PowerShell setup
@@ -251,10 +318,11 @@ The previous uncleaned baseline had 37 chunks and BM25 P@1 0.6923, P@3 0.3590, P
 0.2154, R@1 0.6538, R@3/R@5 1.0, and MRR 0.8462. Cleanup is evaluated on regenerated
 chunks for both methods, keeping the exact same development questions and judgments.
 This remains a five-document development experiment, not evidence of medical safety or
-benchmark-level generalization. Section-level judgments are not yet implemented.
+benchmark-level generalization. Versioned section judgments now cover 11 of 13 questions;
+independent annotation review is still needed.
 
 
-## Milestones 10â€“12: integrated evaluation and hybrid retrieval
+## Milestones 10–12: integrated evaluation and hybrid retrieval
 
 The benchmark evaluator is outside the runtime specialist path. BM25, Dense, and
 RRF Hybrid remain independent experimental systems. No LLM generation, TrustScore,

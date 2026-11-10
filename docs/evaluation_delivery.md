@@ -1,82 +1,51 @@
-# Evaluation implementation and delivery record
+# Evaluation delivery record
 
-## Subsequent local benchmark work (2026-11-10)
-
-The earlier status below is a historical delivery record. The current checkout now
-also includes an executable 13-question retrieval development run and a
-checksum-verified BEIR NFCorpus test importer and runner. See
-[run_retrieval_benchmark.md](run_retrieval_benchmark.md) and
-[nfcorpus_benchmark.md](nfcorpus_benchmark.md). The external run measures article
-retrieval with official graded qrels; answer-generation and clinical-review
-benchmarks remain pending because those systems and judgments do not exist yet.
+Current local status checked on **2026-11-10**. This replaces an older delivery
+note about a failed patch transfer; that note described a previous checkout and
+gave instructions that do not apply to this repository's current Git history.
+No remote publication or merge is claimed here.
 
 ## Implemented
 
-- Offline EvaluationAgent with dataset/split reports, per-question diagnostics,
-  metric coverage, seeded bootstrap intervals, and input fingerprints.
-- Local benchmark converters for HealthSearchQA, PubMedQA, MedQA, and original
-  1-based MedMCQA records, plus curated cases.
-- BM25/dense retrieval adapter and import/retrieve/score commands.
-- Retrieval, answer-label, reviewed claim/citation, conflict, abstention,
-  source-type, confidence calibration, evidence correlation, and efficiency scores.
-- Gold-field isolation, complete system/question grids, and limited leakage checks.
+- Offline evaluator with complete system/question grids, per-question records,
+  failure and coverage views, corpus fingerprints, limited leakage checks,
+  seeded bootstrap intervals, and paired retrieval differences.
+- Importers for local HealthSearchQA, PubMedQA, MedQA, and original 1-based
+  MedMCQA records; scoring fields for reviewed answers, claims, citations,
+  abstention, conflicts, source types, confidence, TrustScore correlation,
+  and efficiency. These fields need actual system outputs and judgments.
+- A 13-question diabetes development retrieval experiment with document and
+  section judgments and BM25, dense, and RRF hybrid baselines.
+- A checksum-verified BEIR NFCorpus test importer and measured three-system
+  biomedical article-retrieval benchmark with graded nDCG, MAP, precision,
+  recall, hit rate, diagnostics, and paired intervals.
+- A frozen 120-question route pilot with source-linked proxy document judgments,
+  120 MedlinePlus pages, BM25/dense/hybrid runs, and two blinded top-ten passage
+  review templates. Human passage relevance and answer reviews remain pending.
 
-See [the evaluation guide](evaluation_agent.md) for metric definitions, formats,
-benchmark scope, proposed experiment sizes, and commands.
+## Verification and measured runs
 
-## Validation
+- `python -m pytest -q`: **87 passed** on Python 3.12 in this checkout.
+- `python -m ruff check .` and `python -m ruff format --check .`: passed.
+- The MedlinePlus development run used five documents, 35 chunks, 13 questions,
+  and 39 successful system/question retrievals. See
+  [development results](benchmark_run_2026_11_10.md).
+- The NFCorpus test used 3,633 documents, 4,153 chunks, 323 test queries, and
+  969 successful system/question retrievals. See
+  [external benchmark results](nfcorpus_run_2026_11_10.md).
+- The route pilot used 120 documents, 681 chunks, 120 questions, and 1,995
+  pooled passages. See [pilot results](route_pilot_run_2026_11_10.md).
 
-- 63 tests passed using Python 3.12, including 12 new evaluator tests.
-- Ingestion tests were excluded because BeautifulSoup (`bs4`) is unavailable.
-- CLI benchmark import and scoring were checked on synthetic records.
-- CLI BM25 retrieval and scoring, including corpus fingerprint validation, passed
-  an integration check on synthetic records.
-- Existing model-dependent tests use fake encoders; no real dense model benchmark
-  was run for this change.
-- Ruff was unavailable and could not be installed because network access failed.
-- Actual held-out benchmark runs, human/validated-judge annotations, and published
-  performance results remain pending. Unit-test success is not medical validation.
+Generated corpora and JSON reports are ignored by Git. The tracked scripts,
+question judgments, manifests produced at run time, and run guides specify how
+to reproduce them. The live MedlinePlus pages may change; retain the corpus
+snapshot and input hashes when comparing development runs. NFCorpus preparation
+verifies the published archive checksum.
 
-## Publication status
+## Scope of the result
 
-The implementation is organized into exactly 20 local commits after the downloaded
-main snapshot. The GitHub branch `feature/evaluation-agent` was created separately,
-but these implementation commits have not been uploaded or merged.
-
-Publication attempts failed because the connected GitHub account returned HTTP 404
-for this private repository, and terminal Git could not resolve `github.com`.
-Browser file uploads were also unavailable. No remote merge is claimed.
-
-The local repository began from a downloaded archive, so its snapshot root is not
-the real upstream commit. Do not force-push this local history or merge unrelated
-histories. Transfer only the 20 implementation commits using the exported mail
-patch against a normal authenticated clone. This preserves the real upstream
-ancestry while keeping all 20 changes as individual commits.
-
-## Apply and publish from an authenticated normal clone
-
-Confirm the working tree is clean before starting. Review any upstream changes
-since snapshot `22a400286ded72e532c2279ca38571081c010590`; resolve patch conflicts
-without discarding other contributors' work.
-
-```sh
-git fetch origin
-git switch --track origin/feature/evaluation-agent
-git am /absolute/path/TrustMed_Evaluation_20_Commits.patch
-python -m pytest -q
-python -m ruff check .
-python -m ruff format --check .
-git push origin feature/evaluation-agent
-```
-
-If that branch already exists locally, switch to it and verify it matches the
-remote instead of using `--track` again. If `git am` reports a conflict, resolve
-and use `git am --continue`, or use `git am --abort` to return to the initial state.
-Install the project's existing development dependencies to run the full checks.
-Formatting or review fixes can be folded into the final implementation commit
-before the first push if exactly 20 feature commits must be retained.
-
-Open a pull request from `feature/evaluation-agent` to `main`, review the diff,
-and merge using **Create a merge commit** after checks pass. A squash merge would
-collapse the requested commit history. Record the resulting PR URL, merge SHA,
-and final check results here after publication succeeds.
+These are **retrieval** results. They do not score a generated medical answer,
+the proposed base LLM/RAG/full-system comparison, graph retrieval, TrustScore,
+guardrails, or clinical safety. The proposal and presentation describe those as
+planned work. See the [proposal status audit](project_status.md),
+[evaluation guide](evaluation_agent.md), and the two run guides for exact commands.
