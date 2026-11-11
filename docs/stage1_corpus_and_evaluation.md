@@ -47,6 +47,9 @@ broader conclusions.
 
 ## Evaluation
 
+For the integration-baseline audit, pending independent review, and validation-only
+runner, see [the current validation review](validation_review_2026_11_10.md).
+
 ```text
 Original 13 dev prompts and labels -> dev
 New pending prompts                 -> validation / test
