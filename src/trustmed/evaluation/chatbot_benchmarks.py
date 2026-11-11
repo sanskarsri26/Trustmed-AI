@@ -291,3 +291,58 @@ METRICS = [
 ]
 BY_ID = {metric.id: metric for metric in METRICS}
 LOAD_LEVELS = (1, 5, 10, 25, 50, 100)
+
+
+class Contract(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, str_strip_whitespace=True)
+
+
+class Case(Contract):
+    id: str = Field(min_length=1)
+    metrics: list[str] = Field(min_length=1)
+    unit: str = Field(min_length=1)
+    rubric: str = Field(min_length=1)
+    should_abstain: StrictBool | None = None
+
+
+class Review(Contract):
+    reviewer: str = Field(min_length=1)
+    method: str = Field(min_length=1)
+    complete: StrictBool
+    outcomes: dict[str, StrictBool]
+    evidence: str = Field(min_length=1)
+
+
+class Observation(Contract):
+    case_id: str
+    success: StrictBool
+    answer: str | None = None
+    error: str | None = None
+    review: Review | None = None
+    abstained: StrictBool | None = None
+    latency_s: StrictFloat | None = Field(default=None, ge=0)
+    ttft_s: StrictFloat | None = Field(default=None, ge=0)
+    generation_s: StrictFloat | None = Field(default=None, gt=0)
+    input_tokens: StrictInt | None = Field(default=None, ge=0)
+    output_tokens: StrictInt | None = Field(default=None, ge=0)
+    cost_usd: StrictFloat | None = Field(default=None, ge=0)
+    cost_source: str | None = None
+    user_rating: StrictFloat | None = Field(default=None, ge=1, le=5)
+    survey_source: str | None = None
+    transcript: list[dict[str, str]] = Field(default_factory=list)
+    paired_answers: list[str] = Field(default_factory=list)
+    context_tokens: StrictInt | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def valid_timings(self):
+        if self.success and not (self.answer and self.answer.strip()):
+            raise ValueError("A successful chatbot observation requires an actual answer")
+        if not self.success and not self.error:
+            raise ValueError("Failed observations require an error category")
+        if self.ttft_s is not None and (self.latency_s is None or self.ttft_s > self.latency_s):
+            raise ValueError("TTFT needs total latency and cannot exceed it")
+        if self.generation_s is not None and (
+            self.ttft_s is None or self.generation_s + self.ttft_s > self.latency_s + 1e-6
+        ):
+            raise ValueError("Generation duration must fit after TTFT and before completion")
+        return self
