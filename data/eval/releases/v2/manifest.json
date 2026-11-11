@@ -1,0 +1,41 @@
+{
+  "eval_version": "v2",
+  "question_count": 19,
+  "files": {
+    "dev.jsonl": {
+      "sha256": "2c74e8d8c859e2d42121dce13238d2692574e5ba5e1e2a55c914fda5cf2e247d",
+      "questions": 13,
+      "document_judgments": 14,
+      "section_judgments": 12,
+      "review_status": {
+        "pending": 13,
+        "reviewed": 0,
+        "disputed": 0
+      }
+    },
+    "validation.jsonl": {
+      "sha256": "b7e57da0a067d42715ae0dbf957d8c01cf167fc8f1f896c277b7cb072fd635e8",
+      "questions": 3,
+      "document_judgments": 8,
+      "section_judgments": 16,
+      "review_status": {
+        "pending": 0,
+        "reviewed": 3,
+        "disputed": 0
+      }
+    },
+    "test.jsonl": {
+      "sha256": "9853ae5d012e04da8dd306c2978b0ea393f0ed9f5eb5cdd79bef7035e7a05303",
+      "questions": 3,
+      "document_judgments": 8,
+      "section_judgments": 27,
+      "review_status": {
+        "pending": 0,
+        "reviewed": 3,
+        "disputed": 0
+      }
+    }
+  },
+  "review_sha256": "f376addb4de02a53ae03b9ef5e7f2e2dfafefaca0fd4ba22bee0c2c63c0a0727",
+  "sha256": "cc05344b28a47a4b70c7cea5d87664383bd11281741f4fc47b7f2f7f0658c84f"
+}

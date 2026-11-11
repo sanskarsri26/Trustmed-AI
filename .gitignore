@@ -28,6 +28,7 @@ dist/
 /data/eval/releases/*/*
 !/data/eval/releases/*/*.json
 !/data/eval/releases/*/*.jsonl
+!/data/eval/releases/*/README.md
 /data/manifests/
 /data/embeddings/
 /data/reports/

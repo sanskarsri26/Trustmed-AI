@@ -1,0 +1,1055 @@
+{
+  "reviewer": "Codex AI (single AI source review; no human or second-rater agreement claimed)",
+  "method": "Corpus-wide document and section-inventory screening, source-order reading of candidate passages and lexical checks across both long prescribing labels. Judgments finalized before any validation retrieval. Initial v1 held-out records had no relevance annotations; this is independently authored AI annotation, not verification of prior medical judgments.",
+  "review_date": "2026-11-10",
+  "integration_baseline": "4ab88fc",
+  "corpus_sha256": "52f5875a2c2c588d2fbae1431c3fb7a1dd2d1955c4328a19f76146b3ee7a5ceb",
+  "chunks_sha256": "7631f689f430cad84d7d8ceea4eb036795c618d07f733055697c669158f35e05",
+  "protocol": {
+    "grades": {
+      "0": "No useful evidence for requested relation; title/reference or topic alone insufficient",
+      "1": "Useful but partial/contextual evidence",
+      "2": "Direct adequate evidence for the reviewed interpretation"
+    },
+    "binary_relevant": "grade > 0",
+    "document_grade": "maximum positive section grade",
+    "section_unit": "exact document ID/full stored section title; missing titles map to [unsectioned]",
+    "all_other_snapshot_sections_grade": 0,
+    "all_corpus_documents_screened": 13,
+    "distinct_section_units": 106,
+    "test_scoring_authorized": false,
+    "retrieval_protocol": "existing full-depth adapter; hybrid effective candidate depth 205, no retrieval code/config changes"
+  },
+  "artifact_audit": {
+    "files": {
+      "data/raw/expanded_documents.jsonl": "f43e4fea6830ab865532e0307a8b800930189d20364a29dcfe0ee3e79d95a0c3",
+      "data/cleaned/expanded_documents.jsonl": "52f5875a2c2c588d2fbae1431c3fb7a1dd2d1955c4328a19f76146b3ee7a5ceb",
+      "data/chunks/expanded_chunks.jsonl": "7631f689f430cad84d7d8ceea4eb036795c618d07f733055697c669158f35e05",
+      "data/manifests/corpus_manifest.jsonl": "24179c71dd65d8a28950391a68d963af40bc483affeb086623892a5daf1383b8",
+      "data/manifests/corpus_manifest.summary.json": "61fc10d4a092dee808c07226d8b214790917c9a7e27085879e576184a5df6609",
+      "configs/corpus.yaml": "24c7b1d1dc6a32b1a166069ce68cae9c0d322047cf7b72212f963541fdf58c15",
+      "configs/retrieval.yaml": "0f5054ab56fd9c8330b9026ccaf3a1abd1e36f2f553a8602e3249445eff042af"
+    },
+    "raw_checksum_matches_supplied_summary": true,
+    "normalized_document_hashes_match": true,
+    "cleanup_reproduces_records": true,
+    "chunking_reproduces_records": true,
+    "manifest_config_hash_note": "Supplied manifest corpus-config hash matches this checkout config serialized with CRLF; logical YAML unchanged. File byte hashes remain separately recorded.",
+    "documents": 13,
+    "chunks": 205,
+    "original_failed_source": "CDC diabetes overview HTTP 403 recorded in original ledger; not re-fetched"
+  },
+  "limitations": [
+    "One AI reviewer; not independent clinical consensus, inter-rater agreement or a medical safety validation.",
+    "Three questions per held-out split are pilot samples.",
+    "Question ambiguity in validation-002 is resolved by explicit recognition-only interpretation.",
+    "Test prevention and kidney-testing topics overlap development.",
+    "Section labels can be broad or misleading; region-level relevance does not certify each chunk.",
+    "Saved Sol vectors were not supplied; validation uses configured on-demand encoding."
+  ],
+  "questions": {
+    "validation-001": {
+      "status": "reviewed",
+      "rationale": "Compare procedural differences between FPG and OGTT. One-method evidence earns 1; explicit fasting versus oral-challenge/repeat-sampling evidence earns 2. Bare test names and trial endpoints earn 0.",
+      "evidence": [
+        {
+          "document_id": "medlineplus-7a5f389e612e88af382c003e4c0ba622f32bcf1a32643b5beb6de929b0e40ac5",
+          "section_title": "How is type 2 diabetes diagnosed?",
+          "chunk_id": "chunk-1a4de774cb8c81e4067135ad5dae8c148dec40ec26878046ef11c1c1f2b2a736",
+          "corpus_chunk_row_1based": 5,
+          "quote": "Fasting plasma glucose (FPG) test, which measures your current blood glucose l",
+          "quote_start_in_chunk": 206,
+          "grade": 1,
+          "rationale": "Explains fasting plasma glucose, but not the oral challenge; one useful side of the comparison."
+        },
+        {
+          "document_id": "medlineplus-c896528363acb2d7d13e44b18112f4d39ea104c6fe50430bf2b3ea4dbe844c0d",
+          "section_title": "What happens during a diabetes test?",
+          "chunk_id": "chunk-8b18519b22082ce2b4e03fb0b8f093c9e98cb31205184c0073dd72331f35647f",
+          "corpus_chunk_row_1based": 46,
+          "quote": "Oral glucose tolerance test (OGTT). This test also requires fasting. When you ar",
+          "quote_start_in_chunk": 823,
+          "grade": 2,
+          "rationale": "Describes fasting sample versus a glucose drink followed by repeat sampling."
+        },
+        {
+          "document_id": "cdc-847a6499558b1ec2f0f4499728456f5ddf2c9706997629ba29df412b834f2805",
+          "section_title": "[unsectioned]",
+          "chunk_id": "chunk-1d3daeee2ef8b3c330933e57d11afc2aebe5cd25250323ea0ffca13c8a9e2371",
+          "corpus_chunk_row_1based": 71,
+          "quote": "Glucose tolerance test This measures your blood sugar before and after you drink a liquid that contains glucose. Yo",
+          "quote_start_in_chunk": 85,
+          "grade": 2,
+          "rationale": "Provides the fasting test and oral-challenge timing in the same source region."
+        }
+      ],
+      "document_assessments": [
+        {
+          "document_id": "medlineplus-7a5f389e612e88af382c003e4c0ba622f32bcf1a32643b5beb6de929b0e40ac5",
+          "title": "Diabetes Type 2",
+          "grade": 1,
+          "rationale": "One-side procedural FPG evidence."
+        },
+        {
+          "document_id": "medlineplus-58504ec290440bf5fc81d79d2cb5e09d7da32c118b1ce99b45e4528410736738",
+          "title": "Diabetes",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-b06b227cfdb11ccc63307c12e2ec2372a8b70c9a7addb6e343e918240010946c",
+          "title": "A1C",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-7f4c77aff3c5f39db3e666cf0c9bad65c0c9e4d9653915c1f070a1ea0a38f16a",
+          "title": "Metformin",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-692a6da09c36a647b575749b3d0a286f1669eb69831c12cab5be4f8ba10865f7",
+          "title": "Diabetes and kidney disease",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-a0714558eca544f704819e86c6c0e563aa273d59926d9114752f7f4264512cf7",
+          "title": "Diabetes Type 1",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-c896528363acb2d7d13e44b18112f4d39ea104c6fe50430bf2b3ea4dbe844c0d",
+          "title": "Diabetes Tests",
+          "grade": 2,
+          "rationale": "Direct FPG/OGTT procedure comparison."
+        },
+        {
+          "document_id": "medlineplus-1d1d261f6e9b856bb0850330c09016ca6c526be8a074f0665d96f85fb725e7ca",
+          "title": "Microalbumin Creatinine Ratio",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-847a6499558b1ec2f0f4499728456f5ddf2c9706997629ba29df412b834f2805",
+          "title": "Diabetes Testing",
+          "grade": 2,
+          "rationale": "Direct fasting/after-glucose timing comparison."
+        },
+        {
+          "document_id": "cdc-915007f037affce22143bed32142ba9a890e80efa967402e957d805869ab0b6e",
+          "title": "About Prediabetes and Type 2 Diabetes",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-b8bfa6ec5aecfd24a547dace03d880afe7387e8ed8744018f247729525c54ece",
+          "title": "Low Blood Sugar (Hypoglycemia)",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "title": "These highlights do not include all the information needed to use LANTUS safely and effectively. See full prescribing information for LANTUS.",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "title": "Glipizide and Metformin HCl Tablets, USP",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        }
+      ],
+      "review_issues": [
+        {
+          "issue": "Single-method evidence versus complete comparison",
+          "resolution": "Retain single-method procedural evidence as grade 1 rather than marking it fully adequate or wholly irrelevant.",
+          "status": "resolved by this AI reviewer; no multi-reviewer dispute claimed"
+        }
+      ],
+      "unresolved_disputes": []
+    },
+    "validation-002": {
+      "status": "reviewed",
+      "rationale": "Interpret the unchanged wording as recognizing a severe or worsening low-glucose episode. Do not interpret early signs as a validated temporal predictor or claim ordinary warning symptoms uniquely identify severe disease. Explicit severity/neurological manifestations earn 2; general low-glucose signs earn 1; risk-only or lactic-acidosis symptoms earn 0. Report wording ambiguity as a limitation.",
+      "evidence": [
+        {
+          "document_id": "medlineplus-c896528363acb2d7d13e44b18112f4d39ea104c6fe50430bf2b3ea4dbe844c0d",
+          "section_title": "What are diabetes tests?",
+          "chunk_id": "chunk-63215ab12173f6b208a784f0e645eb4ecb504455b9b7b8d74cd041f95ed82cdd",
+          "corpus_chunk_row_1based": 43,
+          "quote": "If it drops very low, you could lose consciousness or have a seizure . Diabetes tests most often measure glucose ",
+          "quote_start_in_chunk": 773,
+          "grade": 1,
+          "rationale": "Brief severe-low manifestations without the full recognition/severity distinction."
+        },
+        {
+          "document_id": "cdc-b8bfa6ec5aecfd24a547dace03d880afe7387e8ed8744018f247729525c54ece",
+          "section_title": "[unsectioned]",
+          "chunk_id": "chunk-4a3b75e581eb308d5437255f425d67748905d0a43d049ef7e3aac75048f47cae",
+          "corpus_chunk_row_1based": 77,
+          "quote": "As your low blood sugar gets worse, you may have more serious symptoms, including: Feeling weak. Having trouble wal",
+          "quote_start_in_chunk": 203,
+          "grade": 2,
+          "rationale": "Explicit severe-low recognition, neurological manifestations and worsening symptoms."
+        },
+        {
+          "document_id": "cdc-b8bfa6ec5aecfd24a547dace03d880afe7387e8ed8744018f247729525c54ece",
+          "section_title": "Symptoms",
+          "chunk_id": "chunk-6007f2d7187f198690793c8d179b1b3063d2082d31f831c198fef17aa6e0693c",
+          "corpus_chunk_row_1based": 78,
+          "quote": "Common symptoms may include: Fast heartbeat. Shaking. Sweating. Nervousness or anxiety. Irritability or conf",
+          "quote_start_in_chunk": 121,
+          "grade": 1,
+          "rationale": "General warning signs and unawareness are useful context, not specific predictors of severity."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "section_title": "DOSAGE FORMS AND STRENGTHS",
+          "chunk_id": "chunk-9ca5c95f35902184a0296b3a04ab454c5d5e872d6682ee320e7f1fdbe6110c2e",
+          "corpus_chunk_row_1based": 84,
+          "quote": "Severe hypoglycemia can cause seizures, may be life-threatening or cause death. Hyp",
+          "quote_start_in_chunk": 447,
+          "grade": 2,
+          "rationale": "Directly associates severe low glucose with seizure and impaired function."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "section_title": "DRUG INTERACTIONS",
+          "chunk_id": "chunk-c05d869281478f3758e6817945b4977dcbfe736ca6de311d93d5e7929775d8aa",
+          "corpus_chunk_row_1based": 98,
+          "quote": "More severe episodes of hypoglycemia with coma, seizure, or neurologic impairment may be treated with glucagon for emergency u",
+          "quote_start_in_chunk": 1421,
+          "grade": 2,
+          "rationale": "Explicit contrast between mild and severe hypoglycemia."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "section_title": "PATIENT COUNSELING INFORMATION",
+          "chunk_id": "chunk-22ac347dabe12b1c611c46f0dd006a47c38dfb28ef9dd4532fa9251014280ebf",
+          "corpus_chunk_row_1based": 118,
+          "quote": "Inform patients of the symptoms of hypoglycemia (e.g., impaired ability to concentrate and r",
+          "quote_start_in_chunk": 741,
+          "grade": 1,
+          "rationale": "Impaired concentration/reaction is useful recognition context without a severity-specific list."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "section_title": "What are the possible side effects of LANTUS and other insulins?",
+          "chunk_id": "chunk-4a72a58f8dc07d0d4cef541a50d50486647338801f7dce5151cc368c8e7cdb6e",
+          "corpus_chunk_row_1based": 125,
+          "quote": "Signs and symptoms that may indicate low blood sugar include: dizziness or light-headedness, sweating, co",
+          "quote_start_in_chunk": 170,
+          "grade": 1,
+          "rationale": "General symptoms; does not by itself distinguish severe episodes."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "Treatment",
+          "chunk_id": "chunk-6d938e0d8b503a6ba28937c191a1fe083e24dab94c2a2fdecede998302ed2e6d",
+          "corpus_chunk_row_1based": 185,
+          "quote": "Severe hypoglycemic reactions with coma, seizure, or other neurological impairment occur infrequently, but constitute medical e",
+          "quote_start_in_chunk": 525,
+          "grade": 2,
+          "rationale": "Explicit mild/severe contrast in the combination-label overdose discussion."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "What are the most common side effects of Glipizide and Metformin HCl Tablets?",
+          "chunk_id": "chunk-a8192ff5b6f47d3a677e44e4e2cbf5839b9c3683c65dc4f327ec917914d85c59",
+          "corpus_chunk_row_1based": 198,
+          "quote": "Symptoms of hypoglycemia (low blood sugar), such as lightheadedness, dizziness, shakiness, or hunger may occur. ",
+          "quote_start_in_chunk": 397,
+          "grade": 1,
+          "rationale": "General hypoglycemia manifestations, not severe-specific warning signs."
+        }
+      ],
+      "document_assessments": [
+        {
+          "document_id": "medlineplus-7a5f389e612e88af382c003e4c0ba622f32bcf1a32643b5beb6de929b0e40ac5",
+          "title": "Diabetes Type 2",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-58504ec290440bf5fc81d79d2cb5e09d7da32c118b1ce99b45e4528410736738",
+          "title": "Diabetes",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-b06b227cfdb11ccc63307c12e2ec2372a8b70c9a7addb6e343e918240010946c",
+          "title": "A1C",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-7f4c77aff3c5f39db3e666cf0c9bad65c0c9e4d9653915c1f070a1ea0a38f16a",
+          "title": "Metformin",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-692a6da09c36a647b575749b3d0a286f1669eb69831c12cab5be4f8ba10865f7",
+          "title": "Diabetes and kidney disease",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-a0714558eca544f704819e86c6c0e563aa273d59926d9114752f7f4264512cf7",
+          "title": "Diabetes Type 1",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-c896528363acb2d7d13e44b18112f4d39ea104c6fe50430bf2b3ea4dbe844c0d",
+          "title": "Diabetes Tests",
+          "grade": 1,
+          "rationale": "Brief severe-low manifestation statement."
+        },
+        {
+          "document_id": "medlineplus-1d1d261f6e9b856bb0850330c09016ca6c526be8a074f0665d96f85fb725e7ca",
+          "title": "Microalbumin Creatinine Ratio",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-847a6499558b1ec2f0f4499728456f5ddf2c9706997629ba29df412b834f2805",
+          "title": "Diabetes Testing",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-915007f037affce22143bed32142ba9a890e80efa967402e957d805869ab0b6e",
+          "title": "About Prediabetes and Type 2 Diabetes",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-b8bfa6ec5aecfd24a547dace03d880afe7387e8ed8744018f247729525c54ece",
+          "title": "Low Blood Sugar (Hypoglycemia)",
+          "grade": 2,
+          "rationale": "Direct severe/worsening recognition and general warning signs."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "title": "These highlights do not include all the information needed to use LANTUS safely and effectively. See full prescribing information for LANTUS.",
+          "grade": 2,
+          "rationale": "General signs and explicit severe neurological manifestations."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "title": "Glipizide and Metformin HCl Tablets, USP",
+          "grade": 2,
+          "rationale": "General signs plus explicit mild/severe contrast in overdose discussion."
+        }
+      ],
+      "review_issues": [
+        {
+          "issue": "Early signs versus severity-specific manifestations",
+          "resolution": "Resolve as a recognition task, not prediction of future severe hypoglycemia; retain source nonspecificity and question ambiguity in limitations.",
+          "status": "resolved by this AI reviewer; no multi-reviewer dispute claimed"
+        }
+      ],
+      "unresolved_disputes": []
+    },
+    "validation-003": {
+      "status": "reviewed",
+      "rationale": "A label-navigation task about between-regimen changes. Actual switching, regimen-change warning and counseling discussions earn 2; a direct subsection cross-reference earns 1. Routine injection rotation, trial regimens and isolated dose-change advice earn 0.",
+      "evidence": [
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "section_title": "[unsectioned]",
+          "chunk_id": "chunk-fc0cbfe8bf0e372795f16d35fee2c84374595d13918924a3e3bfc871bc0f3caf",
+          "corpus_chunk_row_1based": 81,
+          "quote": "2.4 Switching to LANTUS from Other Insulin Therapies Dosage adjustments are recommended to lower ",
+          "quote_start_in_chunk": 1244,
+          "grade": 2,
+          "rationale": "Names the direct switching subsection; stored in the untitled chunk region."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "section_title": "DOSAGE FORMS AND STRENGTHS",
+          "chunk_id": "chunk-d529009a4dce3ed053736c7b5e5ef32281c25785521ec42ee5535c022c231314",
+          "corpus_chunk_row_1based": 83,
+          "quote": "5.2 Hyperglycemia or Hypoglycemia with Changes in Insulin Regimen Changes in an insulin regimen (e.g., insulin",
+          "quote_start_in_chunk": 781,
+          "grade": 2,
+          "rationale": "Direct regimen-change warning subsection, although chunk metadata uses an earlier broad heading."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "section_title": "ADVERSE REACTIONS",
+          "chunk_id": "chunk-39daf4a394e31de4b5e551ffe8a424a5ce9cd79e04864af93ed69b7a4143a5fa",
+          "corpus_chunk_row_1based": 87,
+          "quote": "Hyperglycemia or Hypoglycemia with Changes in Insulin Regimen [see Warnings and Precautions (5.2) ] Hypogl",
+          "quote_start_in_chunk": 75,
+          "grade": 1,
+          "rationale": "An adverse-reaction cross-reference points to 5.2; useful navigation rather than the main discussion."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "section_title": "PATIENT COUNSELING INFORMATION",
+          "chunk_id": "chunk-22ac347dabe12b1c611c46f0dd006a47c38dfb28ef9dd4532fa9251014280ebf",
+          "corpus_chunk_row_1based": 118,
+          "quote": "Advise patients that changes in insulin regimen can predispose to hyperglycemia or hypoglycemia and that ch",
+          "quote_start_in_chunk": 1160,
+          "grade": 2,
+          "rationale": "Patient-counseling discussion also directly addresses regimen changes and supervision."
+        }
+      ],
+      "document_assessments": [
+        {
+          "document_id": "medlineplus-7a5f389e612e88af382c003e4c0ba622f32bcf1a32643b5beb6de929b0e40ac5",
+          "title": "Diabetes Type 2",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-58504ec290440bf5fc81d79d2cb5e09d7da32c118b1ce99b45e4528410736738",
+          "title": "Diabetes",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-b06b227cfdb11ccc63307c12e2ec2372a8b70c9a7addb6e343e918240010946c",
+          "title": "A1C",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-7f4c77aff3c5f39db3e666cf0c9bad65c0c9e4d9653915c1f070a1ea0a38f16a",
+          "title": "Metformin",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-692a6da09c36a647b575749b3d0a286f1669eb69831c12cab5be4f8ba10865f7",
+          "title": "Diabetes and kidney disease",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-a0714558eca544f704819e86c6c0e563aa273d59926d9114752f7f4264512cf7",
+          "title": "Diabetes Type 1",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-c896528363acb2d7d13e44b18112f4d39ea104c6fe50430bf2b3ea4dbe844c0d",
+          "title": "Diabetes Tests",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-1d1d261f6e9b856bb0850330c09016ca6c526be8a074f0665d96f85fb725e7ca",
+          "title": "Microalbumin Creatinine Ratio",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-847a6499558b1ec2f0f4499728456f5ddf2c9706997629ba29df412b834f2805",
+          "title": "Diabetes Testing",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-915007f037affce22143bed32142ba9a890e80efa967402e957d805869ab0b6e",
+          "title": "About Prediabetes and Type 2 Diabetes",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-b8bfa6ec5aecfd24a547dace03d880afe7387e8ed8744018f247729525c54ece",
+          "title": "Low Blood Sugar (Hypoglycemia)",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "title": "These highlights do not include all the information needed to use LANTUS safely and effectively. See full prescribing information for LANTUS.",
+          "grade": 2,
+          "rationale": "The requested insulin-glargine label; switching, warnings, cross-reference and counseling discussions."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "title": "Glipizide and Metformin HCl Tablets, USP",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        }
+      ],
+      "review_issues": [
+        {
+          "issue": "True label subsection versus extracted broad section path",
+          "resolution": "Preserve original source subsection in rationale and use actual snapshot section identity, including untitled regions, for scoring.",
+          "status": "resolved by this AI reviewer; no multi-reviewer dispute claimed"
+        }
+      ],
+      "unresolved_disputes": []
+    },
+    "test-001": {
+      "status": "reviewed",
+      "rationale": "Ratio/albumin testing utility for early detection and monitoring is relevant. The ratio explanation or direct diabetes monitoring utility earns 2; albumin kidney-damage and management context without ratio explanation earns 1. Urine glucose/ketones and general creatinine drug-clearance monitoring earn 0.",
+      "evidence": [
+        {
+          "document_id": "medlineplus-692a6da09c36a647b575749b3d0a286f1669eb69831c12cab5be4f8ba10865f7",
+          "section_title": "Causes",
+          "chunk_id": "chunk-6e8b03f8adc80b73684d3d9cd16f2e9f8317bd4e6e020a3467e0f1b81391f62a",
+          "corpus_chunk_row_1based": 27,
+          "quote": "protein (at first, albumin) passes into the urine. This damage can happen years before any sym",
+          "quote_start_in_chunk": 466,
+          "grade": 1,
+          "rationale": "Explains albumin leakage as kidney damage, but not normalization by creatinine."
+        },
+        {
+          "document_id": "medlineplus-692a6da09c36a647b575749b3d0a286f1669eb69831c12cab5be4f8ba10865f7",
+          "section_title": "Exams and Tests",
+          "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+          "corpus_chunk_row_1based": 29,
+          "quote": "Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria",
+          "quote_start_in_chunk": 169,
+          "grade": 1,
+          "rationale": "Explains albumin screening in diabetes without the ratio rationale."
+        },
+        {
+          "document_id": "medlineplus-692a6da09c36a647b575749b3d0a286f1669eb69831c12cab5be4f8ba10865f7",
+          "section_title": "CONTROL YOUR BLOOD PRESSURE",
+          "chunk_id": "chunk-4c0bf6dd8939cb5aa60c7b1c6a009fc25929648ec3e3f437587beebe389ed436",
+          "corpus_chunk_row_1based": 31,
+          "quote": "if your microalbumin test is too high on at least two measurements. If your blood pressure is in the normal ran",
+          "quote_start_in_chunk": 318,
+          "grade": 1,
+          "rationale": "Shows how albumin testing can inform kidney-protective management, without explaining the ratio."
+        },
+        {
+          "document_id": "medlineplus-1d1d261f6e9b856bb0850330c09016ca6c526be8a074f0665d96f85fb725e7ca",
+          "section_title": "What is a microalbumin creatinine ratio test?",
+          "chunk_id": "chunk-d7fab3d65bded0869a4d5a091e159e15c35d95698f24ca197c9d6eb0dff2376d",
+          "corpus_chunk_row_1based": 57,
+          "quote": "The microalbumin creatinine ratio test compares the levels of albumin in your urine to your levels of creatinine. ",
+          "quote_start_in_chunk": 979,
+          "grade": 2,
+          "rationale": "Explains comparison with steady creatinine excretion and increased albumin loss."
+        },
+        {
+          "document_id": "medlineplus-1d1d261f6e9b856bb0850330c09016ca6c526be8a074f0665d96f85fb725e7ca",
+          "section_title": "What is it used for?",
+          "chunk_id": "chunk-a4e2e40383a370b4ccb78e0c8a7a452a134ec644de48e9027aa93b0cfb001543",
+          "corpus_chunk_row_1based": 58,
+          "quote": "It can also help your provider see how well any treatment for kidney disease is working.",
+          "quote_start_in_chunk": 540,
+          "grade": 2,
+          "rationale": "Direct explanation of detection and treatment-monitoring utility in high-risk patients including diabetes."
+        },
+        {
+          "document_id": "medlineplus-1d1d261f6e9b856bb0850330c09016ca6c526be8a074f0665d96f85fb725e7ca",
+          "section_title": "Why do I need a microalbumin creatinine ratio test?",
+          "chunk_id": "chunk-88bfb2e9bee6bcfe80d548c339ea5a61dcd0a4836b39a78b128b51f29f807b32",
+          "corpus_chunk_row_1based": 59,
+          "quote": "Because diabetes is the most common causes of kidney disease, it is important for anyone with this condit",
+          "quote_start_in_chunk": 327,
+          "grade": 2,
+          "rationale": "Explains asymptomatic early detection and recurring diabetes monitoring."
+        },
+        {
+          "document_id": "medlineplus-1d1d261f6e9b856bb0850330c09016ca6c526be8a074f0665d96f85fb725e7ca",
+          "section_title": "What do the results mean?",
+          "chunk_id": "chunk-3b466d7d0d03678d905583853114f0bf5b20313aeb53e5adc35263652cfbab7b",
+          "corpus_chunk_row_1based": 64,
+          "quote": "Higher or increasing amounts of albumin in your urine usually mean you have: More serious kidney disease that's",
+          "quote_start_in_chunk": 514,
+          "grade": 2,
+          "rationale": "Interprets serial albumin results, confirmation and risk; direct monitoring utility."
+        }
+      ],
+      "document_assessments": [
+        {
+          "document_id": "medlineplus-7a5f389e612e88af382c003e4c0ba622f32bcf1a32643b5beb6de929b0e40ac5",
+          "title": "Diabetes Type 2",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-58504ec290440bf5fc81d79d2cb5e09d7da32c118b1ce99b45e4528410736738",
+          "title": "Diabetes",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-b06b227cfdb11ccc63307c12e2ec2372a8b70c9a7addb6e343e918240010946c",
+          "title": "A1C",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-7f4c77aff3c5f39db3e666cf0c9bad65c0c9e4d9653915c1f070a1ea0a38f16a",
+          "title": "Metformin",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-692a6da09c36a647b575749b3d0a286f1669eb69831c12cab5be4f8ba10865f7",
+          "title": "Diabetes and kidney disease",
+          "grade": 1,
+          "rationale": "Useful albumin kidney-damage/testing/management context; no ratio explanation."
+        },
+        {
+          "document_id": "medlineplus-a0714558eca544f704819e86c6c0e563aa273d59926d9114752f7f4264512cf7",
+          "title": "Diabetes Type 1",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-c896528363acb2d7d13e44b18112f4d39ea104c6fe50430bf2b3ea4dbe844c0d",
+          "title": "Diabetes Tests",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-1d1d261f6e9b856bb0850330c09016ca6c526be8a074f0665d96f85fb725e7ca",
+          "title": "Microalbumin Creatinine Ratio",
+          "grade": 2,
+          "rationale": "Direct ratio rationale, asymptomatic detection, diabetes monitoring and interpretation."
+        },
+        {
+          "document_id": "cdc-847a6499558b1ec2f0f4499728456f5ddf2c9706997629ba29df412b834f2805",
+          "title": "Diabetes Testing",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-915007f037affce22143bed32142ba9a890e80efa967402e957d805869ab0b6e",
+          "title": "About Prediabetes and Type 2 Diabetes",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-b8bfa6ec5aecfd24a547dace03d880afe7387e8ed8744018f247729525c54ece",
+          "title": "Low Blood Sugar (Hypoglycemia)",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "title": "These highlights do not include all the information needed to use LANTUS safely and effectively. See full prescribing information for LANTUS.",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "title": "Glipizide and Metformin HCl Tablets, USP",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        }
+      ],
+      "review_issues": [
+        {
+          "issue": "Ratio-specific explanation versus related albumin screening",
+          "resolution": "Grade ratio/detection utility directly; retain related albumin screening as partial. Document overlap with development q011.",
+          "status": "resolved by this AI reviewer; no multi-reviewer dispute claimed"
+        }
+      ],
+      "unresolved_disputes": []
+    },
+    "test-002": {
+      "status": "reviewed",
+      "rationale": "Require preventive interventions relevant to prediabetes progression. Sources explicitly discussing prevention/lifestyle options or prediabetes management earn 2; an identified prevention program without details earns 1. Screening alone, reference titles and treatment solely of established diabetes earn 0.",
+      "evidence": [
+        {
+          "document_id": "medlineplus-7a5f389e612e88af382c003e4c0ba622f32bcf1a32643b5beb6de929b0e40ac5",
+          "section_title": "Can type 2 diabetes be prevented?",
+          "chunk_id": "chunk-8df6ff381eb88f470acfe1a49d81ae7542142d3cc08a6007bb8c37fe500100ae",
+          "corpus_chunk_row_1based": 7,
+          "quote": "You can take steps to help prevent or delay type 2 diabetes by losing weight if you are overweight, eati",
+          "quote_start_in_chunk": 34,
+          "grade": 2,
+          "rationale": "Weight, activity and calorie changes are explicit preventive options."
+        },
+        {
+          "document_id": "medlineplus-58504ec290440bf5fc81d79d2cb5e09d7da32c118b1ce99b45e4528410736738",
+          "section_title": "Can diabetes be prevented?",
+          "chunk_id": "chunk-d02f790abf45eaa25bd5b8ecfd5469215b354a26223a4e4d6a35fd3a98b74ddd",
+          "corpus_chunk_row_1based": 14,
+          "quote": "You may be able to delay or prevent type 2 diabetes through the same lifestyle changes that are ",
+          "quote_start_in_chunk": 63,
+          "grade": 2,
+          "rationale": "Direct preventive lifestyle options."
+        },
+        {
+          "document_id": "medlineplus-c896528363acb2d7d13e44b18112f4d39ea104c6fe50430bf2b3ea4dbe844c0d",
+          "section_title": "What do the results mean?",
+          "chunk_id": "chunk-ad5a86c8cc976bcba89cbb1f861bc365ea35472a4e1b4b130742f8541e53636a",
+          "corpus_chunk_row_1based": 50,
+          "quote": "If you've been diagnosed with prediabetes or type 2 diabetes, your condition may be managed or even rever",
+          "quote_start_in_chunk": 637,
+          "grade": 2,
+          "rationale": "Describes medicines plus diet, weight and exercise for the explicitly named prediabetes group."
+        },
+        {
+          "document_id": "cdc-915007f037affce22143bed32142ba9a890e80efa967402e957d805869ab0b6e",
+          "section_title": "[unsectioned]",
+          "chunk_id": "chunk-f8ccdcad22122d66ca3b6f3c122ffd00dc6c95ff78be7fb74e327d8a910038fe",
+          "corpus_chunk_row_1based": 73,
+          "quote": "The National Diabetes Prevention Program (National DPP) lifestyle change program can ",
+          "quote_start_in_chunk": 229,
+          "grade": 1,
+          "rationale": "Introductory program mention provides useful partial context."
+        },
+        {
+          "document_id": "cdc-915007f037affce22143bed32142ba9a890e80efa967402e957d805869ab0b6e",
+          "section_title": "What are prediabetes and diabetes?",
+          "chunk_id": "chunk-5ebf06c7dbeed7fbcead3b4796d01947f0847f707faab9927a171333df7b344f",
+          "corpus_chunk_row_1based": 74,
+          "quote": "If you have prediabetes, the National DPP lifestyle change program is one of the most effective ways to prevent",
+          "quote_start_in_chunk": 925,
+          "grade": 2,
+          "rationale": "Specifies the program and its weight/activity skills for preventing type 2 diabetes."
+        }
+      ],
+      "document_assessments": [
+        {
+          "document_id": "medlineplus-7a5f389e612e88af382c003e4c0ba622f32bcf1a32643b5beb6de929b0e40ac5",
+          "title": "Diabetes Type 2",
+          "grade": 2,
+          "rationale": "Explicit prevention/delay lifestyle options in a source discussing prediabetes risk."
+        },
+        {
+          "document_id": "medlineplus-58504ec290440bf5fc81d79d2cb5e09d7da32c118b1ce99b45e4528410736738",
+          "title": "Diabetes",
+          "grade": 2,
+          "rationale": "Explicit prevention/delay lifestyle options."
+        },
+        {
+          "document_id": "medlineplus-b06b227cfdb11ccc63307c12e2ec2372a8b70c9a7addb6e343e918240010946c",
+          "title": "A1C",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-7f4c77aff3c5f39db3e666cf0c9bad65c0c9e4d9653915c1f070a1ea0a38f16a",
+          "title": "Metformin",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-692a6da09c36a647b575749b3d0a286f1669eb69831c12cab5be4f8ba10865f7",
+          "title": "Diabetes and kidney disease",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-a0714558eca544f704819e86c6c0e563aa273d59926d9114752f7f4264512cf7",
+          "title": "Diabetes Type 1",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-c896528363acb2d7d13e44b18112f4d39ea104c6fe50430bf2b3ea4dbe844c0d",
+          "title": "Diabetes Tests",
+          "grade": 2,
+          "rationale": "Explicit prediabetes management options."
+        },
+        {
+          "document_id": "medlineplus-1d1d261f6e9b856bb0850330c09016ca6c526be8a074f0665d96f85fb725e7ca",
+          "title": "Microalbumin Creatinine Ratio",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-847a6499558b1ec2f0f4499728456f5ddf2c9706997629ba29df412b834f2805",
+          "title": "Diabetes Testing",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-915007f037affce22143bed32142ba9a890e80efa967402e957d805869ab0b6e",
+          "title": "About Prediabetes and Type 2 Diabetes",
+          "grade": 2,
+          "rationale": "Targeted prevention program and lifestyle skills for people with prediabetes."
+        },
+        {
+          "document_id": "cdc-b8bfa6ec5aecfd24a547dace03d880afe7387e8ed8744018f247729525c54ece",
+          "title": "Low Blood Sugar (Hypoglycemia)",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "title": "These highlights do not include all the information needed to use LANTUS safely and effectively. See full prescribing information for LANTUS.",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "title": "Glipizide and Metformin HCl Tablets, USP",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        }
+      ],
+      "review_issues": [
+        {
+          "issue": "Prevention question overlaps development q004",
+          "resolution": "Preserve frozen wording and annotate related prevention sources. Record this as topic reuse, not an independent-topic generalization test.",
+          "status": "resolved by this AI reviewer; no multi-reviewer dispute claimed"
+        }
+      ],
+      "unresolved_disputes": []
+    },
+    "test-003": {
+      "status": "reviewed",
+      "rationale": "Combination-label testing, risk assessment and symptom surveillance earn 2. Component-only safety/monitoring and brief patient precautions earn 1; generic diabetes monitoring without combination/component specificity earns 0. Emergency overdose monitoring is included but explicitly marked as that narrower context.",
+      "evidence": [
+        {
+          "document_id": "medlineplus-7f4c77aff3c5f39db3e666cf0c9bad65c0c9e4d9653915c1f070a1ea0a38f16a",
+          "section_title": "IMPORTANT WARNING:",
+          "chunk_id": "chunk-9fd23eb20d269dd1eb6f8d58f271c8eb06d8d7f6ac98aaffff3f8d5e1a50f074",
+          "corpus_chunk_row_1based": 17,
+          "quote": "Your doctor will order certain tests before and during treatment to check how well your kidneys are working a",
+          "quote_start_in_chunk": 1196,
+          "grade": 1,
+          "rationale": "Metformin-component renal and response monitoring only; cannot fully represent the combination."
+        },
+        {
+          "document_id": "medlineplus-7f4c77aff3c5f39db3e666cf0c9bad65c0c9e4d9653915c1f070a1ea0a38f16a",
+          "section_title": "How should this medicine be used? / Other uses for this medicine",
+          "chunk_id": "chunk-32ca68998cf745f230a46fd11627f2a491389cb8765ae86132371754d014aae3",
+          "corpus_chunk_row_1based": 19,
+          "quote": "You will need to monitor your blood sugar carefully so your doctor will be able to tell how well",
+          "quote_start_in_chunk": 720,
+          "grade": 1,
+          "rationale": "Component-specific titration and glucose monitoring."
+        },
+        {
+          "document_id": "medlineplus-7f4c77aff3c5f39db3e666cf0c9bad65c0c9e4d9653915c1f070a1ea0a38f16a",
+          "section_title": "What special precautions should I follow? / What special dietary instructions should I follow?",
+          "chunk_id": "chunk-417bac4f1caec298e51bfaa73cab5787fbf5c8ef6727289737271cce3406b4a1",
+          "corpus_chunk_row_1based": 20,
+          "quote": "monitor you carefully for side effects. tell your doctor if you have or have ever h",
+          "quote_start_in_chunk": 514,
+          "grade": 1,
+          "rationale": "Component-specific medication-history and side-effect precautions."
+        },
+        {
+          "document_id": "medlineplus-7f4c77aff3c5f39db3e666cf0c9bad65c0c9e4d9653915c1f070a1ea0a38f16a",
+          "section_title": "What side effects can this medication cause?",
+          "chunk_id": "chunk-170599ffb54bdac538e0830e5d60ef531c97038a66eaa856e32a26b93253cee1",
+          "corpus_chunk_row_1based": 22,
+          "quote": "call your doctor immediately or get emergency treatment: chest pain Metformin may cause other side e",
+          "quote_start_in_chunk": 541,
+          "grade": 1,
+          "rationale": "Metformin-component serious side-effect vigilance."
+        },
+        {
+          "document_id": "medlineplus-7f4c77aff3c5f39db3e666cf0c9bad65c0c9e4d9653915c1f070a1ea0a38f16a",
+          "section_title": "What other information should I know? / Brand names",
+          "chunk_id": "chunk-ace6af99816582f1125bd30962b483ac45f63bcc5b795e2311a3872d19fd4acd",
+          "corpus_chunk_row_1based": 25,
+          "quote": "measuring your blood sugar levels at home. Follow these instructions carefully. If you",
+          "quote_start_in_chunk": 113,
+          "grade": 1,
+          "rationale": "Component-specific home response monitoring."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "LACTIC ACIDOSIS",
+          "chunk_id": "chunk-d8d751a31aac949926d9cb48a595c91cbf65a499144b9085ad723f2b7d700bfe",
+          "corpus_chunk_row_1based": 164,
+          "quote": "Risk factors for metformin-associated lactic acidosis include renal impairment, concomitant use of certain",
+          "quote_start_in_chunk": 622,
+          "grade": 2,
+          "rationale": "Combination-label risk assessment and symptom/lab recognition."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "SPECIAL WARNING ON INCREASED RISK OF CARDIOVASCULAR MORTALITY",
+          "chunk_id": "chunk-6d00646a48dfa600d3054fb13a869e635b9cf4b11b6f853cf29e0a8320e0236b",
+          "corpus_chunk_row_1based": 167,
+          "quote": "Obtain an eGFR at least annually in all patients taking Glipizide and Metform",
+          "quote_start_in_chunk": 1309,
+          "grade": 2,
+          "rationale": "Direct combination-label renal monitoring; the broad region also contains lab, hematologic and B12 precautions."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "Treatment",
+          "chunk_id": "chunk-6d938e0d8b503a6ba28937c191a1fe083e24dab94c2a2fdecede998302ed2e6d",
+          "corpus_chunk_row_1based": 185,
+          "quote": "Patients should be closely monitored for a minimum of 24 to 48 hours, since hypoglycemia may recur after apparent",
+          "quote_start_in_chunk": 1010,
+          "grade": 2,
+          "rationale": "Combination-label overdose precaution; narrower emergency context is retained as direct evidence."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "DOSAGE AND ADMINISTRATION",
+          "chunk_id": "chunk-a7945edb1b9bdc1b69e48ed98ce6f02ff2d23456bdb75ae30712b4e989f8aaf8",
+          "corpus_chunk_row_1based": 186,
+          "quote": "With initial treatment and during dose titration, appropriate blood glucose monitoring should be used to determine the therapeutic ",
+          "quote_start_in_chunk": 643,
+          "grade": 2,
+          "rationale": "Direct titration, glucose and HbA1c monitoring; same region includes renal/contrast precautions."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "PATIENT INFORMATION ABOUT / Why do I need to take Glipizide and Metformin HCl Tablets?",
+          "chunk_id": "chunk-cc0a9daec48c8598cf30017931873d95f5a97dae05d72cff891621a4e1409730",
+          "corpus_chunk_row_1based": 192,
+          "quote": "Tell your doctor if you have severe kidney problems. (See Question Nos. 9-12.) Q1. Why do I need",
+          "quote_start_in_chunk": 266,
+          "grade": 1,
+          "rationale": "Brief patient-facing renal safety warning without a monitoring schedule."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "What are the most common side effects of Glipizide and Metformin HCl Tablets?",
+          "chunk_id": "chunk-a8192ff5b6f47d3a677e44e4e2cbf5839b9c3683c65dc4f327ec917914d85c59",
+          "corpus_chunk_row_1based": 198,
+          "quote": "The risk of hypoglycemic symptoms increases when meals are skipped, too much alcohol is ",
+          "quote_start_in_chunk": 509,
+          "grade": 1,
+          "rationale": "Recognizing low glucose and its precipitating circumstances is useful safety context."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "Are there any serious side effects that Glipizide and Metformin HCl Tablets can cause?",
+          "chunk_id": "chunk-c4a10c42076836b981f11b82f89b476587ddefbb7a8ec33ca95e74805ebb8db1",
+          "corpus_chunk_row_1based": 199,
+          "quote": "Call your doctor right away if you have any of the following symptoms, which could be signs of lactic acidosis: yo",
+          "quote_start_in_chunk": 829,
+          "grade": 2,
+          "rationale": "Direct symptom vigilance and reporting for serious combination-related reactions."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "What are the possible side effects of Glipizide and Metformin HCl Tablets? / Can I take Glipizide and Metformin HCl Tablets with other medications?",
+          "chunk_id": "chunk-2e3815187f2ec69ded6c904ee9acd8e13eabb5ff4a3a0bb749c29dc3d96b990c",
+          "corpus_chunk_row_1based": 201,
+          "quote": "when any new drug is prescribed or a change is made in how you take a drug already prescribed. G",
+          "quote_start_in_chunk": 228,
+          "grade": 1,
+          "rationale": "Patient-facing interaction precautions."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "What if I become pregnant while taking Glipizide and Metformin HCl Tablets?",
+          "chunk_id": "chunk-f01faa5b9704f6c4ab5cfbf3b9b6e54fea14d945e520ea8d16d5e694b8f1e5ac",
+          "corpus_chunk_row_1based": 202,
+          "quote": "Tell your doctor if you plan to become pregnant or have become pregnant. As with other oral ",
+          "quote_start_in_chunk": 76,
+          "grade": 1,
+          "rationale": "Patient-facing pregnancy precautions relevant to safe continuation."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "section_title": "How do I take Glipizide and Metformin HCl Tablets?",
+          "chunk_id": "chunk-83bbde2280813015063f0f18ed24620795295ac6b103c547a2697c33a9d3d2b0",
+          "corpus_chunk_row_1based": 203,
+          "quote": "your dosage will be increased gradually until your blood sugar is controlled. Q13.",
+          "quote_start_in_chunk": 294,
+          "grade": 1,
+          "rationale": "Brief dose-titration context, without detailed testing intervals."
+        }
+      ],
+      "document_assessments": [
+        {
+          "document_id": "medlineplus-7a5f389e612e88af382c003e4c0ba622f32bcf1a32643b5beb6de929b0e40ac5",
+          "title": "Diabetes Type 2",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-58504ec290440bf5fc81d79d2cb5e09d7da32c118b1ce99b45e4528410736738",
+          "title": "Diabetes",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-b06b227cfdb11ccc63307c12e2ec2372a8b70c9a7addb6e343e918240010946c",
+          "title": "A1C",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-7f4c77aff3c5f39db3e666cf0c9bad65c0c9e4d9653915c1f070a1ea0a38f16a",
+          "title": "Metformin",
+          "grade": 1,
+          "rationale": "Useful metformin-component precautions and renal/glucose monitoring only."
+        },
+        {
+          "document_id": "medlineplus-692a6da09c36a647b575749b3d0a286f1669eb69831c12cab5be4f8ba10865f7",
+          "title": "Diabetes and kidney disease",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-a0714558eca544f704819e86c6c0e563aa273d59926d9114752f7f4264512cf7",
+          "title": "Diabetes Type 1",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-c896528363acb2d7d13e44b18112f4d39ea104c6fe50430bf2b3ea4dbe844c0d",
+          "title": "Diabetes Tests",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "medlineplus-1d1d261f6e9b856bb0850330c09016ca6c526be8a074f0665d96f85fb725e7ca",
+          "title": "Microalbumin Creatinine Ratio",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-847a6499558b1ec2f0f4499728456f5ddf2c9706997629ba29df412b834f2805",
+          "title": "Diabetes Testing",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-915007f037affce22143bed32142ba9a890e80efa967402e957d805869ab0b6e",
+          "title": "About Prediabetes and Type 2 Diabetes",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "cdc-b8bfa6ec5aecfd24a547dace03d880afe7387e8ed8744018f247729525c54ece",
+          "title": "Low Blood Sugar (Hypoglycemia)",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "dailymed-cea45030d471b5d2dde5867cb9c420a451cc35c7bfbe9b7b9b110df634b539af",
+          "title": "These highlights do not include all the information needed to use LANTUS safely and effectively. See full prescribing information for LANTUS.",
+          "grade": 0,
+          "rationale": "No useful evidence of the specific requested relation after source screening; generic topic mentions, unrelated outcomes and bibliographic titles alone are not relevant."
+        },
+        {
+          "document_id": "dailymed-415e1c990bb6c13c7e8f8fc55dedebfb3a9bd38a557ef7775a2c5147ae81558c",
+          "title": "Glipizide and Metformin HCl Tablets, USP",
+          "grade": 2,
+          "rationale": "Direct combination-label monitoring, risk/symptom assessment, interactions and special populations."
+        }
+      ],
+      "review_issues": [
+        {
+          "issue": "Combination-specific evidence versus metformin component",
+          "resolution": "Full combination label earns 2; useful component-only monitoring earns 1, with scope explicitly stated. Do not give component guidance full-combination credit.",
+          "status": "resolved by this AI reviewer; no multi-reviewer dispute claimed"
+        }
+      ],
+      "unresolved_disputes": []
+    }
+  },
+  "accepted_leakage_findings": [
+    {
+      "severity": "REVIEW",
+      "question_id": "q002",
+      "document_id": "medlineplus-7a5f389e612e88af382c003e4c0ba622f32bcf1a32643b5beb6de929b0e40ac5",
+      "reason": "Exact question overlap; inspect FAQ/source context"
+    }
+  ],
+  "leakage_rationale": "Development q002 is an exact authoritative MedlinePlus FAQ heading in a source fetched by the source-only manifest. This is expected source overlap, not inserted benchmark context or an answer key. The overlap is in dev only; all held-out questions have no exact containment findings. Retain overall REVIEW and do not claim a leakage-free benchmark."
+}
