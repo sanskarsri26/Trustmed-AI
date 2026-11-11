@@ -14,5 +14,16 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+  neo4j:
+    image: neo4j:5.26-community
+    profiles: [knowledge]
+    environment:
+      NEO4J_AUTH: neo4j/${TRUSTMED_NEO4J_PASSWORD:-}
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    volumes:
+      - trustmed_neo4j:/data
 volumes:
   trustmed_postgres:
+  trustmed_neo4j:

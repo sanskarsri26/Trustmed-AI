@@ -481,3 +481,7 @@ by best base rank, then chunk ID. Model scores are never directly added.
 Measured Milestones 10–12 reports: [engineering](docs/milestones_10_12_engineering.md)
 and [beginner explanation](docs/milestones_10_12_explained.md). Dense remains strongest;
 hybrid improves BM25 but does not beat dense on this fixed development set.
+
+## Biomedical entity extraction and knowledge graph
+
+See the [knowledge graph workflow](docs/knowledge_graph.md) for extraction, terminology lookup, PostgreSQL provenance, and Neo4j inspection.

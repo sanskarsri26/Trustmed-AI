@@ -1,0 +1,21 @@
+version: diabetes-demo-v1
+concepts:
+  - type: TreatmentOrIntervention
+    aliases: [metformin]
+    system: RxNorm
+    id: "6809"
+    name: Metformin
+    source_url: https://pubchem.ncbi.nlm.nih.gov/compound/Metformin
+  - type: MedicalCondition
+    aliases: [type 2 diabetes]
+    system: MeSH
+    id: D003924
+    name: Diabetes Mellitus, Type 2
+    source_url: https://meshb.nlm.nih.gov/record/ui?ui=D003924
+  - type: LaboratoryTest
+    aliases: [A1C, HbA1c]
+    system: TrustMedAI
+    id: hba1c-test
+    name: HbA1c test
+    source_url: https://loinc.org/4548-4
+    source_note: LOINC reference only. Generic mentions lack measurement details for code assignment.

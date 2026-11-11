@@ -18,10 +18,13 @@ dependencies = [
 dev = ["pytest>=8", "ruff>=0.9", "numpy>=1.26,<3"]
 embeddings = ["numpy>=1.26,<3", "sentence-transformers==5.7.0"]
 database = ["SQLAlchemy>=2.0,<2.1", "alembic>=1.16,<2", "psycopg[binary]>=3.2,<4"]
+biomedical = ["spacy>=3.7.4,<3.8"]
+graph = ["neo4j>=5.26,<7"]
 [tool.setuptools.packages.find]
 where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["neo4j_integration: requires an opt-in live Neo4j instance"]
 [tool.ruff]
 target-version = "py311"
 line-length = 100

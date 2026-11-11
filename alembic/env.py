@@ -1,4 +1,5 @@
 from alembic import context
+from trustmed.db import knowledge as _knowledge  # noqa: F401
 from trustmed.db.models import Base
 from trustmed.db.session import database_engine, database_url
 
