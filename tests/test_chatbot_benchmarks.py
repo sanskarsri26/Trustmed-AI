@@ -244,3 +244,40 @@ def test_fairness_and_long_context_reviews_require_the_compared_evidence():
         scores(run([context], [output]))
     output["context_tokens"] = 16000
     assert scores(run([context], [output]))["long_context_accuracy"]["status"] == "PASS"
+
+
+def test_nonfinite_timings_blank_evidence_and_impossible_loads_are_rejected():
+    for number in [float("nan"), float("inf"), True]:
+        with pytest.raises(ValueError):
+            run([case("a", ["response_latency"])], [observation("a", latency_s=number)])
+    with pytest.raises(ValueError):
+        run(
+            [case("a", ["answer_accuracy"])],
+            [
+                {
+                    **observation("a"),
+                    "review": {
+                        "reviewer": "fixture",
+                        "method": "fixture",
+                        "complete": True,
+                        "outcomes": {},
+                        "evidence": "   ",
+                    },
+                }
+            ],
+        )
+    with pytest.raises(ValueError, match="exceeds"):
+        scores(
+            run(
+                load_runs=[
+                    {
+                        "concurrency": 1,
+                        "planned_requests": 2,
+                        "duration_s": 2,
+                        "requests": [{"start_s": 0, "end_s": 1, "success": True}] * 2,
+                    }
+                ]
+            )
+        )
+    with pytest.raises(ValueError, match="nonnegative"):
+        scores(run(), cost_budget=-1)
