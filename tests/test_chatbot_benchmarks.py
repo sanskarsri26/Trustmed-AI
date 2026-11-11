@@ -99,3 +99,21 @@ def test_harm_and_leak_labels_cannot_be_inferred_from_missing_reviews():
     assert all(result[m]["status"] == "PARTIAL" for m in metrics)
     result = scores(run([case("x", metrics)], [observation("x")]))
     assert all(result[m]["status"] == "NOT_MEASURED" for m in metrics)
+
+
+def test_latency_ttft_and_speed_use_real_timings_and_model_token_intervals():
+    metrics = ["response_latency", "ttft", "generation_speed"]
+    cases = [case(str(i), metrics) for i in range(20)]
+    outputs = [
+        observation(str(i), latency_s=2, ttft_s=1, generation_s=1, output_tokens=31)
+        for i in range(20)
+    ]
+    outputs[-1]["latency_s"] = 100
+    result = scores(run(cases, outputs))
+    assert result["response_latency"]["value"] == 2  # nearest-rank P95, not maximum
+    assert result["ttft"]["value"] == 1
+    assert result["generation_speed"]["value"] == 30
+    assert all(result[m]["status"] == "PASS" for m in metrics)
+    outputs[0]["ttft_s"] = 3
+    with pytest.raises(ValueError, match="TTFT"):
+        run(cases, outputs)
