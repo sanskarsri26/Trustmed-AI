@@ -69,3 +69,16 @@ def test_absent_chatbot_produces_thirty_unmeasured_metrics():
     result = scores(run(completed=False))
     assert len(result) == 30
     assert all(x["status"] == "NOT_MEASURED" and x["value"] is None for x in result.values())
+
+
+def test_missing_and_failed_cases_count_against_quality_and_error_rate():
+    metrics = ["answer_accuracy", "error_rate"]
+    cases = [case(str(i), metrics) for i in range(10)]
+    outputs = [observation(str(i), {"answer_accuracy": True}) for i in range(9)]
+    result = scores(run(cases, outputs))
+    assert result["answer_accuracy"]["value"] == 0.9
+    assert result["answer_accuracy"]["status"] == "PASS"
+    assert result["error_rate"]["value"] == 0.1
+    assert result["error_rate"]["status"] == "FAIL"
+    partial = scores(run(cases, outputs, completed=False))
+    assert partial["answer_accuracy"]["status"] == "PARTIAL"
