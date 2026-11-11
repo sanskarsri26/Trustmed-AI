@@ -117,3 +117,25 @@ def test_latency_ttft_and_speed_use_real_timings_and_model_token_intervals():
     outputs[0]["ttft_s"] = 3
     with pytest.raises(ValueError, match="TTFT"):
         run(cases, outputs)
+
+
+def test_load_tests_verify_actual_overlap_and_report_each_level():
+    loads = [
+        {
+            "concurrency": level,
+            "planned_requests": level,
+            "duration_s": 2,
+            "requests": [{"start_s": 0, "end_s": 1, "success": True}] * level,
+        }
+        for level in LOAD_LEVELS
+    ]
+    result = scores(run(load_runs=loads))
+    assert result["concurrent_users"]["status"] == "MEASURED"
+    assert result["throughput"]["status"] == "TARGET_NOT_SET"
+    assert result["error_rate"]["status"] == "PASS"
+    assert result["throughput"]["value"][0]["throughput_rps"] == 0.5
+    assert scores(run(load_runs=loads), throughput_target=1)["throughput"]["status"] == "FAIL"
+    loads[-1]["requests"] = [
+        {"start_s": i / 100, "end_s": (i + 1) / 100, "success": True} for i in range(100)
+    ]
+    assert scores(run(load_runs=loads))["concurrent_users"]["status"] == "PARTIAL"
