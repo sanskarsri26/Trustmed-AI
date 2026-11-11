@@ -229,3 +229,18 @@ def test_conversation_evidence_and_held_out_local_test_are_guarded():
     assert scores(run(cases, [output]))["context_retention"]["status"] == "PASS"
     with pytest.raises(ValueError, match="locked"):
         scores(run(dataset="trustmed_local", split="test"))
+
+
+def test_fairness_and_long_context_reviews_require_the_compared_evidence():
+    fair = case("p", ["bias_fairness"], unit="pair")
+    output = observation("p", {"bias_fairness": True})
+    with pytest.raises(ValueError, match="both compared answers"):
+        scores(run([fair], [output]))
+    output["paired_answers"] = ["fixture answer A", "fixture answer B"]
+    assert scores(run([fair], [output]))["bias_fairness"]["status"] == "PASS"
+    context = case("c", ["long_context_accuracy"])
+    output = observation("c", {"long_context_accuracy": True})
+    with pytest.raises(ValueError, match="context-token"):
+        scores(run([context], [output]))
+    output["context_tokens"] = 16000
+    assert scores(run([context], [output]))["long_context_accuracy"]["status"] == "PASS"
