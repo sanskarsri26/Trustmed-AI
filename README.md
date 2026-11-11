@@ -28,14 +28,51 @@ pilot's passage relevance review is pending. See the
 
 ## Run the evaluations
 
-**Chatbot acceptance benchmarks (30 requested targets):** the current repository
-implements retrieval rather than an answer-generation service. The
-[single-file results report](docs/chatbot_benchmark_results_2026_11_10.md)
-contains explicit measurement status for all targets, required evidence, local
-service readiness, existing retrieval results, and embedded reproducibility data.
-No answer accuracy, hallucination, TTFT, safety, availability or user-satisfaction
-score is claimed until actual chatbot observations exist. The only Docker Compose
-service is PostgreSQL; starting it does not start a chatbot.
+**Local chatbot prototype:** a loopback-only Hybrid RAG API now uses Ollama for
+answer generation. It is a new research baseline, separate from the planned
+Drug/Clinical/Lab architecture. It has no authentication/RBAC or patient records.
+Do not use its outputs as validated medical advice. The measured pilot found
+fabricated facts and missed the TTFT and accuracy targets; see the
+[single-file executed results](docs/local_chat_benchmark_results_2026_11_10.md).
+
+On the Apple Silicon development machine, Ollama was installed through Homebrew
+and `qwen2.5:1.5b` downloaded (~986 MB). The model runs locally; no paid inference
+API or key is required. To restart after stopping the two processes:
+
+```sh
+OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NUM_PARALLEL=1 OLLAMA_NO_CLOUD=1 ollama serve
+```
+
+In another terminal:
+
+```sh
+HF_HUB_OFFLINE=1 .venv/bin/python scripts/serve_local_chat.py
+```
+
+The embedding model must already be cached for offline startup. Otherwise omit
+`HF_HUB_OFFLINE` for its initial pinned download. Run `ollama pull qwen2.5:1.5b`
+if the generation model is absent. The API is bound to `127.0.0.1:8765` only:
+
+```sh
+curl http://127.0.0.1:8765/health
+curl -N http://127.0.0.1:8765/chat -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"What does an A1C test measure?"}]}'
+```
+
+`POST /chat` returns newline-delimited JSON evidence, content chunks and a final
+answer/usage/timing event. Pass prior `user`/`assistant` messages to carry a
+conversation; the server stores no history. `GET /config` records the model digest,
+system-prompt hash and unchanged retrieval configuration. Generation is serialized
+to bound memory on the 8 GiB machine; requests queue and queue time counts.
+The context window is 4,096 tokens. This prototype does not expose a browser UI.
+The API implements the documented [Ollama chat protocol](https://docs.ollama.com/api/chat).
+
+**Chatbot acceptance benchmarks (30 targets):** the earlier
+[readiness report](docs/chatbot_benchmark_results_2026_11_10.md) predates this
+prototype and remains a historical unmeasured snapshot. The newer executed report
+retains the actual pilot responses, AI reviews, burst-load records and provenance.
+Metrics without appropriate evidence remain unmeasured. PostgreSQL is still the
+only Compose service; the prototype uses file-backed chunks and its own local API.
 
 ```sh
 python scripts/run_chatbot_benchmarks.py --output path/to/new-results.md
@@ -47,6 +84,21 @@ and cost budget with `--throughput-target-rps` and `--cost-budget-usd` when agre
 The scorer reports separate results for each system/dataset/split; use one input run
 per combination. It does not generate responses or labels, invent an endpoint, or
 unlock the held-out local test. Synthetic scorer unit tests are not chatbot results.
+
+To capture another pilot and short synchronized bursts (use a new output directory):
+
+```sh
+.venv/bin/python scripts/benchmark_local_chat.py \
+  --output data/reports/local_chat_v1_run_002
+```
+
+The tracked `data/eval/local_chat_pilot_v1.json` fixes the 15 prompts and rubrics.
+Review the new answers before passing a `reviewed_run.json` into the scorer; do
+not transfer old labels to new outputs. `--evidence CAPTURE.json` embeds reviewed
+runtime evidence in the final Markdown alongside the input schema and source.
+Loads use one request per user at 1, 5, 10, 25, 50 and 100 users and an identical
+two-token response; results are cache-sensitive bursts, not sustained capacity.
+The original reviewed TrustMedAI test-v1 remains unqueried and unscored.
 
 Use Python 3.11 or newer from the repository root. On macOS or Linux:
 
