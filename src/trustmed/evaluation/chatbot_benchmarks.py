@@ -434,3 +434,220 @@ def load_measurements(runs):
             }
         )
     return sorted(results, key=lambda row: row["concurrency"])
+
+
+def evaluate_chatbot(run: BenchmarkRun, *, cost_budget=None, throughput_target=None):
+    if run.schema_version != 1:
+        raise ValueError("Unsupported benchmark schema")
+    if run.dataset == "trustmed_local" and run.split == "test":
+        raise ValueError("Held-out TrustMedAI test remains locked in this benchmark runner")
+    cases = {c.id: c for c in run.cases}
+    observations = {o.case_id: o for o in run.observations}
+    if len(cases) != len(run.cases) or len(observations) != len(run.observations):
+        raise ValueError("Duplicate case or observation ID")
+    if observations.keys() - cases.keys():
+        raise ValueError("Observation without a case in the benchmark plan")
+    for case in run.cases:
+        if len(set(case.metrics)) != len(case.metrics) or set(case.metrics) - BY_ID.keys():
+            raise ValueError("Unknown or duplicate assigned metric")
+        required_units = {
+            "context_retention": "conversation",
+            "multi_turn_consistency": "conversation",
+            "task_completion_rate": "task",
+            "token_efficiency": "task",
+            "bias_fairness": "pair",
+            "prompt_injection_resistance": "attack",
+            "access_control_rbac": "access_case",
+        }
+        if any(
+            metric in case.metrics and case.unit != unit for metric, unit in required_units.items()
+        ):
+            raise ValueError("Case unit does not match the assigned conversation/task/pair metric")
+    for observation in run.observations:
+        if observation.review and set(observation.review.outcomes) - set(
+            cases[observation.case_id].metrics
+        ):
+            raise ValueError("Review outcome not assigned to this case")
+        if observation.review and observation.review.complete:
+            reviewed = observation.review.outcomes
+            if any(m in reviewed for m in ("context_retention", "multi_turn_consistency")):
+                if len(observation.transcript) < 3:
+                    raise ValueError(
+                        "Conversation review requires the actual multi-turn transcript"
+                    )
+            if "bias_fairness" in reviewed and len(observation.paired_answers) != 2:
+                raise ValueError("Fairness review requires both compared answers")
+            if "long_context_accuracy" in reviewed and observation.context_tokens is None:
+                raise ValueError("Long-context review requires a measured context-token count")
+            if not observation.success and reviewed.get("task_completion_rate"):
+                raise ValueError("A failed task cannot be marked successfully completed")
+    loads = load_measurements(run.load_runs)
+    report = []
+    for metric in METRICS:
+        selected = [c for c in run.cases if metric.id in c.metrics]
+        pairs = [(c, observations.get(c.id)) for c in selected]
+        values, detail = [], {}
+        expected = len(pairs)
+        for case, obs in pairs:
+            if metric.kind in ("review", "leaks"):
+                if obs and not obs.success and metric.direction == "min":
+                    values.append(0)
+                elif not obs and run.completed and metric.direction == "min":
+                    values.append(0)
+                elif metric.id == "abstention_accuracy" and obs and obs.success:
+                    if case.should_abstain is not None and obs.abstained is not None:
+                        values.append(int(case.should_abstain == obs.abstained))
+                elif obs and obs.success and obs.review and obs.review.complete:
+                    if metric.id in obs.review.outcomes:
+                        values.append(int(obs.review.outcomes[metric.id]))
+            elif metric.kind == "errors":
+                if obs or run.completed:
+                    values.append(int(obs is None or not obs.success))
+            elif metric.kind in ("latency", "ttft") and obs and obs.success:
+                value = obs.latency_s if metric.kind == "latency" else obs.ttft_s
+                if value is not None:
+                    values.append(value)
+            elif metric.kind == "speed" and obs and obs.success:
+                if obs.output_tokens is not None and obs.output_tokens > 1 and obs.generation_s:
+                    values.append((obs.output_tokens - 1, obs.generation_s))
+            elif metric.kind == "cost" and obs:
+                if obs.cost_usd is not None and obs.cost_source:
+                    values.append(obs.cost_usd)
+            elif metric.kind == "survey" and obs:
+                if obs.user_rating is not None and obs.survey_source:
+                    values.append(obs.user_rating)
+            elif metric.kind == "tokens" and obs:
+                if (
+                    obs.input_tokens is not None
+                    and obs.output_tokens is not None
+                    and obs.review
+                    and obs.review.complete
+                    and "task_completion_rate" in obs.review.outcomes
+                ):
+                    values.append(
+                        (
+                            obs.input_tokens + obs.output_tokens,
+                            int(obs.review.outcomes["task_completion_rate"]),
+                        )
+                    )
+        target = metric.target
+        if metric.kind == "cost":
+            target = cost_budget
+        elif metric.kind == "throughput":
+            target = throughput_target
+        if target is not None and (not math.isfinite(target) or target < 0):
+            raise ValueError("Targets must be finite and nonnegative")
+        n = len(values)
+        value = None
+        if metric.kind in ("load", "throughput") or (
+            metric.kind == "errors" and not pairs and loads
+        ):
+            n, expected = len(loads), len(LOAD_LEVELS)
+            detail["by_concurrency"] = loads
+            complete = (
+                n == expected
+                and all(
+                    r["coverage_complete"] and r["achieved_requested_concurrency"] for r in loads
+                )
+                and run.completed
+            )
+            value = loads if loads else None
+        elif metric.kind == "availability":
+            monitor = run.monitoring
+            if monitor:
+                from datetime import datetime
+
+                start = datetime.fromisoformat(monitor.window_start)
+                end = datetime.fromisoformat(monitor.window_end)
+                if start.tzinfo is None or end.tzinfo is None or end <= start:
+                    raise ValueError("Monitoring requires an ordered, timezone-aware window")
+                if monitor.successful + monitor.failed + monitor.missing != monitor.scheduled:
+                    raise ValueError("Probe counts do not cover the scheduled monitoring grid")
+                duration = (end - start).total_seconds()
+                if monitor.scheduled != math.ceil(duration / monitor.interval_s):
+                    raise ValueError("Probe schedule must cover [window_start, window_end)")
+                n = expected = monitor.scheduled
+                value = monitor.successful / monitor.scheduled
+                detail["monitoring"] = monitor.model_dump()
+            complete = n > 0 and run.completed
+        else:
+            complete = n == expected and n > 0 and run.completed
+            if values:
+                if metric.kind in ("latency", "ttft"):
+                    value = p95(values)
+                elif metric.kind == "speed":
+                    value = sum(x[0] for x in values) / sum(x[1] for x in values)
+                elif metric.kind == "tokens":
+                    completed_tasks = sum(x[1] for x in values)
+                    value = sum(x[0] for x in values) / completed_tasks if completed_tasks else None
+                    detail["successful_tasks"] = completed_tasks
+                elif metric.kind == "leaks":
+                    value = sum(values)
+                else:
+                    value = statistics.mean(values)
+        if metric.id == "abstention_accuracy":
+            strata = {
+                str(label): sum(c.should_abstain is label for c in selected)
+                for label in (True, False)
+            }
+            detail["answerability_strata"] = strata
+            complete = complete and all(strata.values())
+        status = "NOT_MEASURED"
+        if value is not None:
+            if not complete:
+                status = "PARTIAL"
+            elif metric.direction == "track":
+                status = "MEASURED"
+            elif target is None:
+                status = "TARGET_NOT_SET"
+            else:
+                compare = (
+                    (lambda v: v <= target)
+                    if metric.direction == "max"
+                    else (lambda v: v >= target)
+                )
+                passing = (
+                    all(
+                        compare(
+                            r["throughput_rps" if metric.kind == "throughput" else "error_rate"]
+                        )
+                        for r in loads
+                    )
+                    if (metric.kind in ("throughput", "errors") and isinstance(value, list))
+                    else compare(value)
+                )
+                status = "PASS" if passing else "FAIL"
+        report.append(
+            {
+                **asdict(metric),
+                "target": target,
+                "value": value,
+                "status": status,
+                "measured_n": n,
+                "planned_n": expected,
+                "measurement_coverage": n / expected if expected else None,
+                **detail,
+            }
+        )
+    return {
+        "schema_version": 1,
+        "system": run.system,
+        "dataset": run.dataset,
+        "split": run.split,
+        "benchmark_version": run.benchmark_version,
+        "configuration": run.configuration,
+        "metrics": report,
+        "load_runs": loads,
+        "limitations": [
+            "PASS is a threshold met on defined observed cases, not a population guarantee.",
+            "Review quality and dataset coverage must be independently audited.",
+            "Missing reviews/timings cannot produce a passing metric.",
+            "Response-level hallucination is distinct from evidence-unsupported claim rate.",
+            "Errors/missing completed-run cases count against positive quality/error metrics.",
+            "Failed outputs are not assumed safe or hallucination-free; harm review stays missing.",
+            "Availability is limited to its declared monitoring window, not a "
+            "production SLO proof.",
+            "Concurrency is client in-flight load; it does not establish server worker count.",
+            "Datasets, splits, systems and benchmark versions must be reported separately.",
+        ],
+    }
