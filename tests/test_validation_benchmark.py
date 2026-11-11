@@ -15,6 +15,7 @@ from scripts.run_validation_benchmark import (
 from trustmed.evaluation.benchmark_agent import EvaluationAgent, fingerprint, write_records
 from trustmed.evaluation.provenance import file_sha256
 from trustmed.evaluation.releases import ReleaseQuestion, freeze_release, verify_release
+from trustmed.evaluation.section_metrics import UNSECTIONED
 from trustmed.preprocessing.chunking import chunk_document
 from trustmed.retrieval.dense import DenseRetriever
 
@@ -89,6 +90,29 @@ def test_sections_preserve_paths_deduplicate_and_include_failures():
     assert groups["ok"]["all_queries"]["precision@3"] == pytest.approx(1 / 3)
     assert groups["failed"]["all_queries"]["recall@3"] == 0
     assert groups["failed"]["failure_rate"] == 1
+
+
+def test_unsectioned_source_evidence_is_scored(make_document):
+    doc = make_document("A short source with useful evidence and no detected headings.")
+    chunk = chunk_document(doc)[0]
+    assert chunk.metadata["section_title"] is None
+    row = question(
+        "validation",
+        relevant_sections=[{"document_id": "d1", "section_title": UNSECTIONED, "grade": 2}],
+    )
+    validate_snapshot([row], [doc], [chunk])
+    corpus = [doc.model_dump(mode="json")]
+    predictions = [
+        {
+            "question_id": "validation",
+            "system": "fixture",
+            "corpus_sha256": fingerprint(corpus),
+            "evidence": [{"document_id": "d1", "metadata": {"section_title": None}}],
+        }
+    ]
+    _, report = section_evaluation([row], predictions, corpus, EvaluationAgent((1,), 573, 0))
+    scores = report["groups"][0]["retrieval_views"]["all_queries"]
+    assert scores["precision@1"] == scores["recall@1"] == scores["ndcg@1"] == 1
 
 
 def test_validation_run_never_encodes_test_and_records_provenance(

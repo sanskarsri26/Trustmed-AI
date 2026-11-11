@@ -2,6 +2,13 @@
 
 from trustmed.evaluation.retrieval_metrics import normalize_title
 
+UNSECTIONED = "[unsectioned]"
+
+
+def snapshot_section_title(metadata):
+    """Name the untitled region for scoring without modifying corpus metadata."""
+    return metadata.get("section_title") or UNSECTIONED
+
 
 def section_scores(results, judgment, ks=(1, 3, 5)):
     relevant = {

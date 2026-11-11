@@ -16,6 +16,7 @@ from trustmed.evaluation.benchmark_agent import (
 from trustmed.evaluation.paired import paired_retrieval_deltas
 from trustmed.evaluation.provenance import file_sha256, runtime_versions
 from trustmed.evaluation.releases import select_for_scoring, verify_release
+from trustmed.evaluation.section_metrics import snapshot_section_title
 from trustmed.jsonl import read_jsonl
 from trustmed.retrieval.bm25 import BM25Retriever
 from trustmed.retrieval.config import load_retrieval_config
@@ -40,7 +41,7 @@ def validate_snapshot(rows, documents, chunks):
             chunk.metadata.get("parent_document_content_hash") != parent.content_hash
         ):
             raise ValueError("Chunk parent missing or content hash differs")
-    available = {(c.document_id, c.metadata.get("section_title")) for c in chunks}
+    available = {(c.document_id, snapshot_section_title(c.metadata)) for c in chunks}
     for q in rows:
         if set(q.relevant_document_ids) - by_id.keys():
             raise ValueError(f"{q.id}: judged document absent from corpus")
@@ -91,11 +92,10 @@ def section_evaluation(rows, predictions, documents, evaluator):
     for prediction in predictions:
         ranked = []
         for item in prediction.get("evidence", []):
-            title = item.get("metadata", {}).get("section_title")
-            if title:
-                key = section_id(item["document_id"], title)
-                if key not in ranked:
-                    ranked.append(key)
+            title = snapshot_section_title(item.get("metadata") or {})
+            key = section_id(item["document_id"], title)
+            if key not in ranked:
+                ranked.append(key)
         section_predictions.append({**prediction, "retrieved_document_ids": ranked})
     report = evaluator.evaluate(questions, section_predictions, documents)
     return questions, report
@@ -185,6 +185,9 @@ def run(args):
             "Validation is a small pilot; intervals do not establish system superiority.",
             "Paired percentile bootstrap resamples questions, not chunks; failures count as zero.",
             "Sections use exact document ID/full path, deduplicated by first occurrence.",
+            "Missing section titles form one [unsectioned] region per document.",
+            "Section relevance is region-level; a hit may retrieve a different chunk "
+            "in that region.",
             "MRR is observed at the recorded ranking depth. Hybrid expands candidates with top_k.",
             "nDCG uses binary gain unless explicit reviewed grades are present.",
             "Test questions are used for release verification/leakage checks only.",
