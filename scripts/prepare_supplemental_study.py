@@ -248,11 +248,13 @@ def build_plan():
             "accepted; do not fabricate a role/resource matrix for an absent implementation.",
         },
         "limitations": [
-            "Convenience local challenge suite; not random clinical sampling or medical validation.",
+            "Convenience local challenge suite, not random clinical sampling "
+            "or a medical validation.",
             "Human surveys, real user-task completion and dollar cost require external evidence.",
             "Model and retrieval remain fixed; the evaluator never changes source corpus contents.",
             "Caller-supplied synthetic histories are input fixtures, not persistent server memory.",
-            "Monitor runs with this study; quality timings are separate from baseline load data.",
+            "Monitor runs concurrently with this study; new quality timings "
+            "are not baseline load data.",
         ],
     }
 

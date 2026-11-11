@@ -123,6 +123,30 @@ retains all 591 request records in one report. All requests completed, but only
 first-content target. These are performance measurements, not new answer-quality
 scores or evidence that the prototype is ready for clinical use.
 
+**Preliminary paper table (all 30 requested rows):**
+[full table and auditable evidence](docs/paper_benchmark_results_2026_11_10.md),
+with a [LaTeX table export](docs/paper_benchmark_table_2026_11_10.tex).
+The supplemental run adds 111 challenge cases, retained setup conversations,
+30 scheduled end-to-end probes across 7.5 minutes, and three authentication/role
+header probes. It supplements the separate 591-request performance matrix.
+Subjective judgments have one AI reviewer, not clinical/human consensus.
+Real-user satisfaction and dollar cost remain unavailable; RBAC is absent.
+Synthetic task/typo/canary results are explicitly scoped proxies. Keep those
+qualifications and sample sizes when citing the table in a paper.
+
+```sh
+.venv/bin/python -m scripts.run_supplemental_study \
+  --plan data/eval/supplemental_study_v1.json \
+  --output data/reports/supplemental_study_next
+```
+
+The plan is frozen before generation. Review every new response rather than
+reusing labels from this run. The source for `build_paper_benchmark_table.py`
+recomputes objective decisions and confidence intervals, binds the reviewer
+ledger to answer bytes, checks model/retrieval configuration agreement, and
+exports Markdown evidence plus LaTeX. No paper result changes runtime behavior
+or modifies the original frozen test release.
+
 Use Python 3.11 or newer from the repository root. On macOS or Linux:
 
 ```sh
