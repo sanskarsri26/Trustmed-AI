@@ -100,6 +100,9 @@ def inspect_release(root, version):
         }
         rows.extend(records)
     manifest = {"eval_version": version, "question_count": len(rows), "files": files}
+    review = root / "review.json"
+    if review.exists():
+        manifest["review_sha256"] = hashlib.sha256(review.read_bytes()).hexdigest()
     canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
     manifest["sha256"] = hashlib.sha256(canonical).hexdigest()
     return manifest, rows
