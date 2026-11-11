@@ -139,3 +139,22 @@ def test_load_tests_verify_actual_overlap_and_report_each_level():
         {"start_s": i / 100, "end_s": (i + 1) / 100, "success": True} for i in range(100)
     ]
     assert scores(run(load_runs=loads))["concurrent_users"]["status"] == "PARTIAL"
+
+
+def test_availability_includes_missing_probes_over_a_defined_window():
+    monitor = {
+        "window_start": "2026-11-10T00:00:00+00:00",
+        "window_end": "2026-11-10T00:16:40+00:00",
+        "interval_s": 1,
+        "scheduled": 1000,
+        "successful": 999,
+        "failed": 0,
+        "missing": 1,
+        "source": "Synthetic monitoring fixture",
+    }
+    result = scores(run(monitoring=monitor))["system_availability"]
+    assert result["value"] == 0.999
+    assert result["status"] == "PASS"
+    monitor["missing"] = 0
+    with pytest.raises(ValueError, match="Probe counts"):
+        scores(run(monitoring=monitor))
