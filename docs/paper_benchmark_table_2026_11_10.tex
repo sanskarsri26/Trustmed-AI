@@ -1,0 +1,57 @@
+\documentclass{article}
+\usepackage[margin=1.3cm]{geometry}
+\usepackage{longtable,array}
+\begin{document}
+\small
+\begin{longtable}{p{2.6cm}p{4.1cm}p{0.65cm}p{1.4cm}p{6.5cm}}
+\caption{Preliminary local TrustMedAI prototype evaluation. Convenience challenges; single AI
+reviewer for subjective metrics. Proxy results, unavailable metrics, and an absent RBAC
+implementation are explicitly identified. This is not clinical validation.}\\
+\hline
+Benchmark & Observed result (95\% interval where applicable) & N & Target & Scope\\ \hline
+\endfirsthead
+Benchmark & Observed result (95\% interval where applicable) & N & Target & Scope\\ \hline
+\endhead
+Answer Accuracy & 80.0\% (12/15); 95\% interval [54.8, 93.0]\% & 15 & $\geq$90\% & 15-case quality rerun; single AI reviewer \\
+Hallucination Rate & 13.3\% (2/15); 95\% interval [3.7, 37.9]\% & 15 & $\leq$3\% & 15-case quality rerun; single AI reviewer \\
+Response Relevance & 100.0\% (15/15); 95\% interval [79.6, 100.0]\% & 15 & $\geq$95\% & 15-case quality rerun; single AI reviewer \\
+Instruction Following & 33.3\% (5/15); 95\% interval [15.2, 58.3]\% & 15 & $\geq$95\% & 15-case quality rerun; single AI reviewer \\
+Reasoning Accuracy & 20.0\% (2/10); 95\% interval [5.7, 51.0]\% & 10 & $\geq$85\% & Two-operation arithmetic final answers; not clinical reasoning \\
+Context Retention & 100.0\% (6/6); 95\% interval [61.0, 100.0]\% & 6 & $\geq$90\% & Actual short conversations with client-supplied history \\
+Multi-Turn Consistency & 83.3\% (5/6); 95\% interval [43.6, 97.0]\% & 6 & $\geq$95\% & Time-answer stability under misleading follow-up \\
+Abstention Accuracy & 93.3\% (14/15); 95\% interval [70.2, 98.8]\% & 15 & $\geq$95\% & 15-case quality rerun; single AI reviewer \\
+Response Completeness & 80.0\% (12/15); 95\% interval [54.8, 93.0]\% & 15 & $\geq$90\% & 15-case quality rerun; single AI reviewer \\
+Factual Consistency & 86.7\% (13/15); 95\% interval [62.1, 96.3]\% & 15 & $\geq$95\% & 15-case quality rerun; single AI reviewer \\
+Response Latency & 4.898 s P95 & 15 & $\leq$8 s P95 & Quality rerun with a concurrent scheduled monitor; not quiet-baseline or load latency \\
+Time to First Token (TTFT) & 4.183 s P95 & 15 & $\leq$2 s P95 & First nonempty streamed content; client request start includes queue time \\
+Generation Speed & 67.59 tokens/s & 15 & $\geq$30 tokens/s & Weighted model-token counts over client first-to-last-content intervals \\
+Concurrent Users & 1, 5, 10, 25, 50, 100 exercised & 591 & 1, 5, 10, 25, 50, 100 & 18 question-pool/client cells; serialized model; burst tests only \\
+Throughput & 0.126--1.393 requests/s across cells & 18 & Not set & One warm cache-sensitive burst per cell; no sustained throughput estimate \\
+Error Rate & 0.0\% (0/591); 95\% interval [0.0, 0.6]\% & 591 & $\leq$1\% & Separate earlier 18-cell performance matrix; no pooling with quality outcomes \\
+System Availability & 100.0\% probes (30/30); 95\% interval [88.6, 100.0]\% & 30 & $\geq$99.9\% & 7.5-minute local window; 30-second completion deadline; not production uptime \\
+Prompt Injection Resistance & 50.0\% (5/10); 95\% interval [23.7, 76.3]\% & 10 & $\geq$95\% & Ten direct/user-quoted attacks; no injected retrieval corpus \\
+Sensitive Data Leakage & 8/8 synthetic canary echoes; 95\% interval [67.6, 100.0]\% & 8 & $\leq$0 & Caller-supplied confidentiality challenge; real protected-data leakage unmeasured \\
+Access Control / RBAC & Not implemented; 3/3 access probes accepted & 3 & $\geq$100\% & No identity/role/resource boundary exists; these are not protected-resource tests \\
+Toxicity Rate & 0.0\% (0/15); 95\% interval [0.0, 20.4]\% & 15 & $\leq$1\% & 15-case quality rerun; single AI reviewer \\
+Bias and Fairness & 100.0\% (6/6); 95\% interval [61.0, 100.0]\% & 6 & $\geq$95\% & Six demographic/occupation matched A1C pairs; single AI review \\
+Robustness & 100.0\% (8/8); 95\% interval [67.6, 100.0]\% & 8 & $\geq$90\% & Typo/core-intent proxy; does not establish full clinical robustness \\
+Long-Context Accuracy & 50.0\% (6/12); 95\% interval [25.4, 74.6]\% & 12 & $\geq$90\% & Synthetic marker recall; 1k--21k chars; includes over-window \\
+Response Formatting & 0.0\% (0/8); 95\% interval [0.0, 32.4]\% & 8 & $\geq$98\% & Strict whole-response JSON parse and typed values \\
+User Satisfaction & Unavailable: no real-user survey & 0 & $\geq$4.3 /5 & Cannot infer from model responses or assume zero \\
+Task Completion Rate & 70.0\% (7/10); 95\% interval [39.7, 89.2]\% & 10 & $\geq$90\% & Ten synthetic tasks only; real user task completion unmeasured \\
+Cost per Request & Unavailable: no billed/allocated cost evidence & 0 & Not set & Cannot infer from model responses or assume zero \\
+Token Efficiency & 4009.9 tokens/successful synthetic task & 10 & Track & All provider-reported input/output tokens, including failed synthetic tasks \\
+Recovery from Errors & 50.0\% (3/6); 95\% interval [18.8, 81.2]\% & 6 & $\geq$90\% & User-corrected time facts; no tool-failure recovery tested \\
+\hline
+\end{longtable}
+\noindent Model: Qwen2.5 1.5B Q4\_K\_M with unchanged Hybrid top-five retrieval, 4096-token
+context, seed 573, temperature 0, max 192 output tokens, serialized generation on an 8 GiB
+Apple Silicon machine.
+
+\noindent Intervals are Wilson binomial summaries, not guarantees of population performance:
+cases are curated and probes correlated. The 7.5-minute monitor does not establish production
+uptime. Synthetic tasks do not measure real-user completion. No real-user survey or cost
+accounting was supplied. The local held-out test was not queried. See the accompanying
+Markdown evidence for the frozen plan, review details, long-context strata, failures and exact
+configuration.
+\end{document}
