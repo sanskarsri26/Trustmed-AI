@@ -50,6 +50,9 @@ def local_service_audit(root):
     packages = ("fastapi", "flask", "uvicorn", "langgraph", "ollama")
     return {
         "compose_services": sorted(config.get("services", {})),
+        "local_chat_entrypoint": "scripts/serve_local_chat.py"
+        if (root / "scripts/serve_local_chat.py").exists()
+        else None,
         "compose_sha256": file_sha256(compose) if compose.exists() else None,
         "installed_service_packages": {name: find_spec(name) is not None for name in packages},
         "scope": "Local package/compose inventory only; no service endpoint or model was invented.",
@@ -80,15 +83,10 @@ def render(payload):
     if not payload["chatbot_input_supplied"]:
         lines.extend(
             [
-                "**No chatbot execution was possible:** this checkout provides "
-                "retrievers and offline "
-                "evaluation; the runtime agent/orchestration packages are "
-                "placeholders. No endpoint, "
-                "generated chatbot responses, complete reviews, load traces, "
-                "monitoring or surveys were "
-                "provided. All 30 chatbot metrics below are NOT_MEASURED. This is not "
-                "a failed chatbot "
-                "benchmark, a 0% accuracy result, or evidence that targets were met.",
+                "**No scored chatbot input was supplied to this report invocation.** "
+                "All 30 chatbot metrics below are NOT_MEASURED. A local API alone does not "
+                "supply quality reviews, load traces or surveys. This is not a 0% accuracy "
+                "result or evidence that targets were met.",
                 "",
             ]
         )
@@ -98,10 +96,14 @@ def render(payload):
             "",
             "Compose services detected: "
             + ", ".join(payload["local_service_audit"]["compose_services"])
-            + ". The bundled PostgreSQL service provides persistence only. The current "
-            "agent/orchestration modules contain no chatbot runtime. Starting PostgreSQL cannot "
-            "produce chatbot answers or enable the missing generation benchmarks. Local retrieval "
-            "remains runnable through the search CLI and the existing benchmark runners.",
+            + ". PostgreSQL provides persistence only. "
+            + (
+                "A local RAG prototype is available through scripts/serve_local_chat.py. "
+                "It uses Ollama and existing retrieval, separately from future specialist agents. "
+                if payload["local_service_audit"].get("local_chat_entrypoint")
+                else "No bundled chatbot entrypoint was found. "
+            )
+            + "Health, generation quality and load behavior must be measured separately.",
             "",
             "## Requested acceptance benchmarks",
             "",
@@ -125,6 +127,31 @@ def render(payload):
             f"| {metric['name']} | {goal} | {display(metric['value'])} | "
             f"{metric['status']} | {metric['measured_n']} / {metric['planned_n']} |"
         )
+    if run.get("load_runs"):
+        lines += [
+            "",
+            "## Observed client burst-load results",
+            "",
+            "| Clients | Observed peak | Successful / planned | "
+            "P95 seconds | Requests/sec | Error rate |",
+            "| ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for row in run["load_runs"]:
+            latency = row["successful_latency_p95_s"]
+            lines.append(
+                f"| {row['concurrency']} | {row['observed_peak_in_flight']} | "
+                f"{row['successful_requests']} / {row['planned_requests']} | {latency:.4f} | "
+                f"{row['throughput_rps']:.4f} | {row['error_rate']:.4f} |"
+            )
+        lines += [
+            "",
+            "These are one synchronized burst per level. Inspect the captured workload and "
+            "cache conditions before interpreting them as capacity. No sustained-load, soak, "
+            "availability or production scalability claim follows from these bursts.",
+            "",
+        ]
+    if payload.get("runtime_capture", {}).get("summary_markdown"):
+        lines += [payload["runtime_capture"]["summary_markdown"], ""]
     lines.extend(
         [
             "",
@@ -262,6 +289,9 @@ def render(payload):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path)
+    parser.add_argument(
+        "--evidence", type=Path, help="Optional captured runtime/review evidence JSON"
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cost-budget-usd", type=float)
     parser.add_argument("--throughput-target-rps", type=float)
@@ -278,7 +308,10 @@ def main():
                 dataset="chatbot_readiness_audit",
                 split="unexecuted",
                 benchmark_version="chatbot-acceptance-v1",
-                configuration={"runtime_available": False, "no_chatbot_endpoint_supplied": True},
+                configuration={
+                    "runtime_available": (root / "scripts/serve_local_chat.py").exists(),
+                    "no_captured_chatbot_input_supplied": True,
+                },
                 completed=False,
                 cases=[],
                 observations=[],
@@ -293,6 +326,7 @@ def main():
             "report_version": 1,
             "chatbot_input_supplied": args.input is not None,
             "chatbot_results": report,
+            "runtime_capture": json.loads(args.evidence.read_text()) if args.evidence else {},
             "captured_evidence": run.model_dump(mode="json"),
             "input_json_schema": BenchmarkRun.model_json_schema(),
             "metric_catalog": [asdict(m) for m in METRICS],
@@ -311,7 +345,9 @@ def main():
             if existing.exists()
             else {},
             "source_inputs": {
-                str(p): file_sha256(p) for p in [args.input, existing] if p and p.exists()
+                str(p): file_sha256(p)
+                for p in [args.input, args.evidence, existing]
+                if p and p.exists()
             },
         }
         args.output.parent.mkdir(parents=True, exist_ok=True)
