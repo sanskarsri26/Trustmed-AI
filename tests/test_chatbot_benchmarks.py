@@ -281,3 +281,23 @@ def test_nonfinite_timings_blank_evidence_and_impossible_loads_are_rejected():
         )
     with pytest.raises(ValueError, match="nonnegative"):
         scores(run(), cost_budget=-1)
+
+
+def test_single_file_cli_report_keeps_missing_scores_distinct_from_retrieval(tmp_path):
+    output = tmp_path / "all-results.md"
+    cmd = [sys.executable, "scripts/run_chatbot_benchmarks.py", "--output", str(output)]
+    first = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    assert json.loads(first.stdout)["status"] == {"NOT_MEASURED": 30}
+    content = output.read_text()
+    payload = json.loads(content.split("```json\n", 1)[1].rsplit("```", 1)[0])
+    assert len(payload["chatbot_results"]["metrics"]) == 30
+    assert payload["captured_evidence"]["observations"] == []
+    assert payload["repository_capabilities"]["agents"]["placeholder_only"]
+    assert all(metric["value"] is None for metric in payload["chatbot_results"]["metrics"])
+    assert "0.3452" in content and "0.8782" in content
+    assert payload["existing_retrieval_results"]["local_test_status"].endswith("unscored.")
+    assert payload["source_code"]["scripts/run_chatbot_benchmarks.py"] == Path(cmd[1]).read_text()
+    second = subprocess.run(cmd, capture_output=True, text=True)
+    assert second.returncode != 0
+    assert "fresh output" in second.stderr
+    assert output.read_text() == content
