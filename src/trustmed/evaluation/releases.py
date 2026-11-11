@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -17,6 +17,7 @@ class SectionJudgment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     document_id: Identifier
     section_title: Identifier
+    grade: int | None = Field(default=None, ge=1, strict=True)
 
 
 class ReleaseQuestion(BaseModel):
@@ -28,6 +29,7 @@ class ReleaseQuestion(BaseModel):
     source: Identifier
     domain: Literal["clinical", "drug", "lab", "mixed"]
     relevant_document_ids: list[Identifier] = Field(default_factory=list)
+    relevance_grades: dict[Identifier, Annotated[int, Field(strict=True, ge=1)]] | None = None
     relevant_sections: list[SectionJudgment] = Field(default_factory=list)
     review_status: Literal["pending", "reviewed", "disputed"]
     judgment_version: Identifier
@@ -39,13 +41,22 @@ class ReleaseQuestion(BaseModel):
             raise ValueError("Duplicate document judgments")
         if self.review_status == "reviewed" and not ids:
             raise ValueError("Reviewed retrieval questions need document judgments")
+        if self.relevance_grades is not None and (
+            set(self.relevance_grades) != ids
+            or not ids
+            or any(type(g) is not int or g < 1 for g in self.relevance_grades.values())
+        ):
+            raise ValueError("Positive integer grades must cover exactly the relevant documents")
+        graded = [s.grade is not None for s in self.relevant_sections]
+        if any(graded) and not all(graded):
+            raise ValueError("Section grades must cover every relevant section or none")
         sections = {(s.document_id, s.section_title.casefold()) for s in self.relevant_sections}
         if len(sections) != len(self.relevant_sections) or any(d not in ids for d, _ in sections):
             raise ValueError("Duplicate section or section outside document judgments")
         return self
 
     def benchmark_record(self):
-        return {
+        record = {
             "id": self.id,
             "question": self.question,
             "dataset": self.dataset,
@@ -53,6 +64,9 @@ class ReleaseQuestion(BaseModel):
             "source": self.source,
             "relevant_document_ids": self.relevant_document_ids or None,
         }
+        if self.relevance_grades is not None:
+            record["relevance_grades"] = self.relevance_grades
+        return record
 
 
 def inspect_release(root, version):
