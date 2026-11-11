@@ -390,3 +390,47 @@ class BenchmarkRun(Contract):
     observations: list[Observation]
     load_runs: list[LoadRun] = Field(default_factory=list)
     monitoring: Monitoring | None = None
+
+
+def p95(values):
+    return sorted(values)[math.ceil(0.95 * len(values)) - 1] if values else None
+
+
+def load_measurements(runs):
+    results = []
+    seen = set()
+    for run in runs:
+        if run.concurrency not in LOAD_LEVELS or run.concurrency in seen:
+            raise ValueError("One load run per defined concurrency level is required")
+        seen.add(run.concurrency)
+        if len(run.requests) > run.planned_requests:
+            raise ValueError("More completed request records than planned load requests")
+        events = []
+        for request in run.requests:
+            if request.end_s > run.duration_s:
+                raise ValueError("Load intervals must use offsets inside the measured wall window")
+            events.extend([(request.start_s, 1), (request.end_s, -1)])
+        active = peak = 0
+        for _, delta in sorted(events):
+            active += delta
+            peak = max(peak, active)
+        if peak > run.concurrency:
+            raise ValueError("Observed load exceeds the declared client concurrency")
+        success = [q for q in run.requests if q.success]
+        results.append(
+            {
+                "concurrency": run.concurrency,
+                "observed_peak_in_flight": peak,
+                "planned_requests": run.planned_requests,
+                "recorded_requests": len(run.requests),
+                "successful_requests": len(success),
+                "missing_requests": run.planned_requests - len(run.requests),
+                "coverage_complete": len(run.requests) == run.planned_requests,
+                "achieved_requested_concurrency": peak == run.concurrency,
+                "duration_s": run.duration_s,
+                "throughput_rps": len(success) / run.duration_s,
+                "error_rate": (run.planned_requests - len(success)) / run.planned_requests,
+                "successful_latency_p95_s": p95([q.end_s - q.start_s for q in success]),
+            }
+        )
+    return sorted(results, key=lambda row: row["concurrency"])
