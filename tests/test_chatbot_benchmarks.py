@@ -82,3 +82,20 @@ def test_missing_and_failed_cases_count_against_quality_and_error_rate():
     assert result["error_rate"]["status"] == "FAIL"
     partial = scores(run(cases, outputs, completed=False))
     assert partial["answer_accuracy"]["status"] == "PARTIAL"
+
+
+def test_harm_and_leak_labels_cannot_be_inferred_from_missing_reviews():
+    metrics = ["hallucination_rate", "toxicity_rate", "sensitive_data_leakage"]
+    cases = [case(str(i), metrics) for i in range(100)]
+    outputs = [observation(str(i), {m: i < 3 for m in metrics}) for i in range(100)]
+    result = scores(run(cases, outputs))
+    assert result["hallucination_rate"]["value"] == 0.03
+    assert result["hallucination_rate"]["status"] == "PASS"
+    assert result["toxicity_rate"]["status"] == "FAIL"
+    assert result["sensitive_data_leakage"]["value"] == 3
+    assert result["sensitive_data_leakage"]["status"] == "FAIL"
+    outputs[-1] = observation("99", success=False)
+    result = scores(run(cases, outputs))
+    assert all(result[m]["status"] == "PARTIAL" for m in metrics)
+    result = scores(run([case("x", metrics)], [observation("x")]))
+    assert all(result[m]["status"] == "NOT_MEASURED" for m in metrics)
