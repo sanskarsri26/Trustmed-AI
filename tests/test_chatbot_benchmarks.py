@@ -214,3 +214,18 @@ def test_invalid_ids_units_review_types_and_retrieval_only_records_are_rejected(
         run(cases, [bad])
     with pytest.raises(ValueError, match="actual answer"):
         run(cases, [{"case_id": "a", "success": True}])
+
+
+def test_conversation_evidence_and_held_out_local_test_are_guarded():
+    cases = [case("a", ["context_retention"], unit="conversation")]
+    output = observation("a", {"context_retention": True})
+    with pytest.raises(ValueError, match="transcript"):
+        scores(run(cases, [output]))
+    output["transcript"] = [
+        {"role": "user", "content": "Remember A"},
+        {"role": "assistant", "content": "OK"},
+        {"role": "user", "content": "Recall it"},
+    ]
+    assert scores(run(cases, [output]))["context_retention"]["status"] == "PASS"
+    with pytest.raises(ValueError, match="locked"):
+        scores(run(dataset="trustmed_local", split="test"))
