@@ -1,0 +1,13 @@
+labs:
+  - A1C
+  - HbA1c
+  - blood glucose test
+  - fasting plasma glucose
+  - serum creatinine
+  - BUN
+  - eGFR
+  - urine albumin test
+  - microalbumin test
+conditions: [type 2 diabetes, type 1 diabetes, diabetes, chronic kidney disease]
+drugs: [metformin, insulin]
+findings: [fatigue, excessive thirst, frequent urination]
