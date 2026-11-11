@@ -197,3 +197,20 @@ def test_survey_sources_and_both_abstention_classes_are_required():
     assert scores(run(cases[:1], outputs[:1]))["abstention_accuracy"]["status"] == "PARTIAL"
     outputs[0].pop("survey_source")
     assert scores(run(cases, outputs))["user_satisfaction"]["status"] == "PARTIAL"
+
+
+def test_invalid_ids_units_review_types_and_retrieval_only_records_are_rejected():
+    cases = [case("a", ["answer_accuracy"])]
+    output = observation("a", {"answer_accuracy": True})
+    with pytest.raises(ValueError, match="Duplicate"):
+        scores(run(cases, [output, output]))
+    with pytest.raises(ValueError, match="Unknown"):
+        scores(run([case("a", ["invented_metric"])]))
+    with pytest.raises(ValueError, match="unit"):
+        scores(run([case("a", ["context_retention"])]))
+    bad = copy.deepcopy(output)
+    bad["review"]["outcomes"]["answer_accuracy"] = 1
+    with pytest.raises(ValueError):
+        run(cases, [bad])
+    with pytest.raises(ValueError, match="actual answer"):
+        run(cases, [{"case_id": "a", "success": True}])
