@@ -28,6 +28,26 @@ pilot's passage relevance review is pending. See the
 
 ## Run the evaluations
 
+**Chatbot acceptance benchmarks (30 requested targets):** the current repository
+implements retrieval rather than an answer-generation service. The
+[single-file results report](docs/chatbot_benchmark_results_2026_11_10.md)
+contains explicit measurement status for all targets, required evidence, local
+service readiness, existing retrieval results, and embedded reproducibility data.
+No answer accuracy, hallucination, TTFT, safety, availability or user-satisfaction
+score is claimed until actual chatbot observations exist. The only Docker Compose
+service is PostgreSQL; starting it does not start a chatbot.
+
+```sh
+python scripts/run_chatbot_benchmarks.py --output path/to/new-results.md
+```
+
+Once captured chatbot outputs and independent reviews exist, pass `--input RUN.json`.
+The input JSON schema is embedded in the report. Configure an actual traffic target
+and cost budget with `--throughput-target-rps` and `--cost-budget-usd` when agreed.
+The scorer reports separate results for each system/dataset/split; use one input run
+per combination. It does not generate responses or labels, invent an endpoint, or
+unlock the held-out local test. Synthetic scorer unit tests are not chatbot results.
+
 Use Python 3.11 or newer from the repository root. On macOS or Linux:
 
 ```sh
