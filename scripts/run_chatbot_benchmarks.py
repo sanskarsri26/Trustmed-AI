@@ -253,3 +253,74 @@ def render(payload):
         "",
     ]
     return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--cost-budget-usd", type=float)
+    parser.add_argument("--throughput-target-rps", type=float)
+    args = parser.parse_args()
+    try:
+        if args.output.exists():
+            raise ValueError("Choose a fresh output file")
+        root = Path(__file__).resolve().parents[1]
+        run = (
+            BenchmarkRun.model_validate_json(args.input.read_text())
+            if args.input
+            else BenchmarkRun(
+                system="TrustMedAI current repository (retrieval only)",
+                dataset="chatbot_readiness_audit",
+                split="unexecuted",
+                benchmark_version="chatbot-acceptance-v1",
+                configuration={"runtime_available": False, "no_chatbot_endpoint_supplied": True},
+                completed=False,
+                cases=[],
+                observations=[],
+            )
+        )
+        report = evaluate_chatbot(
+            run, cost_budget=args.cost_budget_usd, throughput_target=args.throughput_target_rps
+        )
+        source_files = [Path(__file__), root / "src/trustmed/evaluation/chatbot_benchmarks.py"]
+        existing = root / "docs/results_2026_11_10.json"
+        payload = {
+            "report_version": 1,
+            "chatbot_input_supplied": args.input is not None,
+            "chatbot_results": report,
+            "captured_evidence": run.model_dump(mode="json"),
+            "input_json_schema": BenchmarkRun.model_json_schema(),
+            "metric_catalog": [asdict(m) for m in METRICS],
+            "repository_capabilities": capability_audit(root),
+            "local_service_audit": local_service_audit(root),
+            "runtime": runtime_versions(),
+            "source_revision": subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], text=True
+            ).strip(),
+            "working_tree_status": subprocess.check_output(
+                ["git", "status", "--porcelain"], text=True
+            ).splitlines(),
+            "source_files": {str(p.relative_to(root)): file_sha256(p) for p in source_files},
+            "source_code": {str(p.relative_to(root)): p.read_text() for p in source_files},
+            "existing_retrieval_results": json.loads(existing.read_text())
+            if existing.exists()
+            else {},
+            "source_inputs": {
+                str(p): file_sha256(p) for p in [args.input, existing] if p and p.exists()
+            },
+        }
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        with args.output.open("x", encoding="utf-8") as handle:
+            handle.write(render(payload))
+        counts = {
+            s: sum(m["status"] == s for m in report["metrics"])
+            for s in sorted({m["status"] for m in report["metrics"]})
+        }
+        print(json.dumps({"output": str(args.output), "metrics": len(METRICS), "status": counts}))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()
