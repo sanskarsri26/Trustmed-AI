@@ -1,6 +1,12 @@
 # Integration evaluation review — 2026-11-10
 
-**Status: source review pending; validation and test unscored.** The exact expanded
+**Update after snapshot handoff:** the source review is frozen in
+[`releases/v2`](../data/eval/releases/v2/README.md), and validation has been run.
+See the [validation report](validation_v1_run_2026_11_10.md) for the current
+results. Test remains unscored. The initial audit and handoff instructions below
+are retained as a historical record.
+
+**Initial status: source review pending; validation and test unscored.** The exact expanded
 corpus is missing locally. No reviewed `validation-v1` or `test-v1` release is
 claimed. No retrieval configuration, corpus, storage, or embedding generation was
 changed in this work.
@@ -80,6 +86,8 @@ measurement gaps without modifying any retriever:
   such as `Parent / Child` is one retrieved section, not two synthetic ranks.
   This intentionally differs from legacy development section scoring, which
   splits headings on ` / ` and matches document titles.
+  After source inspection, missing titles are represented by one `[unsectioned]`
+  region per document, so relevant untitled passages are not silently omitted.
 - P@1/3/5, Recall@1/3/5, observed MRR and nDCG@1/3/5 are reported at both levels.
   nDCG is binary unless reviewed positive grades are supplied. Precision uses
   K as denominator even if fewer than K unique results exist.
