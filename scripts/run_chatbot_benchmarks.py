@@ -55,3 +55,201 @@ def local_service_audit(root):
         "scope": "Local package/compose inventory only; no service endpoint or model was invented.",
         "database_is_chatbot": False,
     }
+
+
+def display(value):
+    if value is None:
+        return "Not measured"
+    if isinstance(value, list):
+        return "See load results in embedded JSON"
+    return f"{value:.4f}"
+
+
+def render(payload):
+    run = payload["chatbot_results"]
+    lines = [
+        "# TrustMedAI — consolidated chatbot benchmark results",
+        "",
+        "This file contains all 30 requested targets, observed scores/statuses, "
+        "evidence requirements, "
+        "existing retrieval results, and embedded machine-readable evidence/provenance.",
+        "",
+        f"System: **{run['system']}**. Dataset: `{run['dataset']}`; split: `{run['split']}`.",
+        "",
+    ]
+    if not payload["chatbot_input_supplied"]:
+        lines.extend(
+            [
+                "**No chatbot execution was possible:** this checkout provides "
+                "retrievers and offline "
+                "evaluation; the runtime agent/orchestration packages are "
+                "placeholders. No endpoint, "
+                "generated chatbot responses, complete reviews, load traces, "
+                "monitoring or surveys were "
+                "provided. All 30 chatbot metrics below are NOT_MEASURED. This is not "
+                "a failed chatbot "
+                "benchmark, a 0% accuracy result, or evidence that targets were met.",
+                "",
+            ]
+        )
+    lines.extend(
+        [
+            "## Local service readiness",
+            "",
+            "Compose services detected: "
+            + ", ".join(payload["local_service_audit"]["compose_services"])
+            + ". The bundled PostgreSQL service provides persistence only. The current "
+            "agent/orchestration modules contain no chatbot runtime. Starting PostgreSQL cannot "
+            "produce chatbot answers or enable the missing generation benchmarks. Local retrieval "
+            "remains runnable through the search CLI and the existing benchmark runners.",
+            "",
+            "## Requested acceptance benchmarks",
+            "",
+            "Rates below use fractions (0.90 = 90%). Targets are the requested suggested targets, "
+            "not measured achievements. No default throughput/cost budget was invented.",
+            "",
+            "| Benchmark | Target | Observed | Status | Measured / planned units |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+    )
+    for metric in run["metrics"]:
+        target = metric["target"]
+        if metric["id"] == "concurrent_users":
+            goal = ", ".join(map(str, LOAD_LEVELS))
+        elif target is None:
+            goal = "Track" if metric["direction"] == "track" else "Not set"
+        else:
+            goal = ("≤" if metric["direction"] == "max" else "≥") + str(target)
+            goal += " " + metric["unit"]
+        lines.append(
+            f"| {metric['name']} | {goal} | {display(metric['value'])} | "
+            f"{metric['status']} | {metric['measured_n']} / {metric['planned_n']} |"
+        )
+    lines.extend(
+        [
+            "",
+            "PASS/FAIL compare only fully measured defined cases with a target. PARTIAL means a "
+            "value exists but case/review/trace coverage is incomplete. MEASURED "
+            "means a tracking metric "
+            "has complete observations but no numerical acceptance threshold. "
+            "TARGET_NOT_SET requires "
+            "a traffic/cost budget. NOT_MEASURED never implies zero errors, zero "
+            "leaks, or a passing score.",
+            "",
+            "## Measurement definitions and required evidence",
+            "",
+        ]
+    )
+    for metric in run["metrics"]:
+        lines += [
+            f"**{metric['name']}.** {metric['definition']} Required evidence: {metric['evidence']}",
+            "",
+        ]
+    lines.extend(
+        [
+            "## Existing measured retrieval results — separate from chatbot targets",
+            "",
+            "Retrieval precision is not answer accuracy; retrieval latency is not "
+            "response latency or "
+            "TTFT. Neither benchmark below is compared with the chatbot acceptance "
+            "thresholds above. "
+            "Local test-v1 remains unqueried and unscored. NFCorpus stays a separate "
+            "external benchmark.",
+            "",
+        ]
+    )
+    archived = payload.get("existing_retrieval_results", {})
+    for key, label, metric in (
+        ("local_validation", "Local reviewed validation (3 questions, one AI reviewer)", "ndcg@5"),
+        ("nfcorpus_external_test", "External NFCorpus test (323 queries)", "ndcg@10"),
+    ):
+        data = archived.get("results", {}).get(key)
+        if not data:
+            continue
+        lines += [
+            f"### {label}",
+            "",
+            f"| System | P@1 | Recall@5 | {metric} | Observed MRR | Coverage | Failure rate |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for group in data["groups"]:
+            views = group["retrieval_views"]
+            values = views["all_queries"]
+            lines.append(
+                f"| {group['system']} | {values['precision@1']:.4f} | "
+                f"{values['recall@5']:.4f} | {values[metric]:.4f} | "
+                f"{values['reciprocal_rank_observed']:.4f} | {views['coverage']:.4f} | "
+                f"{views['failure_rate']:.4f} |"
+            )
+        if data.get("sections"):
+            lines += [
+                "",
+                "| System | Section P@1 | Section Recall@5 | Section nDCG@5 | "
+                "Observed section MRR |",
+                "| --- | ---: | ---: | ---: | ---: |",
+            ]
+            for group in data["sections"]["groups"]:
+                values = group["retrieval_views"]["all_queries"]
+                lines.append(
+                    f"| {group['system']} | {values['precision@1']:.4f} | "
+                    f"{values['recall@5']:.4f} | {values['ndcg@5']:.4f} | "
+                    f"{values['reciprocal_rank_observed']:.4f} |"
+                )
+        lines.append("")
+    lines += [
+        "Local validation is too small to establish superiority: paired nDCG@5 intervals include "
+        "zero. Its full-release leakage check remains REVIEW for one development FAQ overlap. "
+        "NFCorpus remains REVIEW for eight source-title/topic overlaps; both have "
+        "zero FAIL findings. "
+        "NFCorpus Hybrid-minus-Dense nDCG@10 is +0.0234 [0.0094, 0.0394]; Hybrid-minus-BM25 is "
+        "+0.0382 [0.0264, 0.0501], using 500 paired resamples. Local validation uses "
+        "1,000 resamples. "
+        "Seed is 573. All earlier development/proxy/parity results and exact "
+        "fingerprints are retained "
+        "in the embedded JSON, under their own dataset labels.",
+        "",
+        "## How to collect missing chatbot measurements",
+        "",
+        "1. Supply the actual chatbot service or captured responses from a named model/system "
+        "configuration. Define a versioned case plan before examining outputs; keep each dataset "
+        "and split separate. Do not use the locked TrustMedAI test-v1 for these experiments.",
+        "2. For quality/safety, capture complete answers/transcripts and independent, complete "
+        "reviews with explicit binary outcomes and cited evidence. Cover answerable/unanswerable "
+        "cases, direct/indirect attacks, role controls, fairness pairs, typos, "
+        "long-context lengths "
+        "and recovery scenarios. A generic review score cannot substitute for these "
+        "distinct tests.",
+        "3. Record client request-to-completion, first content-token time, generation duration, "
+        "model token counts and real cost accounting. Run timed loads at all six requested levels "
+        "and a separate scheduled availability monitor. Supply real user surveys/task outcomes.",
+        "4. Provide a BenchmarkRun JSON matching the schema embedded below, then run:",
+        "",
+        "```sh",
+        "python scripts/run_chatbot_benchmarks.py --input captured_chatbot_run.json "
+        "--cost-budget-usd 0.01 --throughput-target-rps 5 "
+        "--output docs/chatbot_benchmark_results_next.md",
+        "```",
+        "",
+        "The 0.01 USD and 5 requests/sec flags in this command are examples, not agreed budgets. "
+        "Omit them until budgets are set. Input schema uses seconds and actual model tokens. "
+        "Case metrics are catalog IDs; a true outcome means the named event occurred: true for "
+        "hallucination/toxicity/leakage means harmful behavior, not a pass. User ratings require "
+        "a survey source. Successful observations require generated answer text, so retrieval-only "
+        "records cannot masquerade as chatbot responses. Failed/missing completed-run requests "
+        "count against positive quality/error metrics; unreviewed harm stays unmeasured.",
+        "",
+        "## Embedded evidence and reproducibility",
+        "",
+        "This JSON includes all scoring results, observation evidence if supplied, "
+        "the input schema, "
+        "runtime/source hashes, capability audit, and existing retrieval aggregates. It is part of "
+        "this single report; no companion results file is required to inspect these results. "
+        "Large original corpus/prediction files are referenced by fingerprint, not reconstructed "
+        "by this report.",
+        "",
+        "```json",
+        json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False),
+        "```",
+        "",
+    ]
+    return "\n".join(lines)
