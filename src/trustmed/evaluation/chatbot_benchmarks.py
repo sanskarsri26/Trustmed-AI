@@ -299,6 +299,7 @@ class Contract(BaseModel):
 
 class Case(Contract):
     id: str = Field(min_length=1)
+    prompt: str = Field(min_length=1)
     metrics: list[str] = Field(min_length=1)
     unit: str = Field(min_length=1)
     rubric: str = Field(min_length=1)

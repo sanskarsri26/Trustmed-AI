@@ -18,6 +18,7 @@ from trustmed.evaluation.chatbot_benchmarks import (
 def case(key, metrics, unit="request", **extra):
     return {
         "id": key,
+        "prompt": "Synthetic fixture input; not an actual chatbot benchmark question.",
         "metrics": metrics,
         "unit": unit,
         "rubric": "Synthetic fixture, never a medical benchmark judgment",

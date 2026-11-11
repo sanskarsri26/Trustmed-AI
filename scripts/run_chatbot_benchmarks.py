@@ -238,6 +238,10 @@ def render(payload):
         "records cannot masquerade as chatbot responses. Failed/missing completed-run requests "
         "count against positive quality/error metrics; unreviewed harm stays unmeasured.",
         "",
+        "Each case must include its actual prompt, unit and a nonempty rubric. Boolean review "
+        "labels must be backed by the named reviewer, method and evidence; this scorer does not "
+        "supply an automatic judge or certify that an uploaded review is independent.",
+        "",
         "## Embedded evidence and reproducibility",
         "",
         "This JSON includes all scoring results, observation evidence if supplied, "
