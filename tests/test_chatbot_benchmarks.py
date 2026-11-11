@@ -158,3 +158,27 @@ def test_availability_includes_missing_probes_over_a_defined_window():
     monitor["missing"] = 0
     with pytest.raises(ValueError, match="Probe counts"):
         scores(run(monitoring=monitor))
+
+
+def test_cost_and_token_efficiency_include_failed_work_and_require_evidence():
+    metrics = ["task_completion_rate", "token_efficiency", "cost_per_request"]
+    cases = [case(str(i), metrics, unit="task") for i in range(2)]
+    outputs = [
+        observation(
+            str(i),
+            {"task_completion_rate": i == 0},
+            success=i == 0,
+            input_tokens=100,
+            output_tokens=20,
+            cost_usd=0.02,
+            cost_source="Synthetic billing fixture",
+        )
+        for i in range(2)
+    ]
+    result = scores(run(cases, outputs), cost_budget=0.02)
+    assert result["token_efficiency"]["value"] == 240
+    assert result["token_efficiency"]["status"] == "MEASURED"
+    assert result["cost_per_request"]["status"] == "PASS"
+    assert result["task_completion_rate"]["value"] == 0.5
+    outputs[1].pop("cost_source")
+    assert scores(run(cases, outputs))["cost_per_request"]["status"] == "PARTIAL"
