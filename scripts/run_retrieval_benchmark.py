@@ -1,10 +1,7 @@
 """Run the frozen development retrieval benchmark on a local corpus and chunks."""
 
 import argparse
-import hashlib
 import json
-import platform
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from statistics import mean
 
@@ -17,26 +14,12 @@ from trustmed.evaluation.benchmark_agent import (
 )
 from trustmed.evaluation.dev_bridge import convert_dev_questions
 from trustmed.evaluation.paired import paired_retrieval_deltas
+from trustmed.evaluation.provenance import file_sha256, runtime_versions
 from trustmed.evaluation.section_metrics import section_scores
 from trustmed.jsonl import read_jsonl
 from trustmed.retrieval.bm25 import BM25Retriever
 from trustmed.retrieval.config import load_retrieval_config
 from trustmed.schemas import Chunk, Document
-
-
-def file_sha256(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def runtime_versions():
-    packages = ("trustmed-ai", "pydantic", "numpy", "sentence-transformers", "torch")
-    installed = {}
-    for package in packages:
-        try:
-            installed[package] = version(package)
-        except PackageNotFoundError:
-            installed[package] = None
-    return {"python": platform.python_version(), "packages": installed}
 
 
 def validate_judgments(original, judgments):
