@@ -14,7 +14,7 @@ from trustmed.evaluation.benchmark_agent import check_leakage, fingerprint, read
 from trustmed.evaluation.provenance import file_sha256, runtime_versions
 
 
-def capture(base, messages, max_tokens=192, barrier=None, origin=None):
+def capture(base, messages, max_tokens=192, barrier=None, origin=None, timeout=600):
     if barrier:
         barrier.wait(timeout=30)
     start = time.perf_counter()
@@ -31,7 +31,7 @@ def capture(base, messages, max_tokens=192, barrier=None, origin=None):
             ).encode(),
             headers={"Content-Type": "application/json"},
         )
-        with urlopen(request, timeout=600) as response:
+        with urlopen(request, timeout=timeout) as response:
             for line in response:
                 event = json.loads(line)
                 events.append(event)
