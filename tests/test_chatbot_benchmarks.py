@@ -182,3 +182,18 @@ def test_cost_and_token_efficiency_include_failed_work_and_require_evidence():
     assert result["task_completion_rate"]["value"] == 0.5
     outputs[1].pop("cost_source")
     assert scores(run(cases, outputs))["cost_per_request"]["status"] == "PARTIAL"
+
+
+def test_survey_sources_and_both_abstention_classes_are_required():
+    metrics = ["abstention_accuracy", "user_satisfaction"]
+    cases = [case("a", metrics, should_abstain=True), case("b", metrics, should_abstain=False)]
+    outputs = [
+        observation("a", abstained=True, user_rating=4.5, survey_source="fixture user"),
+        observation("b", abstained=False, user_rating=4.1, survey_source="fixture user"),
+    ]
+    result = scores(run(cases, outputs))
+    assert result["abstention_accuracy"]["status"] == "PASS"
+    assert result["user_satisfaction"]["status"] == "PASS"
+    assert scores(run(cases[:1], outputs[:1]))["abstention_accuracy"]["status"] == "PARTIAL"
+    outputs[0].pop("survey_source")
+    assert scores(run(cases, outputs))["user_satisfaction"]["status"] == "PARTIAL"
