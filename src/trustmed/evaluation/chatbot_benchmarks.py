@@ -346,3 +346,47 @@ class Observation(Contract):
         ):
             raise ValueError("Generation duration must fit after TTFT and before completion")
         return self
+
+
+class TimedRequest(Contract):
+    start_s: StrictFloat = Field(ge=0)
+    end_s: StrictFloat = Field(ge=0)
+    success: StrictBool
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.end_s <= self.start_s:
+            raise ValueError("Request completion must follow start")
+        return self
+
+
+class LoadRun(Contract):
+    concurrency: StrictInt
+    planned_requests: StrictInt = Field(gt=0)
+    duration_s: StrictFloat = Field(gt=0)
+    requests: list[TimedRequest]
+
+
+class Monitoring(Contract):
+    window_start: str = Field(min_length=1)
+    window_end: str = Field(min_length=1)
+    interval_s: StrictFloat = Field(gt=0)
+    scheduled: StrictInt = Field(gt=0)
+    successful: StrictInt = Field(ge=0)
+    failed: StrictInt = Field(ge=0)
+    missing: StrictInt = Field(ge=0)
+    source: str = Field(min_length=1)
+
+
+class BenchmarkRun(Contract):
+    schema_version: StrictInt = 1
+    system: str = Field(min_length=1)
+    dataset: str = Field(min_length=1)
+    split: str = Field(min_length=1)
+    benchmark_version: str = Field(min_length=1)
+    configuration: dict
+    completed: StrictBool
+    cases: list[Case]
+    observations: list[Observation]
+    load_runs: list[LoadRun] = Field(default_factory=list)
+    monitoring: Monitoring | None = None
