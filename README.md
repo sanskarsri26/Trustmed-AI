@@ -100,6 +100,29 @@ Loads use one request per user at 1, 5, 10, 25, 50 and 100 users and an identica
 two-token response; results are cache-sensitive bursts, not sustained capacity.
 The original reviewed TrustMedAI test-v1 remains unqueried and unscored.
 
+**Question-batch/concurrency matrix:** use 1, 5 and 10 distinct pilot questions
+at 1, 5, 10, 25, 50 and 100 concurrent clients. Each cell sends the larger of
+the question count and client count, cycling through the pool, so all questions
+are exercised and the selected concurrency can actually be reached. Responses
+allow the normal 192 output tokens; this is not the earlier two-token OK burst.
+
+```sh
+.venv/bin/python -m scripts.benchmark_question_batches \
+  --output data/reports/question_batches_next \
+  --report docs/question_batches_next.md
+```
+
+Choose fresh output paths. The matrix records actual observed concurrency,
+per-request answers and timing/usage, failures, P50/P95 latency, first-content
+timing and per-cell throughput. It does not reuse earlier answer-quality labels.
+Runs are warm and cache-sensitive; a single burst is not a sustained capacity
+test, and client concurrency is not parallel model generation.
+The [measured 18-cell comparison](docs/question_batch_results_2026_11_10.md)
+retains all 591 request records in one report. All requests completed, but only
+6/18 cells met the 8-second P95 response target and 1/18 met the 2-second P95
+first-content target. These are performance measurements, not new answer-quality
+scores or evidence that the prototype is ready for clinical use.
+
 Use Python 3.11 or newer from the repository root. On macOS or Linux:
 
 ```sh
