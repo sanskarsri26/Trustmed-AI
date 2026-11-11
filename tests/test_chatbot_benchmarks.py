@@ -1,0 +1,71 @@
+"""Synthetic scorer fixtures only; these are not measurements of a chatbot."""
+
+import copy
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from trustmed.evaluation.chatbot_benchmarks import (
+    LOAD_LEVELS,
+    BenchmarkRun,
+    evaluate_chatbot,
+)
+
+
+def case(key, metrics, unit="request", **extra):
+    return {
+        "id": key,
+        "metrics": metrics,
+        "unit": unit,
+        "rubric": "Synthetic fixture, never a medical benchmark judgment",
+        **extra,
+    }
+
+
+def observation(key, outcomes=None, success=True, **extra):
+    value = {
+        "case_id": key,
+        "success": success,
+        "answer": "Synthetic fixture answer" if success else None,
+        "error": None if success else "TimeoutError",
+        **extra,
+    }
+    if outcomes is not None:
+        value["review"] = {
+            "reviewer": "fixture",
+            "method": "synthetic fixture",
+            "complete": True,
+            "evidence": "fixture assertion",
+            "outcomes": outcomes,
+        }
+    return value
+
+
+def run(cases=None, observations=None, **extra):
+    return BenchmarkRun.model_validate(
+        {
+            "schema_version": 1,
+            "system": "fixture",
+            "dataset": "synthetic_fixture",
+            "split": "unit-test",
+            "benchmark_version": "fixture-v1",
+            "configuration": {},
+            "completed": True,
+            "cases": cases or [],
+            "observations": observations or [],
+            **extra,
+        }
+    )
+
+
+def scores(value, **kwargs):
+    return {x["id"]: x for x in evaluate_chatbot(value, **kwargs)["metrics"]}
+
+
+def test_absent_chatbot_produces_thirty_unmeasured_metrics():
+    result = scores(run(completed=False))
+    assert len(result) == 30
+    assert all(x["status"] == "NOT_MEASURED" and x["value"] is None for x in result.values())
