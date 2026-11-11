@@ -23,6 +23,7 @@ dist/
 !/data/eval/dev_retrieval_questions.jsonl
 !/data/eval/dev_retrieval_judgments_v2.jsonl
 !/data/eval/route_pilot_v1.jsonl
+!/data/eval/local_chat_pilot_v1.json
 !/data/eval/releases/
 !/data/eval/releases/*/
 /data/eval/releases/*/*
