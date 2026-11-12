@@ -60,7 +60,7 @@ const stages: {
       "Route to Drug, Clinical or Lab specialists with shared session state.",
     ],
     available:
-      "Query understanding and routing are separate project workflows. The local chat endpoint does not return a specialist-agent execution trace.",
+      "Query understanding, routing and specialist evidence analysis run in the separate query pipeline. The chat endpoint does not return specialist responses or execution traces.",
     reference: "Proposal, Figure 5; Presentation, slide 4",
   },
   {

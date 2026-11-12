@@ -1299,7 +1299,7 @@ export default function App() {
               <section>
                 <h2>What is still proposed</h2>
                 <ul>
-                  <li>Three specialist agents: Drug, Clinical, and Lab.</li>
+                  <li>Connect Drug, Clinical and Lab evidence analysis to chat.</li>
                   <li>A separate patient-experience evidence channel.</li>
                   <li>Evidence aggregation and a calibrated TrustScore.</li>
                   <li>Claim-level verification and conflict handling.</li>

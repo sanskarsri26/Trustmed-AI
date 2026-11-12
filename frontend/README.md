@@ -3,6 +3,8 @@
 A local, responsive research prototype with conversation, exact-passage inspection,
 a source library, and an interactive preview of the proposed architecture.
 
+[View the prototype screenshot](../docs/frontend-preview.png).
+
 ## Start the prototype
 
 Node.js 22.12+ is required. From the repository root:
