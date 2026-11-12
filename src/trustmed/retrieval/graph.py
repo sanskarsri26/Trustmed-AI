@@ -1,12 +1,11 @@
 """One-hop graph retrieval backed by canonical PostgreSQL claims and chunks."""
 
-import re
-
 from sqlalchemy import select
 
 from trustmed.db.knowledge import claims
 from trustmed.db.repositories import CorpusRepository
 from trustmed.schemas import EvidenceItem, RetrievalResult
+from trustmed.terminology.query_matching import resolve_aliases
 
 CONCEPTS = """
 MATCH (e:MedicalEntity)
@@ -33,23 +32,13 @@ class GraphRetriever:
         self.aliases = aliases or {}
 
     def resolve(self, query):
-        normalized = " ".join(query.casefold().split())
         rows = self.driver.execute_query(CONCEPTS, database_=self.database).records
-        hits = []
-        for row in rows:
-            names = [row["name"], *self.aliases.get((row["system"], row["code"]), ())]
-            for name in names:
-                pattern = re.escape(" ".join(name.casefold().split()))
-                hits.extend(
-                    (match.start(), match.end(), row["id"])
-                    for match in re.finditer(rf"(?<!\w){pattern}(?!\w)", normalized)
-                )
-        return sorted(
-            {
-                ident
-                for start, end, ident in hits
-                if not any(a <= start and end <= b and (a, b) != (start, end) for a, b, _ in hits)
-            }
+        return resolve_aliases(
+            query,
+            (
+                (row["id"], [row["name"], *self.aliases.get((row["system"], row["code"]), ())])
+                for row in rows
+            ),
         )
 
     def search(self, query, top_k=5):
