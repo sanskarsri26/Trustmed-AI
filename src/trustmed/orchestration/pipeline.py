@@ -10,11 +10,13 @@ from trustmed.retrieval.fusion import fuse_rankings
 from trustmed.schemas import RetrievalResult, TrustMedState
 from trustmed.schemas.agent import AgentResponse
 from trustmed.schemas.common import AgentType
+from trustmed.schemas.grounding import GroundingRequest
 
 Mode = Literal["auto", "bm25", "dense", "hybrid", "graph", "fused"]
 
 
 class PipelineState(TrustMedState):
+    request_id: str | None = None
     mode: Mode = "auto"
     top_k: int = Field(default=5, ge=1)
     understanding: QueryUnderstanding | None = None
@@ -25,9 +27,21 @@ class PipelineState(TrustMedState):
     specialist_plan: list[AgentType] = Field(default_factory=list)
     specialist_responses: list[AgentResponse] = Field(default_factory=list)
     specialist_trace: dict[str, str] = Field(default_factory=dict)
+    grounding_request: GroundingRequest | None = None
+    grounded_answer: dict | None = None
 
 
-def build_pipeline(terminology, retrievers, *, rrf_k=60, candidate_k=20):
+def build_pipeline(
+    terminology,
+    retrievers,
+    *,
+    rrf_k=60,
+    candidate_k=20,
+    generator=None,
+    verifier=None,
+    provenance=None,
+    calibration=None,
+):
     from langgraph.graph import END, START, StateGraph
 
     def query_understanding(state):
@@ -146,5 +160,28 @@ def build_pipeline(terminology, retrievers, *, rrf_k=60, candidate_k=20):
     routes = {**role_nodes, "aggregate": "specialist_aggregation"}
     for name in ("specialist_dispatch", *role_nodes.values()):
         graph.add_conditional_edges(name, next_specialist, routes)
-    graph.add_edge("specialist_aggregation", END)
+    if generator is None:
+        graph.add_edge("specialist_aggregation", END)
+    else:
+        from trustmed.orchestration.finalization import finalize
+        from trustmed.orchestration.grounding import build_grounding_request
+
+        if verifier is None or provenance is None:
+            raise ValueError("Grounded generation requires a verifier and canonical provenance")
+
+        def grounding_request_builder(state):
+            return {"grounding_request": build_grounding_request(state)}
+
+        def grounded_finalization(state):
+            answer = finalize(state.grounding_request, generator, verifier, provenance, calibration)
+            return {
+                "grounded_answer": answer.model_dump(mode="json"),
+                "final_response": answer.answer_text,
+            }
+
+        graph.add_node("grounding_request_builder", grounding_request_builder)
+        graph.add_node("grounded_finalization", grounded_finalization)
+        graph.add_edge("specialist_aggregation", "grounding_request_builder")
+        graph.add_edge("grounding_request_builder", "grounded_finalization")
+        graph.add_edge("grounded_finalization", END)
     return graph.compile()
