@@ -14,6 +14,14 @@ An evidence-based conversational medical information retrieval research project 
 CSE 573 Semantic Web Mining. Diabetes is the initial development domain; a shared
 general medical ontology is planned.
 
+## Frontend prototype
+
+The [frontend](frontend/README.md) provides a responsive conversation and evidence
+workspace, a source library, and a labeled preview of the proposed pipeline.
+Start it with `cd frontend`, `npm ci`, then `npm run dev`. Sample mode works without
+the Python API or a downloaded model; local mode connects to the existing chat API.
+See the [UX brief](docs/frontend-ux-brief.md) for the intended workflow and scope.
+
 ## Current status
 
 TrustMedAI supports bounded ingestion from MedlinePlus, CDC, and DailyMed, followed by
@@ -64,7 +72,7 @@ answer/usage/timing event. Pass prior `user`/`assistant` messages to carry a
 conversation; the server stores no history. `GET /config` records the model digest,
 system-prompt hash and unchanged retrieval configuration. Generation is serialized
 to bound memory on the 8 GiB machine; requests queue and queue time counts.
-The context window is 4,096 tokens. This prototype does not expose a browser UI.
+The context window is 4,096 tokens. The optional frontend connects through its local proxy.
 The API implements the documented [Ollama chat protocol](https://docs.ollama.com/api/chat).
 
 **Chatbot acceptance benchmarks (30 targets):** the earlier

@@ -1,0 +1,75 @@
+# Frontend integration
+
+The browser interface connects to the local chat service. Separate retrieval and
+knowledge-graph workflows are described below so that the interface can distinguish
+current behavior from the full proposed system.
+
+## What the frontend can use
+
+| Capability | Current implementation | Frontend implication |
+| --- | --- | --- |
+| Conversational answers | `src/trustmed/local_chat.py` uses file-backed BM25 or Hybrid retrieval and local Ollama generation. | An actual streaming chat adapter can connect to the loopback API. |
+| Evidence | The chat stream sends passage identifiers, document/chunk IDs, title, URL, exact text and optional section title. | Link `[S1]` references to their source passages. Retrieval alone does not verify a generated claim. |
+| Query understanding | `orchestration/understanding.py` resolves curated aliases and recognizes drug, clinical, lab, mixed or unknown intent. | Topic choices can help users formulate questions. They must not imply completed specialist execution. |
+| Retrieval orchestration | `orchestration/pipeline.py` runs understanding, routing, retrieval and aggregation through LangGraph. | This is a separate retrieval CLI, not the chat endpoint's execution trace. |
+| Knowledge graph | `knowledge_graph/` and `retrieval/graph.py` support exact-span claims, PostgreSQL provenance and one-hop Neo4j retrieval. | A future graph viewer can expose supported relations; the chat API currently does not return graph results. |
+| Persistence | PostgreSQL repositories preserve immutable corpus/evaluation snapshots and external vector registrations. | This is research-data persistence, not saved user conversations or patient records. |
+| TrustScore | `schemas/state.py` contains optional fields; `configs/trustscore.yaml` is reserved. | Display no numeric evidence-strength score without a scoring implementation. |
+| Specialist agents and verification | `agents/`, `verification/`, `trustscore/`, `evidence/` and `clustering/` have no runtime engines. | Do not label a response as independently checked, clinically validated or approved by three specialists. |
+
+The curated demonstration vocabulary centers on diabetes, metformin, A1C and
+related findings/labs. Bare insulin intentionally remains unresolved because it
+can refer to a hormone or medication. The sources configured for ingestion are
+MedlinePlus, CDC and DailyMed. Patient-community ingestion and patient-experience
+analysis are absent.
+
+## Chat API contract
+
+Start command: `python scripts/serve_local_chat.py`. Defaults: loopback
+`127.0.0.1:8765`, Ollama at `127.0.0.1:11434`, model `qwen2.5:1.5b`, Hybrid
+retrieval and `data/chunks/expanded_chunks.jsonl`.
+
+- `GET /health` returns `{"ok": true}` only when the configured model is listed
+  by Ollama. It is not an end-to-end generation or clinical-quality check.
+- `GET /config` exposes model/retrieval configuration and provenance.
+- `POST /chat` accepts `messages` with user/assistant roles and optional
+  `max_tokens` (default 192; range 1–256). The last message must be a user
+  question. There are at most 20 messages, 12,000 characters per message,
+  24,000 characters across the conversation, and 65,536 request bytes.
+- The response is NDJSON: one `evidence` event, `token` events, then a `done`
+  event with answer, evidence, token usage, timing and stop reason. A generation
+  failure can produce an `error` event instead. An interrupted connection is not
+  a completed answer.
+
+The API rejects browser POST origins from a different port. Development must
+use a same-origin proxy and remove or rewrite the forwarded Origin header to
+the API's allowed origin. The frontend adapter uses `/api/chat` and
+`/api/health`; the proxy removes `/api` when forwarding. Do not loosen the
+backend's origin checks to make the prototype work.
+
+Generation is serialized. Evidence can arrive while generation is still queued;
+show evidence retrieval separately from answer generation. The server stores
+no conversation history, authenticates no user and exposes no RBAC or patient
+record tools. Browser cancellation stops receiving the answer; the server has
+no explicit generation-cancellation endpoint.
+
+## Scope of the prototype
+
+This checkout does not contain the ignored raw/cleaned/chunk/vector artifacts
+needed for the default live startup. Ollama, its model and a source snapshot
+must be prepared separately. Example conversations should be visibly labeled
+and kept separate from live requests; connection failures must never silently
+turn into fabricated live results.
+
+The richer `EvidenceItem` schema includes source type, source name and dates,
+but `local_chat.py` does not emit those fields. The current frontend can show
+source title/domain, section and passage. Authority classifications, freshness,
+retrieval ranking scores, conflicts, source diversity and TrustScore need
+explicit API support before they can be shown as measured values.
+
+Historical reports describe different datasets and milestones. For example,
+the 120-question Drug/Clinical/Lab retrieval pilot's route strata are not
+routing accuracy, and NFCorpus ranking metrics are not answer correctness.
+The local chat reports document a separate exploratory Qwen baseline with
+observed errors. Keep such results in research context, with their original
+dataset, denominator and limitations, rather than as product success badges.
