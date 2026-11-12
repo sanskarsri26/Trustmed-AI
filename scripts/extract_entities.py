@@ -40,9 +40,8 @@ def main():
     )
     parser.add_argument("--config", type=Path, default=Path("configs/entities.yaml"))
     parser.add_argument("--bc5cdr", action="store_true")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--normalize", action="store_true")
-    mode.add_argument("--curated", type=Path, help="Use a reviewed offline terminology map")
+    parser.add_argument("--normalize", action="store_true")
+    parser.add_argument("--curated", type=Path, help="Prefer a reviewed offline terminology map")
     parser.add_argument("--umls-release", help="Opt into UMLS with a fixed release and local key")
     parser.add_argument("--cache", type=Path, default=Path("data/entities/cache"))
     parser.add_argument("--rps", type=float, default=2)
@@ -64,15 +63,15 @@ def main():
 
             nlp = spacy.load("en_ner_bc5cdr_md")
         terminology = None
-        if args.curated:
-            terminology = CuratedTerminology(args.curated)
-        elif args.normalize:
+        if args.normalize:
             key = os.getenv("TRUSTMED_UMLS_API_KEY") if args.umls_release else None
-            if args.umls_release and not key:
+            if args.umls_release and not key and not args.curated:
                 raise ValueError("Set TRUSTMED_UMLS_API_KEY locally before enabling UMLS.")
             terminology = Terminology(
                 args.cache, key=key, umls_release=args.umls_release, rps=args.rps
             )
+        if args.curated:
+            terminology = CuratedTerminology(args.curated, fallback=terminology)
         if args.source == "postgres":
             from trustmed.db.loading import load_verified_chunks
             from trustmed.db.repositories import CorpusRepository

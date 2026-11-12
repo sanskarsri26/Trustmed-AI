@@ -1,21 +1,75 @@
-version: diabetes-demo-v1
+version: diabetes-demo-v2
+external_lookup_exclusions:
+  - insulin  # The bare term may refer to the hormone or a medication.
 concepts:
   - type: TreatmentOrIntervention
     aliases: [metformin]
     system: RxNorm
     id: "6809"
+    concept_release: diabetes-demo-v1
     name: Metformin
     source_url: https://pubchem.ncbi.nlm.nih.gov/compound/Metformin
   - type: MedicalCondition
     aliases: [type 2 diabetes]
     system: MeSH
     id: D003924
+    concept_release: diabetes-demo-v1
     name: Diabetes Mellitus, Type 2
     source_url: https://meshb.nlm.nih.gov/record/ui?ui=D003924
   - type: LaboratoryTest
     aliases: [A1C, HbA1c]
     system: TrustMedAI
     id: hba1c-test
+    concept_release: diabetes-demo-v1
     name: HbA1c test
     source_url: https://loinc.org/4548-4
     source_note: LOINC reference only. Generic mentions lack measurement details for code assignment.
+  - type: MedicalCondition
+    aliases: [type 1 diabetes]
+    system: TrustMedAI
+    id: type-1-diabetes
+    name: Type 1 diabetes
+    source_url: https://medlineplus.gov/diabetestype1.html
+    source_note: Local exact alias.
+  - type: MedicalCondition
+    aliases: [chronic kidney disease]
+    system: TrustMedAI
+    id: chronic-kidney-disease
+    name: Chronic kidney disease
+    source_url: https://medlineplus.gov/chronickidneydisease.html
+    source_note: Local exact alias. Generic kidney disease is excluded.
+  - type: ClinicalFinding
+    aliases: [fatigue]
+    system: TrustMedAI
+    id: fatigue
+    name: Fatigue
+    source_url: https://medlineplus.gov/fatigue.html
+    source_note: Local exact alias. The mention does not establish a cause.
+  - type: ClinicalFinding
+    aliases: [excessive thirst]
+    system: TrustMedAI
+    id: excessive-thirst
+    name: Excessive thirst
+    source_url: https://medlineplus.gov/ency/article/003085.htm
+    source_note: Local exact alias.
+  - type: ClinicalFinding
+    aliases: [frequent urination]
+    system: TrustMedAI
+    id: frequent-urination
+    name: Frequent urination
+    source_url: https://medlineplus.gov/ency/article/003140.htm
+    source_note: Local exact alias.
+  - type: LaboratoryTest
+    aliases: [blood glucose test]
+    system: TrustMedAI
+    id: blood-glucose-test
+    name: Blood glucose test
+    source_url: https://medlineplus.gov/lab-tests/blood-glucose-test/
+    source_note: Generic local lab concept without a specimen or protocol code.
+  - type: LaboratoryTest
+    aliases: [BUN]
+    system: TrustMedAI
+    id: blood-urea-nitrogen-test
+    name: Blood urea nitrogen test
+    source_url: https://medlineplus.gov/lab-tests/bun-blood-urea-nitrogen/
+    source_note: Local alias in the lab lexicon.
