@@ -4,9 +4,12 @@ from typing import Literal
 
 from pydantic import Field
 
+from trustmed.agents.specialists import analyze_evidence
 from trustmed.orchestration.understanding import Intent, QueryUnderstanding, understand
 from trustmed.retrieval.fusion import fuse_rankings
 from trustmed.schemas import RetrievalResult, TrustMedState
+from trustmed.schemas.agent import AgentResponse
+from trustmed.schemas.common import AgentType
 
 Mode = Literal["auto", "bm25", "dense", "hybrid", "graph", "fused"]
 
@@ -19,6 +22,9 @@ class PipelineState(TrustMedState):
     retrieval_results: dict[str, list[RetrievalResult]] = Field(default_factory=dict)
     final_results: list[RetrievalResult] = Field(default_factory=list)
     retrieval_trace: dict[str, int] = Field(default_factory=dict)
+    specialist_plan: list[AgentType] = Field(default_factory=list)
+    specialist_responses: list[AgentResponse] = Field(default_factory=list)
+    specialist_trace: dict[str, str] = Field(default_factory=dict)
 
 
 def build_pipeline(terminology, retrievers, *, rrf_k=60, candidate_k=20):
@@ -75,14 +81,70 @@ def build_pipeline(terminology, retrievers, *, rrf_k=60, candidate_k=20):
                 evidence.setdefault(result.evidence.evidence_id, result.evidence)
         return {"final_results": results, "evidence": list(evidence.values())}
 
+    def specialist_dispatch(state):
+        plan = [
+            role
+            for role in (AgentType.DRUG, AgentType.CLINICAL, AgentType.LAB)
+            if role in state.selected_agents
+        ]
+        return {"specialist_plan": plan, "specialist_responses": []}
+
+    def specialist_node(role):
+        def execute(state):
+            try:
+                response = analyze_evidence(
+                    role,
+                    state.understanding,
+                    state.final_results,
+                    terminology,
+                    state.retrieval_trace,
+                )
+            except Exception as exc:
+                response = AgentResponse(
+                    agent=role,
+                    interpreted_query=state.user_query,
+                    status="ERROR",
+                    limitations=["Specialist evidence processing failed."],
+                    metadata={"error_type": type(exc).__name__},
+                )
+            return {"specialist_responses": [*state.specialist_responses, response]}
+
+        return execute
+
+    def next_specialist(state):
+        completed = len(state.specialist_responses)
+        if completed < len(state.specialist_plan):
+            return state.specialist_plan[completed].value
+        return "aggregate"
+
+    def specialist_aggregation(state):
+        return {
+            "specialist_trace": {
+                response.agent.value: response.status for response in state.specialist_responses
+            }
+        }
+
     graph = StateGraph(PipelineState)
-    nodes = (query_understanding, routing, retrieval, evidence_aggregation)
-    for node in nodes:
+    nodes = (
+        query_understanding,
+        routing,
+        retrieval,
+        evidence_aggregation,
+        specialist_dispatch,
+    )
+    for node in (*nodes, specialist_aggregation):
         graph.add_node(node.__name__, node)
-    for left, right in zip(
-        (START, *(node.__name__ for node in nodes)),
-        (*(node.__name__ for node in nodes), END),
-        strict=True,
-    ):
+    names = [node.__name__ for node in nodes]
+    for left, right in zip([START, *names[:-1]], names, strict=True):
         graph.add_edge(left, right)
+    role_nodes = {
+        role.value: f"{role.value}_specialist"
+        for role in (AgentType.DRUG, AgentType.CLINICAL, AgentType.LAB)
+    }
+    for role, name in role_nodes.items():
+        graph.add_node(name, specialist_node(AgentType(role)))
+    routes = {**role_nodes, "aggregate": "specialist_aggregation"}
+    for name in ("specialist_dispatch", *role_nodes.values()):
+        graph.add_conditional_edges(name, next_specialist, routes)
+    graph.add_edge("specialist_aggregation", END)
     return graph.compile()
