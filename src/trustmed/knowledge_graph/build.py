@@ -20,15 +20,14 @@ def build_records(chunks, mentions, terminology=None):
         candidate = None
         entity_id = None
         if normalization["status"] == "MATCHED":
-            candidate = normalization["candidates"][0]
+            candidate = dict(normalization["candidates"][0])
+            concept_release = candidate.pop("concept_release", normalization["release"])
             kind = (
                 EntityType.TREATMENT_OR_INTERVENTION
                 if normalization["system"] == "RxNorm"
                 else mention.mapped_entity_type
             )
-            entity_id = stable_id(
-                kind, normalization["system"], normalization["release"], candidate["id"]
-            )
+            entity_id = stable_id(kind, normalization["system"], concept_release, candidate["id"])
             concept = Entity(
                 entity_id=entity_id,
                 entity_type=kind,
@@ -43,7 +42,7 @@ def build_records(chunks, mentions, terminology=None):
                 "canonical_name": concept.normalized_name,
                 "system": concept.terminology_system,
                 "terminology_id": concept.terminology_id,
-                "release": normalization["release"],
+                "release": concept_release,
                 "details": candidate,
             }
             result["entities"][entity_id] = entity
@@ -56,6 +55,11 @@ def build_records(chunks, mentions, terminology=None):
                     normalization["system"],
                     normalization["release"],
                     normalization["api_version"],
+                    *(
+                        ("lookup_failure", normalization["failure"])
+                        if "failure" in normalization
+                        else ()
+                    ),
                 ),
                 "mention_id": mention.mention_id,
                 "entity_id": entity_id,
@@ -66,6 +70,7 @@ def build_records(chunks, mentions, terminology=None):
                 "details": {
                     "candidates": normalization["candidates"],
                     "api_version": normalization["api_version"],
+                    **({"failure": normalization["failure"]} if "failure" in normalization else {}),
                 },
             }
         )

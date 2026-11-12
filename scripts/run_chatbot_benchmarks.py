@@ -37,7 +37,7 @@ def capability_audit(root):
                 ):
                     statements.append(type(node).__name__)
         result[name] = {
-            "python_files": [str(p.relative_to(root)) for p in paths],
+            "python_files": [p.relative_to(root).as_posix() for p in paths],
             "non_docstring_statements": statements,
             "placeholder_only": bool(paths) and not statements,
         }
@@ -339,8 +339,10 @@ def main():
             "working_tree_status": subprocess.check_output(
                 ["git", "status", "--porcelain"], text=True
             ).splitlines(),
-            "source_files": {str(p.relative_to(root)): file_sha256(p) for p in source_files},
-            "source_code": {str(p.relative_to(root)): p.read_text() for p in source_files},
+            "source_files": {p.relative_to(root).as_posix(): file_sha256(p) for p in source_files},
+            "source_code": {
+                p.relative_to(root).as_posix(): p.read_text(encoding="utf-8") for p in source_files
+            },
             "existing_retrieval_results": json.loads(existing.read_text())
             if existing.exists()
             else {},

@@ -124,3 +124,31 @@ python scripts/query_knowledge_graph.py --entity Metformin
 Use a fresh output filename for each run. Omit --source postgres to preview the
 same records from the local chunk file. The existing sentence rules determine
 whether the corpus supports any medical relationships.
+
+## Inspect graph retrieval
+
+Run graph search with the PostgreSQL and Neo4j connection settings loaded:
+
+```powershell
+python -m scripts.search_graph --query "What is metformin used for?"
+python -m scripts.search_graph --query "What drugs are used for type 2 diabetes?"
+python -m scripts.inspect_retrievers --query "What is metformin used for?" --chunks PATH_TO_CHUNKS --embeddings PATH_TO_SAVED_EMBEDDINGS
+```
+
+The resolver matches whole canonical names and configured aliases. Each result
+follows one stored semantic edge in either direction. PostgreSQL supplies the
+claim and exact supporting span. An absent or inconsistent claim is excluded.
+Graph ranks use relation priorities (USED_FOR 3, ASSESSES 2, HAS_FINDING 1),
+then chunk and claim identifiers for ties. The inspection command displays
+independent result lists on their own scoring scales.
+
+The expanded offline map is diabetes-demo-v2. It retains the original
+three concept IDs and adds reviewed local aliases for conditions, findings,
+and labs. A run can combine --curated with --normalize to try external
+services for unmatched terms. Curated matches take priority. Bare insulin
+remains unresolved in this mode because the text can refer to the hormone or
+a medication. Configure --umls-release and a local key to enable UMLS lookup
+for a small set of terms. A failed lookup is recorded as unresolved.
+
+The graph retains mention links for both imported mapping releases. A search
+returns each supporting chunk at most once.
