@@ -485,3 +485,7 @@ hybrid improves BM25 but does not beat dense on this fixed development set.
 ## Biomedical entity extraction and knowledge graph
 
 See the [knowledge graph workflow](docs/knowledge_graph.md) for extraction, terminology lookup, PostgreSQL provenance, and Neo4j inspection.
+
+## Local query pipeline
+
+See the [query pipeline guide](docs/query_pipeline.md) for intent routing, optional graph retrieval, and rank fusion.
