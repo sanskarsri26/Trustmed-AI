@@ -1,6 +1,8 @@
 """Inspect query routing, cited retrieval evidence, and specialist responses."""
 
 import argparse
+import json
+import os
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -10,6 +12,21 @@ from trustmed.retrieval.config import load_retrieval_config
 from trustmed.retrieval.dense import DenseRetriever
 from trustmed.retrieval.hybrid import HybridRetriever
 from trustmed.terminology.curated import CuratedTerminology
+
+
+def smoke_audit(result):
+    return {
+        "query": result["user_query"],
+        "resolved_entities": result["grounding_request"].entities,
+        "intents": result["grounding_request"].intents,
+        "retrieval_counts": result["retrieval_trace"],
+        "fused_evidence_ids": [
+            row.evidence.evidence_id for row in result["final_results"] if row.evidence
+        ],
+        "specialists": [agent.value for agent in result["specialist_plan"]],
+        "evidence_sent": result["grounding_request"].model_dump(mode="json")["evidence"],
+        **result["grounded_answer"],
+    }
 
 
 def main():
@@ -24,9 +41,26 @@ def main():
         "--mode", choices=("auto", "bm25", "dense", "hybrid", "graph", "fused"), default="auto"
     )
     parser.add_argument("--with-graph", action="store_true")
+    parser.add_argument("--generate", action="store_true", help="Generate a verified answer")
+    parser.add_argument("--provider", choices=("voyager", "sol"))
+    parser.add_argument("--sol-endpoint", help="Loopback address for the legacy Sol provider")
+    parser.add_argument("--calibration", type=Path)
+    parser.add_argument("--request-id")
+    parser.add_argument("--write-grounding-request", type=Path)
+    parser.add_argument("--write-smoke-audit", type=Path)
     args = parser.parse_args()
     if args.top_k < 1 or not args.query.strip():
         parser.error("Supply a nonempty query and positive --top-k")
+    generate = args.generate or bool(args.sol_endpoint)
+    provider = args.provider or (
+        "sol" if args.sol_endpoint else os.getenv("TRUSTMED_GENERATION_PROVIDER", "voyager")
+    )
+    if generate and provider not in {"voyager", "sol"}:
+        parser.error("Generation provider must be voyager or sol")
+    if generate and (provider == "sol") != bool(args.sol_endpoint):
+        parser.error("--sol-endpoint is required for the Sol provider only")
+    if args.write_smoke_audit and not generate:
+        parser.error("--write-smoke-audit requires generation")
     config = load_retrieval_config(args.config)
     terminology = CuratedTerminology(args.mapping)
     dense = DenseRetriever.from_artifacts(args.chunks, args.embeddings, config.dense)
@@ -34,8 +68,13 @@ def main():
     hybrid = HybridRetriever(bm25, dense, **config.hybrid.model_dump())
     retrievers = {"bm25": bm25, "dense": dense, "hybrid": hybrid}
     with ExitStack() as stack:
-        if args.with_graph or args.mode == "graph":
+        generation = {}
+        session = None
+        if generate or args.with_graph or args.mode == "graph":
             from trustmed.db.session import session_factory
+
+            session = stack.enter_context(session_factory()())
+        if args.with_graph or args.mode == "graph":
             from trustmed.knowledge_graph.neo4j_projection import connect, database
             from trustmed.retrieval.graph import GraphRetriever
 
@@ -43,11 +82,58 @@ def main():
             for (_, alias), (system, candidate) in terminology.concepts.items():
                 aliases.setdefault((system, str(candidate["id"])), []).append(alias)
             driver = stack.enter_context(connect())
-            session = stack.enter_context(session_factory()())
             retrievers["graph"] = GraphRetriever(driver, database(), session, aliases)
-        pipeline = build_pipeline(terminology, retrievers, **config.hybrid.model_dump())
-        result = pipeline.invoke({"user_query": args.query, "mode": args.mode, "top_k": args.top_k})
-        print(PipelineState.model_validate(result).model_dump_json(indent=2, exclude_none=True))
+        if generate:
+            from trustmed.orchestration.grounding import GenerationError
+            from trustmed.trustscore.scoring import Calibration
+            from trustmed.verification.grounded import postgres_provenance
+
+            try:
+                if provider == "sol":
+                    from trustmed.orchestration.grounding import QwenSolGenerator
+
+                    generator = QwenSolGenerator(args.sol_endpoint)
+                else:
+                    from trustmed.orchestration.voyager import VoyagerGroundedGenerator
+
+                    generator = VoyagerGroundedGenerator()
+            except GenerationError as exc:
+                parser.error(str(exc))
+            generation = {
+                "generator": generator,
+                "verifier": generator.verify,
+                "provenance": postgres_provenance(session),
+                "calibration": Calibration.load(args.calibration) if args.calibration else None,
+            }
+        pipeline = build_pipeline(
+            terminology, retrievers, **config.hybrid.model_dump(), **generation
+        )
+        result = pipeline.invoke(
+            {
+                "user_query": args.query,
+                "mode": args.mode,
+                "top_k": args.top_k,
+                "request_id": args.request_id,
+            }
+        )
+        if args.write_grounding_request:
+            from trustmed.orchestration.grounding import build_grounding_request
+
+            request = result.get("grounding_request") or build_grounding_request(
+                PipelineState.model_validate(result)
+            )
+            with args.write_grounding_request.open("a", encoding="utf-8") as handle:
+                handle.write(request.model_dump_json() + "\n")
+        if generate:
+            from trustmed.orchestration.finalization import FinalAnswer
+
+            answer = FinalAnswer.model_validate(result["grounded_answer"])
+            if args.write_smoke_audit:
+                with args.write_smoke_audit.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps(smoke_audit(result), ensure_ascii=False) + "\n")
+            print(answer.model_dump_json(indent=2))
+        else:
+            print(PipelineState.model_validate(result).model_dump_json(indent=2, exclude_none=True))
 
 
 if __name__ == "__main__":
