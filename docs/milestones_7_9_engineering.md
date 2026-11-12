@@ -157,8 +157,8 @@ for q001/q002, and unrelated lower-ranked medication information for the A1C que
 - The real-model runs used offline mode after a public weight download; query inference
   ran locally. No authentication was required.
 - The deeply nested repository `.venv` hit Windows MAX_PATH during PyTorch installation.
-  Validation succeeded in `C:/Users/prath/AppData/Local/Temp/tm789-env`; model files are
-  under `C:/Users/prath/AppData/Local/Temp/tm789-hf`. These temporary directories may
+  Validation succeeded with a short-path virtual environment and model cache
+  under the system temporary directory. These temporary directories may
   need recreating later. The README documents the short-path setup. No global package
   installation or system setting change was needed.
 

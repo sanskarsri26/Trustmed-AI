@@ -1,4 +1,4 @@
-"""Inspect query routing and cited retrieval evidence."""
+"""Inspect query routing, cited retrieval evidence, and specialist responses."""
 
 import argparse
 from contextlib import ExitStack

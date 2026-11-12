@@ -293,7 +293,9 @@ def test_single_file_cli_report_keeps_missing_scores_distinct_from_retrieval(tmp
     payload = json.loads(content.split("```json\n", 1)[1].rsplit("```", 1)[0])
     assert len(payload["chatbot_results"]["metrics"]) == 30
     assert payload["captured_evidence"]["observations"] == []
-    assert payload["repository_capabilities"]["agents"]["placeholder_only"]
+    agents = payload["repository_capabilities"]["agents"]
+    assert "src/trustmed/agents/specialists.py" in agents["python_files"]
+    assert not agents["placeholder_only"]
     assert all(metric["value"] is None for metric in payload["chatbot_results"]["metrics"])
     assert "0.3452" in content and "0.8782" in content
     assert payload["existing_retrieval_results"]["local_test_status"].endswith("unscored.")

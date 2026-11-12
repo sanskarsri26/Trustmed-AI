@@ -15,8 +15,8 @@ Query -> query understanding -> routing -> retrieval -> evidence aggregation
 Query understanding uses whole phrases from the curated terminology and the same
 alias matcher as graph search. It reports drug, condition or symptom, lab, mixed,
 or unknown intent. A question can carry multiple intents. A bare insulin mention
-remains unresolved. The selected agent names identify future specialist roles.
-The current nodes perform retrieval and evidence aggregation.
+remains unresolved. The selected agent names identify the roles that process shared evidence.
+See the [specialist workflow](specialist_agents.md) for response and trace fields.
 
 In auto mode, a recognized medical query runs fused retrieval. An unknown query
 runs the existing Hybrid retriever. The CLI includes Graph in fused retrieval
@@ -44,5 +44,5 @@ python -m scripts.run_query_pipeline --query "What is metformin used for?" --chu
 Neo4j supplies the stored relationship and identifiers. PostgreSQL verifies the
 claim and supplies the source passage. The CLI uses existing Sol-generated
 document vectors and computes the query vector locally. Its JSON output contains
-the cited evidence and routing trace. Answer generation, specialist execution,
-and TrustScore remain future stages.
+the cited evidence, routing trace, and structured specialist responses. Answer
+generation and TrustScore remain future stages.

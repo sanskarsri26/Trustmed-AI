@@ -125,7 +125,7 @@ unjudged scores (null) from judged misses (reciprocal rank zero).
 - Ruff lint and format checks: passed. Git whitespace: passed.
 - Canonical bridge, three real retrievers, fixed 13-query comparison and all four manual
   queries were run. Model: the existing pinned multi-qa-mpnet-base-cos-v1, local CPU.
-- Temporary environment was recreated at C:/Users/prath/AppData/Local/Temp/tm12 because
+- The virtual environment was recreated under the system temporary directory because
   the previous temporary environment had been removed. No global packages were installed.
 - Generated diagnostics: data/reports/milestones_10_12.json (ignored), with evidence
   previews, per-query ranks, failure views, bootstrap intervals, and fingerprints.
