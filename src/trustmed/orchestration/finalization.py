@@ -3,11 +3,18 @@
 import re
 from time import perf_counter
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
+from trustmed.ingestion.experience import CONTACT
 from trustmed.orchestration.grounding import GenerationError
 from trustmed.schemas.common import Contract
-from trustmed.schemas.grounding import GroundedDraft, SupportJudgment, VerifiedClaim
+from trustmed.schemas.grounding import (
+    ExperienceDraft,
+    ExperienceObservation,
+    GroundedDraft,
+    SupportJudgment,
+    VerifiedClaim,
+)
 from trustmed.trustscore.scoring import AnswerTrustScore, score_claims
 from trustmed.verification.grounded import UNSAFE, verify_draft
 
@@ -54,6 +61,64 @@ class FinalAnswer(Contract):
     pipeline_trace_id: str
     pipeline_version: str
     latency_seconds: float
+    patient_experiences: list[ExperienceObservation] = Field(default_factory=list)
+    patient_experience_citations: list[Citation] = Field(default_factory=list)
+    experience_metadata: dict = Field(default_factory=dict)
+
+
+EXPERIENCE_DISCLAIMER = (
+    "These anecdotes may not represent typical outcomes or establish safety or effectiveness. "
+    "They are not medical guidance."
+)
+GENERALIZATION = re.compile(
+    r"\b(?:most|all|many|common(?:ly)?|usually|typical(?:ly)?|prevalence|proves?|"
+    r"causes?|guarantees?|recommended|effective|safe|should|must)\b",
+    re.I,
+)
+
+
+def _experience_section(request, generator):
+    evidence = {row.evidence_id: row for row in request.patient_experience_evidence}
+    if not evidence:
+        status = {
+            "unavailable": "UNAVAILABLE",
+            "experience_requested": "NO_MATCHES",
+        }.get(request.experience_query_reason, "SKIPPED")
+        return [], [], status
+    summarize = getattr(generator, "summarize_experiences", None)
+    verify = getattr(generator, "verify_experience", None)
+    if summarize is None or verify is None:
+        return [], [], "UNAVAILABLE"
+    observations, citations = [], []
+    try:
+        draft = ExperienceDraft.model_validate(summarize(request))
+        seen = set()
+        for item in draft.observations[:2]:
+            key = item.evidence_id
+            if key not in evidence or key in seen or UNSAFE.search(item.text):
+                continue
+            if GENERALIZATION.search(item.text) or CONTACT.search(item.text):
+                continue
+            row = evidence[key]
+            if verify(item.text, row).state != "SUPPORTED":
+                continue
+            passage = row.passage
+            if not passage.url or not passage.chunk_id:
+                continue
+            seen.add(key)
+            observations.append(item)
+            citations.append(
+                Citation(
+                    evidence_id=key,
+                    chunk_id=passage.chunk_id,
+                    document_id=passage.document_id,
+                    source_name=passage.source_name,
+                    url=passage.url,
+                )
+            )
+    except (GenerationError, ValidationError):
+        return [], [], "UNAVAILABLE"
+    return observations, citations, "SUPPORTED" if observations else "NO_SUPPORTED_OBSERVATIONS"
 
 
 def finalize(request, generator, verifier, provenance, calibration=None):
@@ -155,6 +220,20 @@ def finalize(request, generator, verifier, provenance, calibration=None):
         or (initial.unsupported_claim_count and len(current) < initial.factual_claim_count)
     ):
         lines.append(INSUFFICIENT)
+    observations, experience_citations, experience_status = _experience_section(request, generator)
+    if experience_status == "UNAVAILABLE":
+        limitations.append("Patient-experience context was unavailable.")
+    if observations:
+        lines.extend(
+            [
+                "Patient experiences (anecdotal)",
+                *(
+                    f"One retrieved discussion described: {item.text} [{item.evidence_id}]"
+                    for item in observations
+                ),
+                EXPERIENCE_DISCLAIMER,
+            ]
+        )
     return FinalAnswer(
         answer_text="\n\n".join(lines),
         citations=list(citations.values()),
@@ -172,4 +251,17 @@ def finalize(request, generator, verifier, provenance, calibration=None):
         pipeline_trace_id=request.request_id,
         pipeline_version=request.pipeline_version,
         latency_seconds=perf_counter() - started,
+        patient_experiences=observations,
+        patient_experience_citations=experience_citations,
+        experience_metadata={
+            "experience_retrieval_run": request.experience_query_reason
+            in {"experience_requested", "unavailable"},
+            "experience_query_reason": request.experience_query_reason,
+            "experience_evidence_count": len(request.patient_experience_evidence),
+            "experience_source_count": len(
+                {row.passage.source_name for row in request.patient_experience_evidence}
+            ),
+            "experience_observation_count": len(observations),
+            "experience_grounding_status": experience_status,
+        },
     )

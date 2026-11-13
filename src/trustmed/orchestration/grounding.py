@@ -10,6 +10,7 @@ import requests
 from pydantic import ValidationError
 
 from trustmed.schemas.grounding import (
+    ExperienceDraft,
     GroundedDraft,
     GroundingEvidence,
     GroundingRequest,
@@ -98,6 +99,8 @@ def build_grounding_request(state, *, max_items=8, max_evidence_tokens=2200, max
             for response in state.specialist_responses
         },
         evidence=evidence,
+        patient_experience_evidence=getattr(state, "patient_experience_evidence", []),
+        experience_query_reason=getattr(state, "experience_query_reason", "not_configured"),
         evidence_profile={
             "selected": len(evidence),
             "source_families": len({source_family(row.passage.source_name) for row in evidence}),
@@ -113,6 +116,32 @@ def prompt_passage(item):
 
 
 class QwenGrounding:
+    def verify_experience(self, observation, evidence):
+        return self._complete(
+            "Judge only whether the observation accurately describes this individual account. "
+            "Use SUPPORTED only for faithful third-person reporting without advice, clinical "
+            "conclusions, identifying details, or generalization. Otherwise use UNSUPPORTED.",
+            {"observation": observation, "patient_experience": prompt_passage(evidence)},
+            SupportJudgment,
+            max_tokens=192,
+        )
+
+    def summarize_experiences(self, request):
+        return self._complete(
+            "Write at most two short observations reflecting individual discussion passages. "
+            "Each observation cites exactly one P identifier. Describe the person's experience "
+            "in third person, without clinical advice, causal claims, or generalizations. "
+            "Skip passages that cannot be safely summarized. Return an observations array.",
+            {
+                "question": request.query,
+                "patient_experience_evidence": [
+                    prompt_passage(item) for item in request.patient_experience_evidence
+                ],
+            },
+            ExperienceDraft,
+            max_tokens=320,
+        )
+
     def generate(self, request, *, feedback=()):
         return self._complete(
             "Return at most four short, atomic factual claims with unique IDs such as G1. "

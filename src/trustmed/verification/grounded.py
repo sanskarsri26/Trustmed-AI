@@ -114,7 +114,14 @@ def postgres_provenance(session):
 def verify_draft(request, draft, verifier, provenance, verification_model):
     from sqlalchemy.exc import SQLAlchemyError
 
-    evidence = {row.evidence_id: row for row in request.evidence}
+    from trustmed.schemas.common import SourceType
+
+    evidence = {
+        row.evidence_id: row
+        for row in request.evidence
+        if row.evidence_id.startswith("E")
+        and row.passage.source_type == SourceType.AUTHORITATIVE_MEDICAL
+    }
     checked = {}
     results = []
     for claim in draft.claims:

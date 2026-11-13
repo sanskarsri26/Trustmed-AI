@@ -203,7 +203,10 @@ class VoyagerGroundedGenerator(QwenGrounding):
         returned_model = body.get("model")
         usage = body.get("usage")
         audit = {
-            "operation": "generation" if schema.__name__ == "GroundedDraft" else "verification",
+            "operation": {
+                "GroundedDraft": "generation",
+                "ExperienceDraft": "experience_summary",
+            }.get(schema.__name__, "verification"),
             "response_model": returned_model,
             "request_id": headers.get("x-request-id") or body.get("id"),
             "reasoning_effort_served": headers.get("x-obleth-reasoning-effort"),

@@ -9,8 +9,8 @@ from trustmed.orchestration.understanding import Intent, QueryUnderstanding, und
 from trustmed.retrieval.fusion import fuse_rankings
 from trustmed.schemas import RetrievalResult, TrustMedState
 from trustmed.schemas.agent import AgentResponse
-from trustmed.schemas.common import AgentType
-from trustmed.schemas.grounding import GroundingRequest
+from trustmed.schemas.common import AgentType, SourceType
+from trustmed.schemas.grounding import ExperienceEvidence, GroundingRequest
 
 Mode = Literal["auto", "bm25", "dense", "hybrid", "graph", "fused"]
 
@@ -29,6 +29,8 @@ class PipelineState(TrustMedState):
     specialist_trace: dict[str, str] = Field(default_factory=dict)
     grounding_request: GroundingRequest | None = None
     grounded_answer: dict | None = None
+    patient_experience_evidence: list[ExperienceEvidence] = Field(default_factory=list)
+    experience_query_reason: str = "not_configured"
 
 
 def build_pipeline(
@@ -41,6 +43,7 @@ def build_pipeline(
     verifier=None,
     provenance=None,
     calibration=None,
+    experience_retriever=None,
 ):
     from langgraph.graph import END, START, StateGraph
 
@@ -76,7 +79,13 @@ def build_pipeline(
             limit = depth
             if state.mode == "fused" and hybrid is not None and name in ("bm25", "dense"):
                 limit = min(depth, len(hybrid.chunks))
-            results[name] = retrievers[name].search(state.user_query, top_k=limit) if limit else []
+            rows = retrievers[name].search(state.user_query, top_k=limit) if limit else []
+            results[name] = [
+                row
+                for row in rows
+                if row.evidence is None
+                or row.evidence.source_type == SourceType.AUTHORITATIVE_MEDICAL
+            ]
         return {
             "retrieval_results": results,
             "retrieval_trace": {name: len(rows) for name, rows in results.items()},
@@ -138,12 +147,28 @@ def build_pipeline(
             }
         }
 
+    def experience_retrieval(state):
+        from trustmed.retrieval.experience import EXPERIENCE_QUERY
+
+        if experience_retriever is None or not EXPERIENCE_QUERY.search(state.user_query):
+            reason = "not_configured" if experience_retriever is None else "query_not_experiential"
+            return {"experience_query_reason": reason, "patient_experience_evidence": []}
+        try:
+            evidence = experience_retriever.search(state.user_query)
+        except (ValueError, RuntimeError, OSError):
+            return {"experience_query_reason": "unavailable", "patient_experience_evidence": []}
+        return {
+            "experience_query_reason": "experience_requested",
+            "patient_experience_evidence": evidence,
+        }
+
     graph = StateGraph(PipelineState)
     nodes = (
         query_understanding,
         routing,
         retrieval,
         evidence_aggregation,
+        experience_retrieval,
         specialist_dispatch,
     )
     for node in (*nodes, specialist_aggregation):

@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from .common import Contract, Identifier
+from .common import Contract, Identifier, SourceType
 from .evidence import EvidenceItem
 
 SupportState = Literal[
@@ -18,6 +18,24 @@ class GroundingEvidence(Contract):
     passage: EvidenceItem
     rank: int = Field(ge=1)
 
+    @model_validator(mode="after")
+    def authoritative_only(self):
+        if self.passage.source_type != SourceType.AUTHORITATIVE_MEDICAL:
+            raise ValueError("E citations require authoritative evidence")
+        return self
+
+
+class ExperienceEvidence(Contract):
+    evidence_id: str = Field(pattern=r"^P[1-9][0-9]*$")
+    passage: EvidenceItem
+    rank: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def experience_only(self):
+        if self.passage.source_type != SourceType.PATIENT_EXPERIENCE:
+            raise ValueError("P citations require patient-experience evidence")
+        return self
+
 
 class GroundingRequest(Contract):
     request_id: Identifier
@@ -28,6 +46,8 @@ class GroundingRequest(Contract):
     specialist_statuses: dict[str, str]
     specialist_evidence: dict[str, list[str]] = Field(default_factory=dict)
     evidence: list[GroundingEvidence]
+    patient_experience_evidence: list[ExperienceEvidence] = Field(default_factory=list)
+    experience_query_reason: str = "not_configured"
     evidence_profile: dict[str, int]
     limitations: list[str]
     pipeline_version: str = "grounded-v1"
@@ -35,8 +55,9 @@ class GroundingRequest(Contract):
 
     @model_validator(mode="after")
     def unique_evidence(self):
-        if len({row.evidence_id for row in self.evidence}) != len(self.evidence):
-            raise ValueError("Grounding evidence IDs must be unique")
+        for lane in (self.evidence, self.patient_experience_evidence):
+            if len({row.evidence_id for row in lane}) != len(lane):
+                raise ValueError("Grounding evidence IDs must be unique")
         return self
 
 
@@ -51,6 +72,15 @@ class GroundedDraft(Contract):
     claims: list[GeneratedClaim]
     limitations: list[str]
     relationship_unestablished: bool = False
+
+
+class ExperienceObservation(Contract):
+    text: Identifier
+    evidence_id: str = Field(pattern=r"^P[1-9][0-9]*$")
+
+
+class ExperienceDraft(Contract):
+    observations: list[ExperienceObservation]
 
 
 class SupportJudgment(Contract):
