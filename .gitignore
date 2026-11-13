@@ -49,3 +49,6 @@ pgdata/
 *.bak
 Thumbs.db
 .DS_Store
+.local/
+node_modules/
+*.tsbuildinfo
