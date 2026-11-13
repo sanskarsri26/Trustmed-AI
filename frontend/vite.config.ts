@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
 
 // The Python API is intentionally loopback-only and rejects foreign origins.
 const localApi = {
@@ -15,6 +16,14 @@ const localApi = {
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rolldownOptions: {
+      input: {
+        workspace: fileURLToPath(new URL("./index.html", import.meta.url)),
+        consumer: fileURLToPath(new URL("./consumer.html", import.meta.url)),
+      },
+    },
+  },
   server: { strictPort: true, proxy: { "/api": localApi } },
   preview: { strictPort: true, proxy: { "/api": localApi } },
 });

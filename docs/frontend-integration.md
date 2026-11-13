@@ -14,15 +14,15 @@ current behavior from the full proposed system.
 | Retrieval orchestration | `orchestration/pipeline.py` runs understanding, routing, retrieval, aggregation and specialist evidence analysis through LangGraph. | Specialist responses and execution traces belong to this separate query CLI, not the chat endpoint. |
 | Knowledge graph | `knowledge_graph/` and `retrieval/graph.py` support exact-span claims, PostgreSQL provenance and one-hop Neo4j retrieval. | A future graph viewer can expose supported relations; the chat API currently does not return graph results. |
 | Persistence | PostgreSQL repositories preserve immutable corpus/evaluation snapshots and external vector registrations. | This is research-data persistence, not saved user conversations or patient records. |
-| TrustScore | `schemas/state.py` contains optional fields; `configs/trustscore.yaml` is reserved. | Display no numeric evidence-strength score without a scoring implementation. |
+| TrustScore | The grounded pipeline returns `trust_score` with `score_0_100` and a calibration status. The loopback chat endpoint does not emit it. | The end-user meter can display a direct 0-10 score or convert the explicit calibrated 0-100 field; absent and pending scores stay unscored. |
 | Specialist evidence analysis | Drug, Clinical and Lab specialists select shared evidence and return source quotations or stored relationship observations in the separate query pipeline. | The specialists are not connected to `/chat`; their observations do not independently validate medical claims. |
-| Verification and scoring | `verification/`, `trustscore/`, `evidence/` and `clustering/` have no runtime engines. | Do not label a chat response as independently checked, clinically validated or scored. |
+| Grounded generation and verification | The separate grounded pipeline generates, verifies and optionally repairs claims, then scores evidence support. | This path is not connected to the loopback chat service. Citation presence in that service does not establish verified claim support. |
 
 The curated demonstration vocabulary centers on diabetes, metformin, A1C and
 related findings/labs. Bare insulin intentionally remains unresolved because it
 can refer to a hormone or medication. The sources configured for ingestion are
-MedlinePlus, CDC and DailyMed. Patient-community ingestion and patient-experience
-analysis are absent.
+MedlinePlus, CDC and DailyMed. A separate patient-experience pipeline now exists,
+but its evidence channel is not returned by the loopback chat API.
 
 ## Chat API contract
 

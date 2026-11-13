@@ -37,6 +37,28 @@ stages complete without an actual result.
 
 ## Screens
 
+Two separate page entries support different reading needs. The original research
+workspace remains at `/`; the additional end-user chat is at `/consumer.html`.
+They share data contracts and API access, while keeping styles and conversation
+state independent.
+
+**End-user chat:** A short welcome and three clickable sample questions lead into
+one conversation column. User questions appear as compact bubbles; answers read
+as ordinary paragraphs. Citation hyperlinks beside statements open that answer's
+matching source passage below the answer. A compact source list expands into exact
+text and an original-source link. The composer stays visible as the conversation
+scrolls. Detailed pipeline controls remain in the research workspace.
+
+Each end-user response also has a compact semicircular TrustScore meter on a 0-10
+display scale. An explicit backend score drives the needle; missing, pending and
+not-applicable scores remain distinct from a real zero. Sample values are labeled
+illustrative rather than presented as evaluated answer quality. This meter is an
+evidence-strength display, not a patient-risk gauge or medical-correctness probability.
+
+Only citation markers present in the answer and matched to returned evidence
+become links. The interface does not invent statement-to-source mappings, add
+links to uncited claims or treat linked claims as independently verified.
+
 **Ask:** A conversation reading area and source reader share the main workspace.
 The composer remains available below the conversation. Sources, research details
 and patient experiences have separate views. On phones, conversation and evidence

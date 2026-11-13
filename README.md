@@ -18,6 +18,8 @@ general medical ontology is planned.
 
 The [frontend](frontend/README.md) provides a responsive conversation and evidence
 workspace, a source library, and a labeled preview of the proposed pipeline.
+An additional end-user chat at `/consumer.html` has inline source links and a
+per-response 0-10 TrustScore meter; the research workspace remains at `/`.
 Start it with `cd frontend`, `npm ci`, then `npm run dev`. Sample mode works without
 the Python API or a downloaded model; local mode connects to the existing chat API.
 See the [UX brief](docs/frontend-ux-brief.md) for the intended workflow and scope.

@@ -29,6 +29,7 @@ export type ChatEvent =
         model_eval_s: number;
       };
       done_reason?: string | null;
+      trust_score?: unknown;
     }
   | { type: "error"; error: string };
 
