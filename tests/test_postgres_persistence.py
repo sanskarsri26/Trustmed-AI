@@ -203,9 +203,26 @@ def test_live_migration_backfill_parity_and_downgrade(snapshot):
             cfg = Config(str(ROOT / "alembic.ini"), attributes={"connection": connection})
             command.upgrade(cfg, "head")
             with Session(connection, join_transaction_mode="create_savepoint") as session:
+                from trustmed.db.experience import ExperienceRepository
+                from trustmed.preprocessing.chunking import chunk_document
+                from trustmed.schemas.common import SourceType
+
                 assert import_snapshot(session, prepared)["chunks"]["inserted"] == 1
                 assert import_snapshot(session, prepared)["chunks"]["existing"] == 1
                 repo = CorpusRepository(session)
+                clinical = repo.get_document("d1", raw=True)
+                experience = clinical.model_copy(
+                    update={
+                        "document_id": "fixture-experience",
+                        "source_type": SourceType.PATIENT_EXPERIENCE,
+                    }
+                )
+                experience_chunks = chunk_document(experience)
+                experience_repo = ExperienceRepository(session)
+                for _ in range(2):
+                    experience_repo.import_snapshot([experience], experience_chunks)
+                assert experience_repo.list_chunks() == experience_chunks
+                assert repo.get_document(experience.document_id) is None
                 chunks, release = load_verified_chunks(repo, args.release_id)
                 assert chunks[0].metadata["section_title"] == "Testing"
                 assert repo.get_chunk("c1") == chunks[0]

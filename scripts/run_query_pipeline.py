@@ -25,6 +25,9 @@ def smoke_audit(result):
         ],
         "specialists": [agent.value for agent in result["specialist_plan"]],
         "evidence_sent": result["grounding_request"].model_dump(mode="json")["evidence"],
+        "experience_evidence_sent": result["grounding_request"].model_dump(mode="json")[
+            "patient_experience_evidence"
+        ],
         **result["grounded_answer"],
     }
 
@@ -41,6 +44,10 @@ def main():
         "--mode", choices=("auto", "bm25", "dense", "hybrid", "graph", "fused"), default="auto"
     )
     parser.add_argument("--with-graph", action="store_true")
+    parser.add_argument("--with-experiences", action="store_true")
+    parser.add_argument("--experience-dense", action="store_true")
+    parser.add_argument("--experience-chunks", type=Path)
+    parser.add_argument("--experience-embeddings", type=Path)
     parser.add_argument("--generate", action="store_true", help="Generate a verified answer")
     parser.add_argument("--provider", choices=("voyager", "sol"))
     parser.add_argument("--sol-endpoint", help="Loopback address for the legacy Sol provider")
@@ -61,14 +68,45 @@ def main():
         parser.error("--sol-endpoint is required for the Sol provider only")
     if args.write_smoke_audit and not generate:
         parser.error("--write-smoke-audit requires generation")
+    if args.experience_dense and not args.with_experiences:
+        parser.error("--experience-dense requires --with-experiences")
+    artifacts = None
+    if args.experience_chunks or args.experience_embeddings:
+        if not (args.with_experiences and args.experience_chunks and args.experience_embeddings):
+            parser.error("Supply both experience artifact paths with --with-experiences")
+        artifacts = (args.experience_chunks, args.experience_embeddings)
     config = load_retrieval_config(args.config)
     terminology = CuratedTerminology(args.mapping)
     dense = DenseRetriever.from_artifacts(args.chunks, args.embeddings, config.dense)
+    from trustmed.schemas.common import SourceType
+
+    if any(chunk.source_type != SourceType.AUTHORITATIVE_MEDICAL for chunk in dense.chunks):
+        parser.error("Clinical retrieval requires an authoritative corpus")
     bm25 = BM25Retriever(dense.chunks, config.bm25)
     hybrid = HybridRetriever(bm25, dense, **config.hybrid.model_dump())
     retrievers = {"bm25": bm25, "dense": dense, "hybrid": hybrid}
     with ExitStack() as stack:
         generation = {}
+        experience = None
+        if args.with_experiences:
+            from trustmed.db.experience import ExperienceRepository
+            from trustmed.db.session import session_factory
+            from trustmed.retrieval.experience import PatientExperienceRetriever
+
+            class ExperienceSearch:
+                def search(self, query):
+                    from sqlalchemy.exc import SQLAlchemyError
+
+                    try:
+                        with session_factory()() as experience_session:
+                            chunks = ExperienceRepository(experience_session).list_chunks()
+                    except SQLAlchemyError:
+                        raise RuntimeError("Experience corpus unavailable") from None
+                    return PatientExperienceRetriever(
+                        chunks, config, dense=args.experience_dense, artifacts=artifacts
+                    ).search(query)
+
+            experience = ExperienceSearch()
         session = None
         if generate or args.with_graph or args.mode == "graph":
             from trustmed.db.session import session_factory
@@ -106,7 +144,11 @@ def main():
                 "calibration": Calibration.load(args.calibration) if args.calibration else None,
             }
         pipeline = build_pipeline(
-            terminology, retrievers, **config.hybrid.model_dump(), **generation
+            terminology,
+            retrievers,
+            experience_retriever=experience,
+            **config.hybrid.model_dump(),
+            **generation,
         )
         result = pipeline.invoke(
             {
