@@ -3,15 +3,24 @@
 from collections import defaultdict
 
 from trustmed.knowledge_graph.relations import relations
+from trustmed.schemas.common import SourceType
 from trustmed.schemas.entity import Entity, EntityType
 from trustmed.terminology.extraction import stable_id
 
 
 def build_records(chunks, mentions, terminology=None):
+    chunks = list(chunks)
+    excluded = {
+        chunk.chunk_id
+        for chunk in chunks
+        if getattr(chunk, "source_type", None) == SourceType.PATIENT_EXPERIENCE
+    }
     grouped = defaultdict(list)
     matched = {}
     result = {"mentions": [], "entities": {}, "normalizations": [], "claims": []}
     for mention in mentions:
+        if mention.chunk_id in excluded:
+            continue
         grouped[mention.chunk_id].append(mention)
         result["mentions"].append(mention.model_dump(mode="json"))
         if terminology is None:
@@ -75,6 +84,8 @@ def build_records(chunks, mentions, terminology=None):
             }
         )
     for chunk in chunks:
+        if chunk.chunk_id in excluded:
+            continue
         result["claims"].extend(relations(chunk, grouped[chunk.chunk_id], matched))
     result["entities"] = list(result["entities"].values())
     return result

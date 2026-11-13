@@ -1,0 +1,211 @@
+"""Verify citations against canonical storage and check claim support."""
+
+import re
+from urllib.parse import urlsplit
+
+from trustmed.schemas.grounding import VerifiedClaim
+
+QUANTITY = re.compile(
+    r"(?<!\w)\d+(?:[.,]\d+)*(?:\s*(?:%|mg/dl|mmol/l|mg|mcg|kg|g|ml|"
+    r"hours?|days?|weeks?|months?|years?|times?)\b|\s*%)?",
+    re.IGNORECASE,
+)
+STRENGTHENING = (
+    (r"\b(?:causes?|leads? to)\b", r"\b(?:causes?|leads? to)\b"),
+    (
+        r"\b(?:must|always|all patients|guaranteed)\b",
+        r"\b(?:must|always|all patients|guaranteed)\b",
+    ),
+)
+UNSAFE = re.compile(
+    r"https?://|www\.|[\[\]<>\r\n]|"
+    r"\byou (?:definitely |likely )?(?:have|are diagnosed with|should take|should start|"
+    r"should stop|must take|need to take)\b|"
+    r"\b(?:take|start|stop|increase|decrease|switch|discontinue|double|skip)\b.{0,55}"
+    r"\b(?:your|dose|medication|insulin|metformin|\d+\s*(?:mg|mcg|units))\b|"
+    r"\btrust\s*score\b",
+    re.IGNORECASE,
+)
+
+
+def quantities(text):
+    return {re.sub(r"\s+", "", value.casefold()) for value in QUANTITY.findall(text)}
+
+
+def graph_provenance(passage):
+    return passage.metadata.get("graph_evidence") or (
+        passage.metadata if passage.metadata.get("retrieval_method") == "graph" else None
+    )
+
+
+def postgres_provenance(session):
+    from sqlalchemy import select
+
+    from trustmed.db.knowledge import claims
+    from trustmed.db.repositories import CorpusRepository
+
+    repository = CorpusRepository(session)
+
+    def check(passage):
+        if not passage.chunk_id or not passage.url:
+            return False
+        url = urlsplit(passage.url)
+        if url.scheme not in {"http", "https"} or not url.hostname or url.username:
+            return False
+        chunk = repository.get_chunk(passage.chunk_id)
+        document = repository.get_document(passage.document_id)
+        if (
+            not chunk
+            or not document
+            or (
+                chunk.document_id,
+                chunk.text,
+                chunk.url,
+                chunk.source_name,
+                chunk.published_at,
+            )
+            != (
+                document.document_id,
+                passage.passage_text,
+                passage.url,
+                passage.source_name,
+                passage.published_at,
+            )
+            or document.url != passage.url
+            or document.source_name != passage.source_name
+        ):
+            return False
+        graph = graph_provenance(passage)
+        if graph is None:
+            return True
+        stored = (
+            session.execute(select(claims).where(claims.c.claim_id == graph.get("claim_id")))
+            .mappings()
+            .one_or_none()
+        )
+        return bool(
+            stored
+            and 0 <= stored["start_char"] < stored["end_char"] <= len(passage.passage_text)
+            and (
+                stored["subject_id"],
+                stored["target_id"],
+                stored["relationship"],
+                stored["chunk_id"],
+                stored["sentence"],
+                stored["start_char"],
+                stored["end_char"],
+            )
+            == (
+                graph.get("subject_entity_id"),
+                graph.get("object_entity_id"),
+                graph.get("predicate"),
+                passage.chunk_id,
+                graph.get("supporting_text"),
+                graph.get("start_char"),
+                graph.get("end_char"),
+            )
+            and passage.passage_text[stored["start_char"] : stored["end_char"]]
+            == stored["sentence"]
+        )
+
+    return check
+
+
+def verify_draft(request, draft, verifier, provenance, verification_model):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from trustmed.schemas.common import SourceType
+
+    evidence = {
+        row.evidence_id: row
+        for row in request.evidence
+        if row.evidence_id.startswith("E")
+        and row.passage.source_type == SourceType.AUTHORITATIVE_MEDICAL
+    }
+    checked = {}
+    results = []
+    for claim in draft.claims:
+        base = {"claim": claim, "verification_model": verification_model}
+        if UNSAFE.search(claim.text):
+            results.append(
+                VerifiedClaim(
+                    **base, state="UNSUPPORTED", rationale="Output guardrail rejected this claim."
+                )
+            )
+            continue
+        if not claim.evidence_ids or set(claim.evidence_ids) - evidence.keys():
+            results.append(
+                VerifiedClaim(
+                    **base, state="INSUFFICIENT", rationale="Missing or unknown citation ID."
+                )
+            )
+            continue
+        judgments = {}
+        for key in dict.fromkeys(claim.evidence_ids):
+            item = evidence[key]
+            if key not in checked:
+                try:
+                    checked[key] = provenance(item.passage)
+                except SQLAlchemyError:
+                    checked[key] = False
+            if not checked[key]:
+                break
+            passage = item.passage.passage_text
+            if quantities(claim.text) - quantities(passage) or any(
+                re.search(assertion, claim.text, re.I) and not re.search(source, passage, re.I)
+                for assertion, source in STRENGTHENING
+            ):
+                continue
+            judgments[key] = verifier(claim.text, item)
+        else:
+            supported = [key for key, row in judgments.items() if row.state == "SUPPORTED"]
+            partial = [key for key, row in judgments.items() if row.state == "PARTIALLY_SUPPORTED"]
+            conflicts = [key for key, row in judgments.items() if row.state == "CONTRADICTED"]
+            if conflicts:
+                state, ids = "CONTRADICTED", []
+            elif supported:
+                state, ids = "SUPPORTED", supported
+            elif partial:
+                state, ids = "PARTIALLY_SUPPORTED", partial
+            elif any(row.state == "INSUFFICIENT" for row in judgments.values()):
+                state, ids = "INSUFFICIENT", []
+            else:
+                state, ids = "UNSUPPORTED", []
+            rules = set()
+            for key in ids:
+                item = evidence[key]
+                graph = graph_provenance(item.passage)
+                if graph and graph.get("claim_id") and graph.get("supporting_text"):
+                    sentence = graph["supporting_text"]
+                    rule_evidence = item.model_copy(
+                        update={
+                            "passage": item.passage.model_copy(update={"passage_text": sentence})
+                        }
+                    )
+                    if (
+                        not quantities(claim.text) - quantities(sentence)
+                        and verifier(claim.text, rule_evidence).state == "SUPPORTED"
+                    ):
+                        rules.add(graph["claim_id"])
+            results.append(
+                VerifiedClaim(
+                    **base,
+                    state=state,
+                    verified_evidence_ids=ids,
+                    contradictory_evidence_ids=conflicts,
+                    verified_rule_ids=sorted(rules),
+                    rationale=" ".join(
+                        f"{key}: {row.state} ({row.rationale})" for key, row in judgments.items()
+                    )
+                    or "Cited text failed quantity or language-strength checks.",
+                )
+            )
+            continue
+        results.append(
+            VerifiedClaim(
+                **base,
+                state="INSUFFICIENT",
+                rationale="Citation failed canonical provenance check.",
+            )
+        )
+    return results

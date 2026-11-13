@@ -9,12 +9,14 @@ from trustmed.orchestration.understanding import Intent, QueryUnderstanding, und
 from trustmed.retrieval.fusion import fuse_rankings
 from trustmed.schemas import RetrievalResult, TrustMedState
 from trustmed.schemas.agent import AgentResponse
-from trustmed.schemas.common import AgentType
+from trustmed.schemas.common import AgentType, SourceType
+from trustmed.schemas.grounding import ExperienceEvidence, GroundingRequest
 
 Mode = Literal["auto", "bm25", "dense", "hybrid", "graph", "fused"]
 
 
 class PipelineState(TrustMedState):
+    request_id: str | None = None
     mode: Mode = "auto"
     top_k: int = Field(default=5, ge=1)
     understanding: QueryUnderstanding | None = None
@@ -25,9 +27,24 @@ class PipelineState(TrustMedState):
     specialist_plan: list[AgentType] = Field(default_factory=list)
     specialist_responses: list[AgentResponse] = Field(default_factory=list)
     specialist_trace: dict[str, str] = Field(default_factory=dict)
+    grounding_request: GroundingRequest | None = None
+    grounded_answer: dict | None = None
+    patient_experience_evidence: list[ExperienceEvidence] = Field(default_factory=list)
+    experience_query_reason: str = "not_configured"
 
 
-def build_pipeline(terminology, retrievers, *, rrf_k=60, candidate_k=20):
+def build_pipeline(
+    terminology,
+    retrievers,
+    *,
+    rrf_k=60,
+    candidate_k=20,
+    generator=None,
+    verifier=None,
+    provenance=None,
+    calibration=None,
+    experience_retriever=None,
+):
     from langgraph.graph import END, START, StateGraph
 
     def query_understanding(state):
@@ -62,7 +79,13 @@ def build_pipeline(terminology, retrievers, *, rrf_k=60, candidate_k=20):
             limit = depth
             if state.mode == "fused" and hybrid is not None and name in ("bm25", "dense"):
                 limit = min(depth, len(hybrid.chunks))
-            results[name] = retrievers[name].search(state.user_query, top_k=limit) if limit else []
+            rows = retrievers[name].search(state.user_query, top_k=limit) if limit else []
+            results[name] = [
+                row
+                for row in rows
+                if row.evidence is None
+                or row.evidence.source_type == SourceType.AUTHORITATIVE_MEDICAL
+            ]
         return {
             "retrieval_results": results,
             "retrieval_trace": {name: len(rows) for name, rows in results.items()},
@@ -124,12 +147,28 @@ def build_pipeline(terminology, retrievers, *, rrf_k=60, candidate_k=20):
             }
         }
 
+    def experience_retrieval(state):
+        from trustmed.retrieval.experience import EXPERIENCE_QUERY
+
+        if experience_retriever is None or not EXPERIENCE_QUERY.search(state.user_query):
+            reason = "not_configured" if experience_retriever is None else "query_not_experiential"
+            return {"experience_query_reason": reason, "patient_experience_evidence": []}
+        try:
+            evidence = experience_retriever.search(state.user_query)
+        except (ValueError, RuntimeError, OSError):
+            return {"experience_query_reason": "unavailable", "patient_experience_evidence": []}
+        return {
+            "experience_query_reason": "experience_requested",
+            "patient_experience_evidence": evidence,
+        }
+
     graph = StateGraph(PipelineState)
     nodes = (
         query_understanding,
         routing,
         retrieval,
         evidence_aggregation,
+        experience_retrieval,
         specialist_dispatch,
     )
     for node in (*nodes, specialist_aggregation):
@@ -146,5 +185,28 @@ def build_pipeline(terminology, retrievers, *, rrf_k=60, candidate_k=20):
     routes = {**role_nodes, "aggregate": "specialist_aggregation"}
     for name in ("specialist_dispatch", *role_nodes.values()):
         graph.add_conditional_edges(name, next_specialist, routes)
-    graph.add_edge("specialist_aggregation", END)
+    if generator is None:
+        graph.add_edge("specialist_aggregation", END)
+    else:
+        from trustmed.orchestration.finalization import finalize
+        from trustmed.orchestration.grounding import build_grounding_request
+
+        if verifier is None or provenance is None:
+            raise ValueError("Grounded generation requires a verifier and canonical provenance")
+
+        def grounding_request_builder(state):
+            return {"grounding_request": build_grounding_request(state)}
+
+        def grounded_finalization(state):
+            answer = finalize(state.grounding_request, generator, verifier, provenance, calibration)
+            return {
+                "grounded_answer": answer.model_dump(mode="json"),
+                "final_response": answer.answer_text,
+            }
+
+        graph.add_node("grounding_request_builder", grounding_request_builder)
+        graph.add_node("grounded_finalization", grounded_finalization)
+        graph.add_edge("specialist_aggregation", "grounding_request_builder")
+        graph.add_edge("grounding_request_builder", "grounded_finalization")
+        graph.add_edge("grounded_finalization", END)
     return graph.compile()

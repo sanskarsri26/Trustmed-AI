@@ -11,6 +11,7 @@ from trustmed.ingestion.medlineplus import content_hash
 from trustmed.jsonl import read_jsonl
 from trustmed.retrieval.batch_embeddings import file_hash, load_corpus_embeddings
 from trustmed.schemas import Document
+from trustmed.schemas.common import SourceType
 
 
 def unique_by(records, attr):
@@ -27,6 +28,12 @@ def prepare_import(args, dense_config):
     """Read and validate all artifacts before any database writes."""
     raw = unique_by(read_jsonl(args.raw, Document), "document_id")
     docs = unique_by(read_jsonl(args.documents, Document), "document_id")
+    if any(
+        row.source_type != SourceType.AUTHORITATIVE_MEDICAL
+        for records in (raw, docs)
+        for row in records.values()
+    ):
+        raise ValueError("Clinical corpus import requires authoritative documents")
     if not docs or raw.keys() != docs.keys():
         raise ValueError("Raw and cleaned document IDs differ")
     ledger = read_records(args.manifest)
