@@ -44,11 +44,59 @@ def build_pipeline(
     provenance=None,
     calibration=None,
     experience_retriever=None,
+    conversation_store=None,
 ):
     from langgraph.graph import END, START, StateGraph
 
+    if conversation_store is not None:
+        from sqlalchemy.exc import SQLAlchemyError
+
+        from trustmed.orchestration.memory import MemoryRetriever
+
+        memory = MemoryRetriever(conversation_store, terminology)
+
+    def resolve_references(state):
+        if conversation_store is None or state.conversation_id is None:
+            return {"resolved_query": state.user_query}
+        try:
+            history, context = memory.retrieve_context(state.conversation_id)
+            status = "AVAILABLE"
+        except (SQLAlchemyError, LookupError, OSError, RuntimeError):
+            history, context, status = [], {}, "UNAVAILABLE"
+        object_resolution = memory.resolve_object_followup(state.user_query, history, context)
+        if object_resolution is None:
+            query, resolution = memory.resolve(state.user_query, context)
+            bindings = {}
+        else:
+            query, resolution, bindings = object_resolution
+        return {
+            "resolved_query": query,
+            "reference_resolution": resolution,
+            "memory_status": status,
+            "memory_trace": {
+                "recent_message_count": len(history),
+                "loaded_kinds": sorted(context),
+                **bindings,
+            },
+        }
+
+    def persist_turn(state):
+        if conversation_store is None or state.conversation_id is None or not state.final_response:
+            return {}
+        values = memory.extract(state.user_query, state.understanding, state.reference_resolution)
+        try:
+            conversation_store.save_turn(
+                state.conversation_id, state.user_query, state.final_response, values
+            )
+        except (SQLAlchemyError, LookupError, OSError, RuntimeError):
+            return {"memory_status": "UNAVAILABLE"}
+        return {"memory_trace": {**state.memory_trace, "updated_kinds": sorted(values)}}
+
+    def clarification(state):
+        return {"final_response": "Which medication, condition, or test do you mean?"}
+
     def query_understanding(state):
-        result = understand(state.user_query, terminology)
+        result = understand(state.resolved_query, terminology)
         return {"understanding": result, "warnings": result.warnings}
 
     def routing(state):
@@ -79,7 +127,7 @@ def build_pipeline(
             limit = depth
             if state.mode == "fused" and hybrid is not None and name in ("bm25", "dense"):
                 limit = min(depth, len(hybrid.chunks))
-            rows = retrievers[name].search(state.user_query, top_k=limit) if limit else []
+            rows = retrievers[name].search(state.resolved_query, top_k=limit) if limit else []
             results[name] = [
                 row
                 for row in rows
@@ -94,7 +142,7 @@ def build_pipeline(
     def evidence_aggregation(state):
         if state.mode == "fused":
             results = fuse_rankings(
-                state.user_query, state.retrieval_results, top_k=state.top_k, rrf_k=rrf_k
+                state.resolved_query, state.retrieval_results, top_k=state.top_k, rrf_k=rrf_k
             )
         else:
             results = state.retrieval_results[state.retrieval_plan[0]]
@@ -150,11 +198,11 @@ def build_pipeline(
     def experience_retrieval(state):
         from trustmed.retrieval.experience import EXPERIENCE_QUERY
 
-        if experience_retriever is None or not EXPERIENCE_QUERY.search(state.user_query):
+        if experience_retriever is None or not EXPERIENCE_QUERY.search(state.resolved_query):
             reason = "not_configured" if experience_retriever is None else "query_not_experiential"
             return {"experience_query_reason": reason, "patient_experience_evidence": []}
         try:
-            evidence = experience_retriever.search(state.user_query)
+            evidence = experience_retriever.search(state.resolved_query)
         except (ValueError, RuntimeError, OSError):
             return {"experience_query_reason": "unavailable", "patient_experience_evidence": []}
         return {
@@ -171,10 +219,22 @@ def build_pipeline(
         experience_retrieval,
         specialist_dispatch,
     )
-    for node in (*nodes, specialist_aggregation):
+    for node in (*nodes, specialist_aggregation, resolve_references, clarification, persist_turn):
         graph.add_node(node.__name__, node)
     names = [node.__name__ for node in nodes]
-    for left, right in zip([START, *names[:-1]], names, strict=True):
+    graph.add_edge(START, "resolve_references")
+    graph.add_conditional_edges(
+        "resolve_references",
+        lambda state: (
+            "clarification"
+            if state.reference_resolution in {"AMBIGUOUS_REFERENCE", "UNRESOLVED_REFERENCE"}
+            else "query_understanding"
+        ),
+        ["clarification", "query_understanding"],
+    )
+    graph.add_edge("clarification", "persist_turn")
+    graph.add_edge("persist_turn", END)
+    for left, right in zip(names[:-1], names[1:], strict=True):
         graph.add_edge(left, right)
     role_nodes = {
         role.value: f"{role.value}_specialist"
@@ -208,5 +268,5 @@ def build_pipeline(
         graph.add_node("grounded_finalization", grounded_finalization)
         graph.add_edge("specialist_aggregation", "grounding_request_builder")
         graph.add_edge("grounding_request_builder", "grounded_finalization")
-        graph.add_edge("grounded_finalization", END)
+        graph.add_edge("grounded_finalization", "persist_turn")
     return graph.compile()

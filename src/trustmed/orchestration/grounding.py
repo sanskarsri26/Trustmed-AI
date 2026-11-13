@@ -81,9 +81,17 @@ def build_grounding_request(state, *, max_items=8, max_evidence_tokens=2200, max
     if omitted:
         limitations.append(f"{omitted} retrieved chunks omitted from the grounding context.")
     aliases = {row.passage.evidence_id: row.evidence_id for row in evidence}
+    trace = getattr(state, "memory_trace", {})
+    relationship = None
+    if trace.get("source") == "USER_STATEMENT":
+        relationship = (
+            next(iter(trace["entity_bindings"].values())),
+            next(iter(trace["object_bindings"].values())),
+        )
     return GroundingRequest(
         request_id=state.request_id or uuid4().hex,
-        query=state.user_query,
+        query=getattr(state, "resolved_query", None) or state.user_query,
+        user_asserted_relationship=relationship,
         as_of=datetime.now(UTC).date(),
         entities=[entity.canonical_name for entity in state.understanding.resolved_entities],
         intents=[intent.value for intent in state.understanding.intent_labels],
@@ -162,6 +170,18 @@ class QwenGrounding:
                 "specialist_evidence": request.specialist_evidence,
                 "evidence": [prompt_passage(row) for row in request.evidence],
                 "repair_feedback": list(feedback),
+                **(
+                    {
+                        "conversation_context": (
+                            "The causal premise came from the user. Conversation context is for "
+                            "interpretation only. Medical claims require authoritative E evidence. "
+                            "If the passages do not establish causality, flag the relationship as "
+                            "unestablished and return no claims."
+                        )
+                    }
+                    if request.user_asserted_relationship
+                    else {}
+                ),
             },
             GroundedDraft,
             max_tokens=self.metadata["max_tokens"],

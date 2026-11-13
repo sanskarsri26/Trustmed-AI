@@ -1,0 +1,124 @@
+"""Resolve conversational references without forwarding raw history."""
+
+import re
+
+from trustmed.orchestration.understanding import understand
+
+REFERENCE = re.compile(
+    r"\b(?:that test|that medication|that drug|the other one|it|its|them)\b", re.I
+)
+CORRECTION = re.compile(r"^(?:actually[, ]+)?i meant ([a-z][a-z -]{0,48})[.!]?$", re.I)
+COMPARISON = re.compile(r"\b(?:compare|versus|vs\.?|difference between)\b", re.I)
+REPORTED = re.compile(r"\b(?:i think|i suspect|causes?|causing)\b", re.I)
+OTHER_TOPIC = re.compile(r"\b(?:what (?:is|are|does)|tell me about|i am asking about)\b", re.I)
+OBJECT_FOLLOWUP = re.compile(
+    r"^why does (?P<entity>it|[a-z][a-z0-9 -]{0,48}) cause (?P<object>them|that)\??$", re.I
+)
+ASSERTION = re.compile(
+    r"(?P<subject>[a-z][a-z0-9 -]{0,48}?) "
+    r"(?:(?:definitely|can|may|might) )?(?:causes?|involves?) "
+    r"(?P<object>[a-z][a-z0-9 ,/-]{0,64})[.!]?",
+    re.I,
+)
+MULTIPLE = re.compile(r"[,/]|\b(?:and|or)\b", re.I)
+
+
+class MemoryRetriever:
+    def __init__(self, store, terminology):
+        self.store = store
+        self.terminology = terminology
+
+    def retrieve_context(self, conversation_id):
+        return self.store.load(conversation_id)
+
+    def resolve_object_followup(self, query, history, context):
+        followup = OBJECT_FOLLOWUP.fullmatch(query.strip())
+        if followup is None:
+            return None
+        previous = next((row for row in reversed(history) if row["role"] == "USER"), None)
+        prior = ASSERTION.fullmatch(previous["content"].strip()) if previous else None
+        if not prior:
+            return query, "UNRESOLVED_REFERENCE", {}
+        subject, obj = (part.strip() for part in prior.groups())
+        if MULTIPLE.search(subject) or MULTIPLE.search(obj) or context.get("AMBIGUOUS_TOPIC"):
+            return query, "AMBIGUOUS_REFERENCE", {}
+        explicit = followup["entity"]
+        mentioned = understand(subject, self.terminology).resolved_entities
+        if len(mentioned) > 1:
+            return query, "AMBIGUOUS_REFERENCE", {}
+        if not mentioned and subject.casefold() not in self.terminology.excluded:
+            return query, "UNRESOLVED_REFERENCE", {}
+        name = mentioned[0].canonical_name if mentioned else subject
+        if explicit.casefold() not in {"it", subject.casefold(), name.casefold()}:
+            return query, "UNRESOLVED_REFERENCE", {}
+        return (
+            f"Why does {name} cause {obj}?",
+            "MEMORY",
+            {
+                "entity_bindings": {explicit: name},
+                "object_bindings": {followup["object"]: obj},
+                "source_message_ids": [previous["message_id"]],
+                "source": "USER_STATEMENT",
+            },
+        )
+
+    def resolve(self, query, context):
+        explicit = understand(query, self.terminology)
+        matches = list(REFERENCE.finditer(query))
+        if not matches or explicit.resolved_entities:
+            return query, "EXPLICIT" if explicit.resolved_entities else "INDEPENDENT"
+        active = context.get("ACTIVE_ENTITY", [])
+        if len(active) > 1 or context.get("AMBIGUOUS_TOPIC"):
+            return query, "AMBIGUOUS_REFERENCE"
+        if len(active) != 1 or any(
+            match[0].lower() in {"the other one", "them"} for match in matches
+        ):
+            return query, "UNRESOLVED_REFERENCE"
+        entity = active[0]
+        name = entity["canonical_name"]
+        if any(
+            match[0].lower() == "that test" and entity.get("entity_type") != "LaboratoryTest"
+            for match in matches
+        ):
+            return query, "UNRESOLVED_REFERENCE"
+        if any(
+            match[0].lower() in {"that medication", "that drug"}
+            and entity.get("entity_type") != "TreatmentOrIntervention"
+            for match in matches
+        ):
+            return query, "UNRESOLVED_REFERENCE"
+        resolved = REFERENCE.sub(
+            lambda match: f"{name}'s" if match[0].lower() == "its" else name, query
+        )
+        return resolved, "MEMORY"
+
+    def extract(self, query, understood, resolution):
+        explicit = understand(query, self.terminology)
+        values = {}
+        entities = [entity.model_dump(mode="json") for entity in explicit.resolved_entities]
+        correction = CORRECTION.fullmatch(query.strip())
+        if correction and not entities:
+            # Preserve an explicitly corrected surface label without claiming normalization.
+            entities = [{"canonical_name": correction[1].strip(), "entity_id": None}]
+        if (
+            entities
+            or correction
+            or COMPARISON.search(query)
+            or (resolution == "INDEPENDENT" and OTHER_TOPIC.search(query))
+        ):
+            values["ACTIVE_ENTITY"] = entities
+            values["ACTIVE_TOPIC"] = [entity["canonical_name"] for entity in entities]
+            values["AMBIGUOUS_TOPIC"] = bool(COMPARISON.search(query) and len(entities) < 2)
+            values["REFERENCE_BINDING"] = None
+            values["USER_STATED_CONTEXT"] = None
+        if understood is not None:
+            values["PRIOR_INTENT"] = [intent.value for intent in understood.intent_labels]
+        if resolution == "MEMORY":
+            values["REFERENCE_BINDING"] = {
+                "entity_ids": [entity.entity_id for entity in understood.resolved_entities]
+                if understood
+                else []
+            }
+        if REPORTED.search(query) and explicit.resolved_entities:
+            values["USER_STATED_CONTEXT"] = {"source": "USER_STATEMENT"}
+        return values

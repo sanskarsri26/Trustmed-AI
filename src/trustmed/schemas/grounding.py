@@ -52,6 +52,7 @@ class GroundingRequest(Contract):
     limitations: list[str]
     pipeline_version: str = "grounded-v1"
     generation_constraints: str = "Use supplied passages only. Preserve scope and uncertainty."
+    user_asserted_relationship: tuple[Identifier, Identifier] | None = None
 
     @model_validator(mode="after")
     def unique_evidence(self):
