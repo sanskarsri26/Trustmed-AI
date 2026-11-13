@@ -24,6 +24,11 @@ class TrustScoreBreakdown(Contract):
 
 class TrustMedState(Contract):
     user_query: Identifier
+    conversation_id: str | None = None
+    resolved_query: str | None = None
+    reference_resolution: str = "DISABLED"
+    memory_status: str = "DISABLED"
+    memory_trace: dict[str, Any] = Field(default_factory=dict)
     selected_agents: list[AgentType] = Field(default_factory=list)
     entities: list[Entity] = Field(default_factory=list)
     claims: list[MedicalClaim] = Field(default_factory=list)

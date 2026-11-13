@@ -13,7 +13,7 @@ pytest.importorskip("alembic")
 
 from alembic.config import Config  # noqa: E402
 from sqlalchemy import create_engine, inspect, text  # noqa: E402
-from sqlalchemy.orm import Session  # noqa: E402
+from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 
 from alembic import command  # noqa: E402
 from trustmed.db import models as db  # noqa: E402
@@ -202,6 +202,25 @@ def test_live_migration_backfill_parity_and_downgrade(snapshot):
             connection.execute(text(f"SET LOCAL search_path TO {schema}"))
             cfg = Config(str(ROOT / "alembic.ini"), attributes={"connection": connection})
             command.upgrade(cfg, "head")
+            command.upgrade(cfg, "head")
+            from trustmed.db.conversation import PostgresConversationStore
+
+            store = PostgresConversationStore(
+                sessionmaker(bind=connection, join_transaction_mode="create_savepoint"),
+                max_messages=2,
+            )
+            first, second = store.create_conversation(), store.create_conversation()
+            store.save_turn(first, "Question", "Answer", {"ACTIVE_TOPIC": ["Metformin"]})
+            store.save_turn(first, "Follow-up", "New answer", {"ACTIVE_TOPIC": ["A1C"]})
+            history, context = store.load(first)
+            assert [row["sequence"] for row in history] == [3, 4]
+            assert [row["role"] for row in history] == ["USER", "ASSISTANT"]
+            assert context == {"ACTIVE_TOPIC": ["A1C"]}
+            assert store.load(second) == ([], {})
+            store.clear_memory(first)
+            assert store.load(first) == (history, {})
+            store.delete_conversation(first)
+            assert store.get_conversation(first) is None
             with Session(connection, join_transaction_mode="create_savepoint") as session:
                 from trustmed.db.experience import ExperienceRepository
                 from trustmed.preprocessing.chunking import chunk_document

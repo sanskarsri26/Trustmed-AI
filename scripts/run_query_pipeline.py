@@ -34,9 +34,14 @@ def smoke_audit(result):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--query", required=True)
-    parser.add_argument("--chunks", type=Path, required=True)
-    parser.add_argument("--embeddings", type=Path, required=True)
+    parser.add_argument("--query")
+    parser.add_argument("--chunks", type=Path)
+    parser.add_argument("--embeddings", type=Path)
+    conversation = parser.add_mutually_exclusive_group()
+    conversation.add_argument("--conversation-id")
+    conversation.add_argument("--new-conversation", action="store_true")
+    conversation.add_argument("--reset-conversation")
+    conversation.add_argument("--delete-conversation")
     parser.add_argument("--config", type=Path, default=Path("configs/retrieval.yaml"))
     parser.add_argument("--mapping", type=Path, default=Path("configs/terminology_demo.yaml"))
     parser.add_argument("--top-k", type=int, default=5)
@@ -56,9 +61,42 @@ def main():
     parser.add_argument("--write-grounding-request", type=Path)
     parser.add_argument("--write-smoke-audit", type=Path)
     args = parser.parse_args()
-    if args.top_k < 1 or not args.query.strip():
-        parser.error("Supply a nonempty query and positive --top-k")
     generate = args.generate or bool(args.sol_endpoint)
+    store = None
+    conversation_id = args.conversation_id
+    if any(
+        (conversation_id, args.new_conversation, args.reset_conversation, args.delete_conversation)
+    ):
+        from trustmed.db.conversation import PostgresConversationStore
+        from trustmed.db.session import session_factory
+
+        store = PostgresConversationStore(session_factory())
+        if args.reset_conversation or args.delete_conversation:
+            if args.query:
+                parser.error("Reset and deletion are standalone actions")
+            key = args.reset_conversation or args.delete_conversation
+            if args.reset_conversation:
+                store.clear_memory(key)
+            else:
+                store.delete_conversation(key)
+            print(
+                json.dumps(
+                    {
+                        "conversation_id": key,
+                        "action": "cleared" if args.reset_conversation else "deleted",
+                    }
+                )
+            )
+            return
+        if not args.query and args.new_conversation:
+            print(json.dumps({"conversation_id": store.create_conversation()}))
+            return
+        if not generate:
+            parser.error("Conversation turns require --generate")
+    if args.top_k < 1 or not args.query or not args.query.strip():
+        parser.error("Supply a nonempty query and positive --top-k")
+    if not args.chunks or not args.embeddings:
+        parser.error("Query execution requires --chunks and --embeddings")
     provider = args.provider or (
         "sol" if args.sol_endpoint else os.getenv("TRUSTMED_GENERATION_PROVIDER", "voyager")
     )
@@ -147,6 +185,7 @@ def main():
             terminology,
             retrievers,
             experience_retriever=experience,
+            conversation_store=store,
             **config.hybrid.model_dump(),
             **generation,
         )
@@ -156,9 +195,12 @@ def main():
                 "mode": args.mode,
                 "top_k": args.top_k,
                 "request_id": args.request_id,
+                "conversation_id": store.create_conversation()
+                if args.new_conversation
+                else conversation_id,
             }
         )
-        if args.write_grounding_request:
+        if args.write_grounding_request and result.get("understanding"):
             from trustmed.orchestration.grounding import build_grounding_request
 
             request = result.get("grounding_request") or build_grounding_request(
@@ -169,11 +211,27 @@ def main():
         if generate:
             from trustmed.orchestration.finalization import FinalAnswer
 
-            answer = FinalAnswer.model_validate(result["grounded_answer"])
-            if args.write_smoke_audit:
+            answer = result.get("grounded_answer")
+            if args.write_smoke_audit and answer is not None:
                 with args.write_smoke_audit.open("a", encoding="utf-8") as handle:
                     handle.write(json.dumps(smoke_audit(result), ensure_ascii=False) + "\n")
-            print(answer.model_dump_json(indent=2))
+            if store is None:
+                print(FinalAnswer.model_validate(answer).model_dump_json(indent=2))
+            else:
+                print(
+                    json.dumps(
+                        {
+                            **(answer or {"answer_text": result["final_response"]}),
+                            "conversation_id": result["conversation_id"],
+                            "original_query": args.query,
+                            "resolved_query": result["resolved_query"],
+                            "reference_resolution": result["reference_resolution"],
+                            "memory_status": result["memory_status"],
+                            "memory_trace": result["memory_trace"],
+                        },
+                        indent=2,
+                    )
+                )
         else:
             print(PipelineState.model_validate(result).model_dump_json(indent=2, exclude_none=True))
 

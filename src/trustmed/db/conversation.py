@@ -1,0 +1,175 @@
+"""Transactional, conversation-scoped storage."""
+
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, Table, Text, delete, select
+from sqlalchemy.dialects.postgresql import insert
+
+from trustmed.db.base import JSON_META, Base
+
+conversations = Table(
+    "conversations",
+    Base.metadata,
+    Column("conversation_id", Text, primary_key=True),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+)
+messages = Table(
+    "conversation_messages",
+    Base.metadata,
+    Column(
+        "conversation_id",
+        ForeignKey("conversations.conversation_id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("sequence", Integer, primary_key=True),
+    Column("message_id", Text, nullable=False, unique=True),
+    Column("role", Text, nullable=False),
+    Column("content", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+memories = Table(
+    "conversation_memories",
+    Base.metadata,
+    Column(
+        "conversation_id",
+        ForeignKey("conversations.conversation_id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("kind", Text, primary_key=True),
+    Column(
+        "source_message_id",
+        ForeignKey("conversation_messages.message_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("value", JSON_META, nullable=False),
+)
+
+
+class PostgresConversationStore:
+    def __init__(self, factory, *, max_messages=8, max_history_chars=8000, retention_days=7):
+        if min(max_messages, max_history_chars, retention_days) < 1:
+            raise ValueError("Conversation limits must be positive")
+        self.factory = factory
+        self.max_messages = max_messages
+        self.max_history_chars = max_history_chars
+        self.retention = timedelta(days=retention_days)
+
+    def create_conversation(self):
+        key = str(uuid4())
+        with self.factory.begin() as session:
+            session.execute(
+                conversations.insert().values(conversation_id=key, updated_at=datetime.now(UTC))
+            )
+        return key
+
+    def get_conversation(self, key):
+        with self.factory.begin() as session:
+            row = (
+                session.execute(select(conversations).where(conversations.c.conversation_id == key))
+                .mappings()
+                .one_or_none()
+            )
+            return dict(row) if row else None
+
+    def load(self, key):
+        with self.factory.begin() as session:
+            active = session.execute(
+                select(conversations.c.updated_at)
+                .where(conversations.c.conversation_id == key)
+                .with_for_update()
+            ).scalar_one_or_none()
+            if active is None:
+                raise LookupError("Conversation not found")
+            rows = session.execute(
+                select(messages)
+                .where(messages.c.conversation_id == key)
+                .order_by(messages.c.sequence.desc())
+                .limit(self.max_messages)
+            ).mappings()
+            history, remaining = [], self.max_history_chars
+            for row in rows:
+                if len(row["content"]) > remaining:
+                    break
+                history.append(dict(row))
+                remaining -= len(row["content"])
+            context = (
+                {
+                    row.kind: row.value
+                    for row in session.execute(
+                        select(memories).where(memories.c.conversation_id == key)
+                    )
+                }
+                if datetime.now(UTC) - active <= self.retention
+                else {}
+            )
+            return list(reversed(history)), context
+
+    def save_turn(self, key, query, answer, context):
+        with self.factory.begin() as session:
+            previous = session.execute(
+                select(conversations.c.updated_at)
+                .where(conversations.c.conversation_id == key)
+                .with_for_update()
+            ).scalar_one_or_none()
+            if previous is None:
+                raise LookupError("Conversation not found")
+            latest = (
+                session.scalar(
+                    select(messages.c.sequence)
+                    .where(messages.c.conversation_id == key)
+                    .order_by(messages.c.sequence.desc())
+                    .limit(1)
+                )
+                or 0
+            )
+            now = datetime.now(UTC)
+            if now - previous > self.retention:
+                session.execute(delete(memories).where(memories.c.conversation_id == key))
+            source = str(uuid4())
+            for offset, (role, content) in enumerate((("USER", query), ("ASSISTANT", answer)), 1):
+                session.execute(
+                    messages.insert().values(
+                        conversation_id=key,
+                        sequence=latest + offset,
+                        role=role,
+                        content=content,
+                        message_id=source if offset == 1 else str(uuid4()),
+                        created_at=now,
+                    )
+                )
+            for kind, value in context.items():
+                if value is None:
+                    session.execute(
+                        delete(memories).where(
+                            memories.c.conversation_id == key, memories.c.kind == kind
+                        )
+                    )
+                    continue
+                statement = insert(memories).values(
+                    conversation_id=key, kind=kind, value=value, source_message_id=source
+                )
+                session.execute(
+                    statement.on_conflict_do_update(
+                        index_elements=[memories.c.conversation_id, memories.c.kind],
+                        set_={"value": value, "source_message_id": source},
+                    )
+                )
+            session.execute(
+                conversations.update()
+                .where(conversations.c.conversation_id == key)
+                .values(updated_at=now)
+            )
+
+    def clear_memory(self, key):
+        with self.factory.begin() as session:
+            session.execute(
+                select(conversations.c.conversation_id)
+                .where(conversations.c.conversation_id == key)
+                .with_for_update()
+            ).scalar_one()
+            session.execute(delete(memories).where(memories.c.conversation_id == key))
+
+    def delete_conversation(self, key):
+        with self.factory.begin() as session:
+            session.execute(delete(conversations).where(conversations.c.conversation_id == key))

@@ -46,3 +46,6 @@ claim and supplies the source passage. The CLI uses existing Sol-generated
 document vectors and computes the query vector locally. Its JSON output contains
 the cited evidence, routing trace, and structured specialist responses. Answer
 generation and TrustScore remain future stages.
+# Conversation CLI
+
+Add `--new-conversation` to a generated query to start a session, then use the returned `conversation_id` with `--conversation-id` for follow-ups. Single-turn queries remain available without a conversation ID. See [conversation storage and deletion](conversation_memory.md), [reference resolution](memory_resolution.md), and [memory safety](memory_safety.md).

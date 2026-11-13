@@ -29,6 +29,11 @@ EFFECT = re.compile(
 
 
 def _relationship_terms(request):
+    if request.user_asserted_relationship:
+        return tuple(
+            re.compile(r"\b" + re.escape(term) + r"\b", re.I)
+            for term in request.user_asserted_relationship
+        )
     match = EFFECT.fullmatch(request.query.strip())
     if not match or any(re.search(r"\b(?:and|or)\b", term, re.I) for term in match.groups()):
         return ()
@@ -184,6 +189,10 @@ def finalize(request, generator, verifier, provenance, calibration=None):
         row.claim.claim_id
         for row in current
         if all(term.search(row.claim.text) for term in relationship_terms)
+        and (
+            not request.user_asserted_relationship
+            or re.search(r"\b(?:causes?|caused|causing|causal)\b", row.claim.text, re.I)
+        )
     }
     if relationship_terms and not any(
         row.state == "SUPPORTED" and row.claim.claim_id in on_topic for row in current
