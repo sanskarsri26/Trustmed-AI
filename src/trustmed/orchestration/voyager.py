@@ -4,8 +4,10 @@ import json
 import os
 import re
 from contextvars import ContextVar
+from copy import deepcopy
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from threading import Lock
 from time import perf_counter, sleep
 from typing import Literal
 
@@ -29,6 +31,7 @@ class VoyagerSettings(Contract):
     max_retry_delay: float = Field(default=60, ge=1, le=120)
     temperature: float = Field(default=0, ge=0, le=2)
     max_tokens: int = Field(default=640, ge=1, le=8192)
+    verification_workers: int = Field(default=2, ge=1, le=4)
 
     @classmethod
     def from_env(cls):
@@ -55,21 +58,46 @@ def _retry_after(value):
         return 0
 
 
+class _RunAudit:
+    def __init__(self):
+        self._requests = []
+        self._lock = Lock()
+
+    def append(self, entry):
+        with self._lock:
+            self._requests.append(entry)
+
+    def snapshot(self):
+        with self._lock:
+            return deepcopy(self._requests)
+
+
 class VoyagerGroundedGenerator(QwenGrounding):
     def __init__(self, settings=None):
         self.settings = settings or VoyagerSettings.from_env()
         self._api_key = os.getenv("TRUSTMED_VOYAGER_API_KEY", "").strip()
         if not self._api_key:
             raise GenerationError("Set TRUSTMED_VOYAGER_API_KEY to use ASU Voyager")
-        self._calls = ContextVar("voyager_calls", default=())
+        self._calls = ContextVar("voyager_calls", default=None)
         self._config = self._discover()
 
     def start_run(self):
-        self._calls.set(())
+        self._calls.set(_RunAudit())
+
+    @property
+    def verification_workers(self):
+        return self.settings.verification_workers
+
+    def _run_audit(self):
+        audit = self._calls.get()
+        if audit is None:
+            audit = _RunAudit()
+            self._calls.set(audit)
+        return audit
 
     @property
     def metadata(self):
-        return {**self._config, "requests": list(self._calls.get())}
+        return {**self._config, "requests": self._run_audit().snapshot()}
 
     def _request(self, method, route, payload=None):
         with requests.Session() as session:
@@ -218,7 +246,7 @@ class VoyagerGroundedGenerator(QwenGrounding):
             },
             "latency_seconds": perf_counter() - started,
         }
-        self._calls.set((*self._calls.get(), audit))
+        self._run_audit().append(audit)
         if returned_model and (
             not isinstance(returned_model, str) or not TARGET.fullmatch(returned_model)
         ):

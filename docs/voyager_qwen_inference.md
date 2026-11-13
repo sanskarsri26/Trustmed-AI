@@ -18,6 +18,7 @@ The client reads the authenticated `/v1/models` catalog before sending prompts. 
 | `TRUSTMED_VOYAGER_MAX_RETRY_DELAY` | 60 seconds. A longer server-requested delay fails explicitly. |
 | `TRUSTMED_VOYAGER_TEMPERATURE` | 0 |
 | `TRUSTMED_VOYAGER_MAX_TOKENS` | 640 generation tokens. Explicit thinking levels receive at least 4,096 tokens. |
+| `TRUSTMED_VOYAGER_VERIFICATION_WORKERS` | 2 simultaneous passage judgments per answer; accepts 1 through 4. Set to 1 for sequential verification. |
 
 The client uses JSON Schema response formatting when the catalog advertises it. Otherwise it prompts with the same schema and validates the JSON locally. Run this from the repository with the local database and corpus artifacts configured:
 
@@ -26,6 +27,8 @@ python -m scripts.run_query_pipeline --query "What is metformin used for?" --chu
 ```
 
 Add `--write-smoke-audit data/reports/voyager-smoke.jsonl` to capture a local JSONL trace. The answer includes the provider, model requested, model returned, request IDs, served reasoning effort, token usage, and latency when supplied by Voyager. The audit contains corpus evidence and should stay local unless intentionally shared.
+
+Verification uses a bounded worker pool and an audit collector isolated to each answer. Canonical database checks stay on the calling thread. Identical checks can be reused within the single repair pass. Each answer also reports generation, verification, scoring, and patient-experience wall times in `verification_metadata.phase_seconds`. See [TrustScore latency](trustscore_latency.md) for diagnosis and validation limits.
 
 The optional legacy path is `--generate --provider sol --sol-endpoint http://127.0.0.1:8765`.
 

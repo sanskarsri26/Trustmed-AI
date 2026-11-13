@@ -1,7 +1,9 @@
 """Bound repair and render verified claims with canonical citations."""
 
 import re
+from threading import Lock
 from time import perf_counter
+from typing import ClassVar
 
 from pydantic import Field, ValidationError
 
@@ -126,8 +128,41 @@ def _experience_section(request, generator):
     return observations, citations, "SUPPORTED" if observations else "NO_SUPPORTED_OBSERVATIONS"
 
 
-def finalize(request, generator, verifier, provenance, calibration=None):
+class _UnavailableJudgment(SupportJudgment):
+    cacheable: ClassVar[bool] = False
+
+
+def finalize(
+    request, generator, verifier, provenance, calibration=None, *, verification_workers=None
+):
     started = perf_counter()
+    verifier_owner = getattr(verifier, "__self__", None)
+    workers = (
+        getattr(verifier_owner, "verification_workers", 1)
+        if verification_workers is None
+        else verification_workers
+    )
+    if type(workers) is not int or not 1 <= workers <= 4:
+        raise ValueError("Verification workers must be an integer from 1 through 4")
+    timings = dict.fromkeys(("generation", "verification", "scoring", "patient_experience"), 0.0)
+    judgment_cache, provenance_cache = {}, {}
+    call_counts = {"model_judgments": 0, "canonical_checks": 0}
+    verification_lock = Lock()
+
+    def measured(phase, function, *args, **kwargs):
+        before = perf_counter()
+        try:
+            return function(*args, **kwargs)
+        finally:
+            timings[phase] += perf_counter() - before
+
+    def score(rows):
+        return measured("scoring", score_claims, request, rows, calibration)
+
+    def canonical(passage):
+        call_counts["canonical_checks"] += 1
+        return provenance(passage)
+
     limitations = list(request.limitations)
     start_run = getattr(generator, "start_run", None)
     if start_run is not None:
@@ -136,27 +171,43 @@ def finalize(request, generator, verifier, provenance, calibration=None):
         "model", type(verifier).__name__
     )
     current, attempts = [], 0
-    initial = score_claims(request, current, calibration)
+    initial = score(current)
     archived = []
     scored = initial
     evidence_gap = False
     relationship_unestablished = False
 
     def judge(text, evidence):
+        with verification_lock:
+            call_counts["model_judgments"] += 1
         try:
             return verifier(text, evidence)
         except GenerationError as exc:
-            limitations.append(f"Claim verification could not complete ({exc}).")
-            return SupportJudgment(state="INSUFFICIENT", rationale="Verifier unavailable.")
+            with verification_lock:
+                limitations.append(f"Claim verification could not complete ({exc}).")
+            return _UnavailableJudgment(state="INSUFFICIENT", rationale="Verifier unavailable.")
 
     def run(feedback=()):
-        draft = GroundedDraft.model_validate(generator.generate(request, feedback=feedback))
+        draft = GroundedDraft.model_validate(
+            measured("generation", generator.generate, request, feedback=feedback)
+        )
         if len({claim.claim_id for claim in draft.claims}) != len(draft.claims):
             raise GenerationError("Generated claim IDs are not unique")
         if draft.answer.strip() and not draft.claims and not draft.relationship_unestablished:
             limitations.append("Generation returned no verifiable claims.")
         return (
-            verify_draft(request, draft, judge, provenance, model),
+            measured(
+                "verification",
+                verify_draft,
+                request,
+                draft,
+                judge,
+                canonical,
+                model,
+                max_workers=workers,
+                judgment_cache=judgment_cache,
+                provenance_cache=provenance_cache,
+            ),
             bool(draft.limitations),
             draft.relationship_unestablished,
         )
@@ -164,7 +215,7 @@ def finalize(request, generator, verifier, provenance, calibration=None):
     if request.evidence:
         try:
             current, evidence_gap, relationship_unestablished = run()
-            initial = scored = score_claims(request, current, calibration)
+            initial = scored = score(current)
             failures = [row for row in current if row.state != "SUPPORTED"]
             if failures and not relationship_unestablished:
                 attempts = 1
@@ -178,7 +229,7 @@ def finalize(request, generator, verifier, provenance, calibration=None):
                     current = repaired
                     evidence_gap = repaired_gap
                     relationship_unestablished = repaired_relationship_gap
-                    scored = score_claims(request, current, calibration)
+                    scored = score(current)
         except (GenerationError, ValidationError, ValueError) as exc:
             message = str(exc) if isinstance(exc, GenerationError) else type(exc).__name__
             limitations.append(f"Generation or verification could not complete ({message}).")
@@ -229,7 +280,9 @@ def finalize(request, generator, verifier, provenance, calibration=None):
         or (initial.unsupported_claim_count and len(current) < initial.factual_claim_count)
     ):
         lines.append(INSUFFICIENT)
-    observations, experience_citations, experience_status = _experience_section(request, generator)
+    observations, experience_citations, experience_status = measured(
+        "patient_experience", _experience_section, request, generator
+    )
     if experience_status == "UNAVAILABLE":
         limitations.append("Patient-experience context was unavailable.")
     if observations:
@@ -256,6 +309,11 @@ def finalize(request, generator, verifier, provenance, calibration=None):
             "model": model,
             "version": "cited-passage-v1",
             "repair_attempts": attempts,
+            "workers": workers,
+            "phase_seconds": timings,
+            **call_counts,
+            "cached_judgments": len(judgment_cache),
+            "cached_passages": len(provenance_cache),
         },
         pipeline_trace_id=request.request_id,
         pipeline_version=request.pipeline_version,

@@ -390,3 +390,75 @@ def test_live_sol_structured_generation_and_verification():
     assert output.claims, json.dumps(output.model_dump())
     verified = verify_draft(context, output, generator.verify, check, MODEL)
     assert any(row.state == "SUPPORTED" for row in verified)
+
+
+def test_finalization_reuses_exact_checks_during_repair_but_not_across_answers():
+    checks, judgments = [], []
+
+    def provenance(passage):
+        checks.append(passage.chunk_id)
+        return True
+
+    def verify(text, item):
+        judgments.append(text)
+        return supported()
+
+    for _ in range(2):
+        generator = FakeGenerator(
+            draft(claim(), claim("Another claim.", ids=("E999",), key="G2")),
+            draft(claim()),
+        )
+        answer = finalize(request(evidence()), generator, verify, provenance)
+        assert answer.answer_text.startswith("A1C may reflect average blood sugar. [E1]")
+        assert "do not provide enough evidence" in answer.answer_text
+        assert answer.verification_metadata["repair_attempts"] == 1
+        assert answer.verification_metadata["canonical_checks"] == 1
+        assert answer.verification_metadata["model_judgments"] == 1
+        assert answer.initial_trust_score.factual_claim_count == 2
+        assert answer.trust_score.factual_claim_count == 1
+    assert len(checks) == len(judgments) == 2
+
+
+def test_finalization_retries_unavailable_verifier_during_repair():
+    calls = []
+
+    def verify(text, item):
+        calls.append(text)
+        if len(calls) == 1:
+            raise GenerationError("Fixture timeout")
+        return supported()
+
+    answer = finalize(
+        request(evidence()), FakeGenerator(draft(claim()), draft(claim())), verify, check
+    )
+    assert len(calls) == 2
+    assert answer.answer_text == "A1C may reflect average blood sugar. [E1]"
+    assert answer.initial_trust_score.unsupported_claim_count == 1
+    assert answer.trust_score.unsupported_claim_count == 0
+    assert answer.verification_metadata["model_judgments"] == 2
+    assert answer.verification_metadata["cached_judgments"] == 1
+    assert any("Fixture timeout" in item for item in answer.limitations)
+
+
+def test_finalization_reports_phase_wall_times_and_keeps_custom_verifiers_serial(monkeypatch):
+    from itertools import count
+
+    clock = count()
+    monkeypatch.setattr("trustmed.orchestration.finalization.perf_counter", lambda: next(clock))
+    answer = finalize(request(evidence()), FakeGenerator(draft(claim())), supported, check)
+    assert answer.verification_metadata["workers"] == 1
+    assert answer.verification_metadata["phase_seconds"] == {
+        "generation": 1.0,
+        "verification": 1.0,
+        "scoring": 2.0,
+        "patient_experience": 1.0,
+    }
+    assert answer.latency_seconds == 11.0
+
+
+@pytest.mark.parametrize("workers", [0, 5, 1.5, True])
+def test_finalization_rejects_invalid_concurrency_before_generation(workers):
+    generator = FakeGenerator(draft(claim()))
+    with pytest.raises(ValueError, match="integer from 1 through 4"):
+        finalize(request(evidence()), generator, supported, check, verification_workers=workers)
+    assert not generator.feedback

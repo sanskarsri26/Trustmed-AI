@@ -1,7 +1,9 @@
 """Voyager transport tests use a mocked OpenAI-compatible HTTP endpoint."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from threading import Barrier, get_ident
 from types import SimpleNamespace
 
 import pytest
@@ -9,7 +11,7 @@ import requests
 
 from trustmed.orchestration.finalization import finalize
 from trustmed.orchestration.grounding import GenerationError
-from trustmed.orchestration.voyager import BASE_URL, VoyagerGroundedGenerator
+from trustmed.orchestration.voyager import BASE_URL, VoyagerGroundedGenerator, VoyagerSettings
 from trustmed.schemas.grounding import GroundingRequest
 
 MODEL_ID = "qwen3-30b-a3b"
@@ -196,6 +198,93 @@ def test_unknown_evidence_is_withheld(mock_gateway):
     final = finalize(grounding_request(), generator, generator.verify, lambda _: True)
     assert not final.citations and not final.verified_claims
     assert final.trust_score.unsupported_claim_count == 1
+
+
+def test_parallel_finalization_preserves_every_request_audit(mock_gateway, monkeypatch):
+    _, replies = mock_gateway
+    replies.append(response({"data": [CATALOG]}))
+    generator = VoyagerGroundedGenerator()
+    context = grounding_request()
+    second = context.evidence[0].model_copy(update={"evidence_id": "E2", "rank": 2})
+    context = context.model_copy(update={"evidence": [*context.evidence, second]})
+    output = json.loads(draft())
+    output["claims"].append(
+        {"claim_id": "G2", "text": "Test X measures Y.", "evidence_ids": ["E2"]}
+    )
+    caller = get_ident()
+    together = Barrier(2)
+
+    def send(method, route, payload):
+        assert method == "POST" and route == "chat/completions"
+        data = json.loads(payload["messages"][1]["content"])
+        if "claim" in data:
+            assert get_ident() != caller
+            together.wait(timeout=5)
+            key = data["evidence"]["evidence_id"]
+            content = '{"state":"SUPPORTED","rationale":"Directly stated."}'
+        else:
+            key, content = "generation", json.dumps(output)
+        reply = completion(content, model=MODEL_ID)
+        return reply.json(), {"x-request-id": key}
+
+    monkeypatch.setattr(generator, "_request", send)
+    final = finalize(context, generator, generator.verify, lambda _: True)
+    assert final.verification_metadata["workers"] == 2
+    assert final.verification_metadata["model_judgments"] == 2
+    assert [row.claim.claim_id for row in final.verified_claims] == ["G1", "G2"]
+    audit = final.model_metadata["requests"]
+    assert sorted(row["request_id"] for row in audit) == ["E1", "E2", "generation"]
+    assert sum(row["usage"]["total_tokens"] for row in audit) == 90
+    audit[0]["usage"]["total_tokens"] = -1
+    assert generator.metadata["requests"][0]["usage"]["total_tokens"] == 30
+    generator.start_run()
+    assert generator.metadata["requests"] == []
+    assert SECRET not in final.model_dump_json()
+
+
+def test_shared_generator_keeps_simultaneous_answers_audits_separate(mock_gateway, monkeypatch):
+    _, replies = mock_gateway
+    replies.append(response({"data": [CATALOG]}))
+    generator = VoyagerGroundedGenerator()
+    together = Barrier(2)
+
+    def send(method, route, payload):
+        data = json.loads(payload["messages"][1]["content"])
+        if "claim" in data:
+            key = data["evidence"]["passage"].split()[-1]
+            content = '{"state":"SUPPORTED","rationale":"Directly stated."}'
+        else:
+            key, content = data["question"], draft()
+        together.wait(timeout=5)
+        reply = completion(content)
+        return reply.json(), {"x-request-id": key}
+
+    def answer(key):
+        context = grounding_request()
+        item = context.evidence[0]
+        item = item.model_copy(
+            update={
+                "passage": item.passage.model_copy(
+                    update={"passage_text": f"Test X measures Y. {key}"}
+                )
+            }
+        )
+        context = context.model_copy(update={"query": key, "evidence": [item]})
+        return finalize(context, generator, generator.verify, lambda _: True)
+
+    monkeypatch.setattr(generator, "_request", send)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(answer, ("answer-one", "answer-two")))
+    for key, result in zip(("answer-one", "answer-two"), results):
+        assert [row["request_id"] for row in result.model_metadata["requests"]] == [key, key]
+
+
+def test_worker_setting_allows_serial_rollback_and_rejects_excess(monkeypatch):
+    monkeypatch.setenv("TRUSTMED_VOYAGER_VERIFICATION_WORKERS", "1")
+    assert VoyagerSettings.from_env().verification_workers == 1
+    monkeypatch.setenv("TRUSTMED_VOYAGER_VERIFICATION_WORKERS", "5")
+    with pytest.raises(GenerationError, match="Invalid TrustMedAI Voyager configuration"):
+        VoyagerSettings.from_env()
 
 
 def test_requires_key_and_rejects_foreign_endpoint(mock_gateway, monkeypatch):
