@@ -1,0 +1,64 @@
+{
+  "version": "research-final-v1",
+  "date": "2026-11-14",
+  "source_revision": "4e3c0ba7bb1fe48e6d30716b26e4beabd6054219",
+  "authorization": "User requested complete final research evaluation; score reserved split after freezing system choices. Archived release review remains unchanged.",
+  "release_sha256": "cc05344b28a47a4b70c7cea5d87664383bd11281741f4fc47b7f2f7f0658c84f",
+  "seed": 573,
+  "bootstrap_samples": 2000,
+  "systems": [
+    "bm25",
+    "dense",
+    "hybrid",
+    "graph_augmented"
+  ],
+  "answer_systems": [
+    "trustmed",
+    "baseline_rag",
+    "base_llm"
+  ],
+  "top_k": 5,
+  "rrf_k": 60,
+  "candidate_k": 20,
+  "generation": {
+    "provider": "ASU_VOYAGER",
+    "model": "qwen3-30b-a3b",
+    "temperature": 0,
+    "max_tokens": 640
+  },
+  "calibration": "Frozen handoff logistic-v1; no refit on validation/test",
+  "heldout_ids": {
+    "validation": [
+      "validation-001",
+      "validation-002",
+      "validation-003"
+    ],
+    "test": [
+      "test-001",
+      "test-002",
+      "test-003"
+    ]
+  },
+  "files": {
+    "configs/retrieval.yaml": "0f5054ab56fd9c8330b9026ccaf3a1abd1e36f2f553a8602e3249445eff042af",
+    "configs/terminology_demo.yaml": "025e769bab5fa2a4a835d0aae62b39d2a9fb854196362243c81e3b72106aebc4",
+    "TrustMedAI-Sanskar-Handoff/calibration/trustscore_calibration_v1.json": "fbeedf8d40cc3f93e4bae991a09006d23ed331ae9bdb91fd21ac27fbe096a25c",
+    "TrustMedAI-Sanskar-Handoff/evaluation/baseline/corpus/documents.jsonl": "52f5875a2c2c588d2fbae1431c3fb7a1dd2d1955c4328a19f76146b3ee7a5ceb",
+    "TrustMedAI-Sanskar-Handoff/evaluation/baseline/corpus/chunks.jsonl": "7631f689f430cad84d7d8ceea4eb036795c618d07f733055697c669158f35e05",
+    "TrustMedAI-Sanskar-Handoff/corpus/authoritative-v2-next/documents.jsonl": "6cf1d7e671e3ec856b2dc65218686d0381e9970bb837578dc791ab4e2dd3d07a",
+    "TrustMedAI-Sanskar-Handoff/corpus/authoritative-v2-next/chunks.jsonl": "5a7b3d78293995b7fa7060bbc3b6cb48d53aa0f2df5d3223f27d36c9e95aaa5a",
+    "TrustMedAI-Sanskar-Handoff/embeddings/authoritative-v2-next/manifest.json": "cd5dfde53c1141ab71d1027ca83c7b6f803a8b5f3e3c52b9ddc393e0b96b585e",
+    "src/trustmed/evaluation/final_adapters.py": "a00bce3628a3d61f7a674b48963f62441597002a7f96bbca555e02d5c3d7b420",
+    "src/trustmed/orchestration/pipeline.py": "dada8b51544c87f05c96e9d31c46e41c02a387333ca06b8b006bc20a5465b232",
+    "src/trustmed/orchestration/finalization.py": "38828ed9ede9eb0a615b49808d41a575d2a5d5928c184bf2262ef09d95d93d1a"
+  },
+  "policy": [
+    "Do not tune runtime, prompts, routing, retrieval or calibration after test scoring.",
+    "Legacy document/section judgments apply only to the exact 13-document snapshot.",
+    "Expanded-corpus passage judgments must cover pooled top-five passages.",
+    "Reviewers receive no system identity, TrustScore or pipeline verification state.",
+    "AI reviews must be identified as model-assisted; independent human review is a separate deliverable.",
+    "Source-linked evidence support is distinct from answer relevance and medical truth.",
+    "Failed and missing outputs stay in coverage and failure denominators."
+  ]
+}
