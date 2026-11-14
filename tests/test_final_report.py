@@ -61,3 +61,13 @@ def test_failure_summary():
     result = r.failure_summary([{"error": "secret exception body"}, {"error": "Timeout"}, {}])
     assert result["counts"] == {"Timeout": 1, "UnclassifiedError": 1}
     assert result["failure_rate"] == pytest.approx(2 / 3)
+
+
+def test_comparison_parity():
+    configs = {
+        "rag": dict(model="qwen", corpus_sha256="hash", temperature=0, max_tokens=640),
+        "base": dict(kind="base_llm", model="qwen", temperature=0, max_tokens=640),
+    }
+    assert all(r.comparison_parity(configs).values())
+    configs["base"]["model"] = "other"
+    assert not r.comparison_parity(configs)["same_model"]

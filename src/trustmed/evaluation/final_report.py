@@ -156,3 +156,18 @@ def failure_summary(rows):
         "counts": dict(sorted(counts.items())),
         "failure_rate": m.ratio(sum(counts.values()), len(rows)),
     }
+
+
+def comparison_parity(configs):
+    """Compare frozen settings; base LLM may omit corpus but must share the model."""
+    models = {c.get("model") for c in configs.values()}
+    rag = [c for c in configs.values() if c.get("kind") != "base_llm"]
+    corpus = {c.get("corpus_sha256") for c in rag}
+    generation = {str((c.get("temperature"), c.get("max_tokens"))) for c in configs.values()}
+    return {
+        "same_model": len(models) == 1 and None not in models,
+        "same_rag_corpus": bool(rag) and len(corpus) == 1 and None not in corpus,
+        "same_generation_settings": bool(configs)
+        and len(generation) == 1
+        and all("temperature" in c and "max_tokens" in c for c in configs.values()),
+    }
