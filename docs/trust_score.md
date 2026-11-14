@@ -31,4 +31,15 @@ Run `python -m scripts.fit_trustscore_calibration --input development_claims.jso
 
 Use `split: "development"` for reviewed claims from the evaluation release's `dev` split. Include `query_id` when claim IDs repeat across queries. The fitting command emits development-only Brier score, log loss, support rates and calibration bins. Freeze the numeric artifact before applying it to held-out records. The final response exposes the calibrated answer score as `score_0_10`. For example, a mean calibrated support of 0.82 yields an Evidence TrustScore of 8.2/10. It describes evidence support under the fitted model.
 
-Calibration is pending reviewed development labels. The system returns raw claim scores with a null answer score until a fitted artifact is supplied. An empty claim set returns `NO_FACTUAL_CLAIMS`. Unsupported claims remain in the denominator for each scored draft. When repair produces a new draft, its entire claim set is scored again and the initial breakdown remains in the audit output.
+The initial local fit uses 43 development claims, with 36 supported and 7 unsupported. The small, support-heavy set yields a narrow calibrated range of 0.782–0.842 on these claims. Refit when independently reviewed development labels or a larger, more balanced development set becomes available.
+
+The committed development CSV contains internal evidence-review labels. The fitted JSON is a generated, Git-ignored artifact. From the repository root, reproduce it with the following commands. The fitted parameters and input fingerprint are deterministic. The fit timestamp reflects when you run the command.
+
+```powershell
+New-Item -ItemType Directory -Force data/calibration
+python -m scripts.fit_trustscore_calibration --input data/evaluation/review/trustscore_dev_claims.csv --output data/calibration/trustscore_calibration_v1.json
+```
+
+Pass `--calibration data/calibration/trustscore_calibration_v1.json` when running the query CLI or starting the Voyager browser backend to use the fitted score. If independent review materially changes the labels, generate a new artifact from the updated development CSV.
+
+When no fitted artifact is supplied, the system returns raw claim scores with a null answer score. An empty claim set returns `NO_FACTUAL_CLAIMS`. Unsupported claims remain in the denominator for each scored draft. When repair produces a new draft, its entire claim set is scored again and the initial breakdown remains in the audit output.
