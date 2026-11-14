@@ -280,3 +280,14 @@ def test_demo_budget():
     result = m.demo_budget([dict(latency_ms=100), dict(latency_ms=500, error="Timeout")], 300)
     assert result["over_budget_rate"] == result["failure_rate"] == 0.5
     assert m.demo_budget([], 300)["failure_rate"] is None
+
+
+def test_degradation_summary():
+    result = m.degradation_summary(
+        [
+            dict(scenario="voyager_unavailable", graceful=True),
+            dict(scenario="voyager_unavailable", graceful=False),
+        ]
+    )
+    assert result["voyager_unavailable"] == {"n": 2, "graceful_rate": 0.5}
+    assert m.degradation_summary([]) == {}

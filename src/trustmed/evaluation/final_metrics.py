@@ -493,3 +493,15 @@ def demo_budget(rows, budget_ms):
         "over_budget_rate": ratio(over, len(rows)),
         "failure_rate": ratio(failed, len(rows)),
     }
+
+
+def degradation_summary(rows):
+    groups = {}
+    for row in rows:
+        if type(row["graceful"]) is not bool:
+            raise ValueError("graceful outcome requires a boolean engineering judgment")
+        groups.setdefault(row["scenario"], []).append(row["graceful"])
+    return {
+        key: {"n": len(values), "graceful_rate": mean(values)}
+        for key, values in sorted(groups.items())
+    }
