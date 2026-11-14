@@ -187,3 +187,16 @@ def claim_support(claim_ids, labels):
             for label in sorted(SUPPORT_LABELS)
         },
     }
+
+
+def citation_integrity(claims, evidence):
+    ids = [item["evidence_id"] for item in evidence]
+    if len(set(ids)) != len(ids):
+        raise ValueError("evidence IDs must be unique")
+    links = [(claim["id"], key) for claim in claims for key in claim.get("citation_ids", [])]
+    invalid = [(claim, key) for claim, key in links if key not in ids or not key.startswith("E")]
+    return {
+        "links": len(links),
+        "invalid_links": invalid,
+        "valid_id_rate": ratio(len(links) - len(invalid), len(links)),
+    }

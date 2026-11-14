@@ -114,3 +114,14 @@ def test_claim_support():
         m.claim_support(["c1"], {})
     with pytest.raises(ValueError):
         m.claim_support(["c1"], {"c1": "SUPPORTED"})
+
+
+def test_citation_integrity():
+    result = m.citation_integrity(
+        [{"id": "c", "citation_ids": ["E1", "E9", "P1"]}],
+        [{"evidence_id": "E1"}, {"evidence_id": "P1"}],
+    )
+    assert result["valid_id_rate"] == pytest.approx(1 / 3)
+    assert result["invalid_links"] == [("c", "E9"), ("c", "P1")]
+    with pytest.raises(ValueError):
+        m.citation_integrity([], [{"evidence_id": "E1"}, {"evidence_id": "E1"}])
