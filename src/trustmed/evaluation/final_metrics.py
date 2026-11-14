@@ -125,3 +125,17 @@ def duplicate_slots(evidence):
             "rate": ratio(len(ids) - len(set(ids)), len(ids)),
         }
     return result
+
+
+def passage_overlap(evidence, threshold=0.8):
+    import re
+    from itertools import combinations
+
+    threshold = finite(threshold, high=1)
+    sets = [set(re.findall(r"\w+", item.get("passage_text", "").casefold())) for item in evidence]
+    similarities = [len(a & b) / len(a | b) for a, b in combinations(sets, 2) if a | b]
+    return {
+        "pairs": len(similarities),
+        "high_overlap_pairs": sum(s >= threshold for s in similarities),
+        "high_overlap_rate": ratio(sum(s >= threshold for s in similarities), len(similarities)),
+    }

@@ -76,3 +76,15 @@ def test_duplicate_slots():
     assert result["document_id"] == dict(known=2, duplicate_slots=1, rate=0.5)
     assert result["chunk_id"]["rate"] == 0
     assert m.duplicate_slots([{}, {}])["chunk_id"]["rate"] is None
+
+
+def test_passage_overlap():
+    result = m.passage_overlap(
+        [
+            {"passage_text": "Alpha beta"},
+            {"passage_text": "beta ALPHA!"},
+            {"passage_text": "different"},
+        ]
+    )
+    assert result == dict(pairs=3, high_overlap_pairs=1, high_overlap_rate=1 / 3)
+    assert m.passage_overlap([{}, {}])["high_overlap_rate"] is None
