@@ -69,6 +69,22 @@ function mockStream(
 afterEach(() => vi.unstubAllGlobals());
 
 describe("streamChat", () => {
+  it("carries the server conversation ID in the next turn", async () => {
+    const id = "a33af6fa-6b78-4f68-9aa8-57d58c04cd61";
+    const signal = new AbortController().signal;
+    mockStream([...events.slice(0, -1), { ...events.at(-1), conversation_id: id }]);
+    let conversationId: string | undefined;
+    await streamChat(messages, (event) => {
+      if (event.type === "done") conversationId = event.conversation_id;
+    }, signal);
+    expect(conversationId).toBe(id);
+    const fetch = mockStream(events);
+    const followup = [{ role: "user" as const, content: "What does it measure?" }];
+    await streamChat(followup, vi.fn(), signal, conversationId);
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      messages: followup, conversation_id: id,
+    });
+  });
   it("preserves split UTF-8 characters and parses a final line without a newline", async () => {
     const fetch = mockStream(events, true, false);
     const observed: ChatEvent[] = [];

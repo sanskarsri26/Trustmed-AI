@@ -97,6 +97,14 @@ class MemoryRetriever:
         values = {}
         entities = [entity.model_dump(mode="json") for entity in explicit.resolved_entities]
         correction = CORRECTION.fullmatch(query.strip())
+        unresolved_alternative = bool(
+            entities
+            and MULTIPLE.search(query)
+            and any(
+                re.search(rf"\b{re.escape(term)}\b", query, re.I)
+                for term in self.terminology.excluded
+            )
+        )
         if correction and not entities:
             # Preserve an explicitly corrected surface label without claiming normalization.
             entities = [{"canonical_name": correction[1].strip(), "entity_id": None}]
@@ -108,7 +116,9 @@ class MemoryRetriever:
         ):
             values["ACTIVE_ENTITY"] = entities
             values["ACTIVE_TOPIC"] = [entity["canonical_name"] for entity in entities]
-            values["AMBIGUOUS_TOPIC"] = bool(COMPARISON.search(query) and len(entities) < 2)
+            values["AMBIGUOUS_TOPIC"] = unresolved_alternative or bool(
+                COMPARISON.search(query) and len(entities) < 2
+            )
             values["REFERENCE_BINDING"] = None
             values["USER_STATED_CONTEXT"] = None
         if understood is not None:

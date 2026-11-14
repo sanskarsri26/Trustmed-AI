@@ -30,6 +30,7 @@ export type ChatEvent =
       };
       done_reason?: string | null;
       trust_score?: unknown;
+      conversation_id?: string;
     }
   | { type: "error"; error: string };
 
@@ -128,7 +129,8 @@ function parseEvent(line: string): ChatEvent {
     ].every((key) =>
       isNumber((value.timing as Record<string, unknown>)[key]),
     ) &&
-    (value.done_reason === undefined || isNullableString(value.done_reason))
+    (value.done_reason === undefined || isNullableString(value.done_reason)) &&
+    (value.conversation_id === undefined || typeof value.conversation_id === "string")
   )
     return value as ChatEvent;
   throw new Error(INVALID_STREAM);
@@ -138,7 +140,7 @@ function throwIfAborted(signal: AbortSignal) {
   if (signal.aborted) throw new DOMException("Request stopped.", "AbortError");
 }
 
-function requestBody(messages: ChatMessage[]): string {
+function requestBody(messages: ChatMessage[], conversationId?: string): string {
   if (
     !messages.length ||
     messages.length > 20 ||
@@ -164,7 +166,7 @@ function requestBody(messages: ChatMessage[]): string {
     throw new Error(
       "This conversation is full. Start a new conversation to continue.",
     );
-  const body = JSON.stringify({ messages });
+  const body = JSON.stringify({ messages, conversation_id: conversationId });
   if (new TextEncoder().encode(body).byteLength > 65536) {
     throw new Error(
       "This conversation is too large. Start a new conversation or shorten your question.",
@@ -198,9 +200,10 @@ export async function streamChat(
   messages: ChatMessage[],
   onEvent: (event: ChatEvent) => void,
   signal: AbortSignal,
+  conversationId?: string,
 ): Promise<void> {
   throwIfAborted(signal);
-  const body = requestBody(messages);
+  const body = requestBody(messages, conversationId);
   let response: Response;
   try {
     response = await fetch("/api/chat", {

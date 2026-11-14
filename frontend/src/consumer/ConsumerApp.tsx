@@ -24,7 +24,6 @@ import {
   checkHealth,
   safeSourceUrl,
   streamChat,
-  type ChatMessage,
   type Evidence,
 } from "../lib/api";
 import ConsumerAnswer from "./ConsumerAnswer";
@@ -43,7 +42,7 @@ type Turn = {
   error?: string;
   trustScore?: unknown;
 };
-type Snapshot = { turns: Turn[]; draft: string; mode: Mode };
+type Snapshot = { turns: Turn[]; draft: string; mode: Mode; conversationId?: string };
 
 function Mark({ className = "" }: { className?: string }) {
   return (
@@ -157,6 +156,7 @@ export default function ConsumerApp() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<Mode>("live");
+  const [conversationId, setConversationId] = useState<string>();
   const [health, setHealth] = useState<"checking" | "online" | "offline">(
     "offline",
   );
@@ -266,7 +266,8 @@ export default function ConsumerApp() {
   function startOver(nextMode = mode) {
     if (busy) return;
     if (turns.length || draft || nextMode !== mode)
-      setUndo({ turns, draft, mode });
+      setUndo({ turns, draft, mode, conversationId });
+    setConversationId(undefined);
     setTurns([]);
     setDraft("");
     setMode(nextMode);
@@ -281,13 +282,6 @@ export default function ConsumerApp() {
     const question = (suppliedQuestion ?? draft).trim();
     if (!question || busy) return;
     const id = crypto.randomUUID();
-    const messages: ChatMessage[] = turns
-      .filter((turn) => turn.status === "ready")
-      .flatMap((turn) => [
-        { role: "user" as const, content: turn.question },
-        { role: "assistant" as const, content: turn.answer },
-      ]);
-    messages.push({ role: "user", content: question });
     const next: Turn = {
       id,
       question,
@@ -319,7 +313,7 @@ export default function ConsumerApp() {
     requestRef.current = abort;
     try {
       await streamChat(
-        messages,
+        [{ role: "user", content: question }],
         (event) => {
           if (event.type === "evidence")
             patchTurn(id, { evidence: event.evidence });
@@ -328,7 +322,8 @@ export default function ConsumerApp() {
               answer: turn.answer + event.content,
               status: "writing",
             }));
-          if (event.type === "done")
+          if (event.type === "done") {
+            setConversationId(event.conversation_id);
             patchTurn(id, {
               answer: event.answer,
               evidence: event.evidence,
@@ -336,8 +331,10 @@ export default function ConsumerApp() {
               limited: event.done_reason === "length",
               trustScore: event.trust_score,
             });
+          }
         },
         abort.signal,
+        conversationId,
       );
     } catch (error) {
       patchTurn(
@@ -722,6 +719,7 @@ export default function ConsumerApp() {
               setTurns(undo.turns);
               setDraft(undo.draft);
               setMode(undo.mode);
+              setConversationId(undo.conversationId);
               setUndo(null);
             }}
           >

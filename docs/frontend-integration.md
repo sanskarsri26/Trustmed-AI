@@ -7,7 +7,9 @@ existing PostgreSQL and Voyager environment variables loaded in the server shell
 Start Vite from `frontend` and open `/consumer.html`. Live Voyager is the consumer
 page default. The adapter runs the existing grounded pipeline with BM25 and Dense,
 returns verified E citations, and shows the current calibration status. It accepts
-the latest user question only. Persistent conversations remain available via the CLI.
+the latest user question and an optional conversation ID. The browser reuses the ID
+returned with each live answer. PostgreSQL stores the conversation using migration
+`0004_conversation`. New chat starts a separate session.
 The Ollama server described below is the legacy prototype.
 
 The browser interface connects to the local chat service. Separate retrieval and
