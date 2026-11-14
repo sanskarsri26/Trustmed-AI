@@ -517,3 +517,8 @@ matched full-system, baseline RAG and base LLM runs; complete failure grids;
 reviewed claim/citation/answer metrics; TrustScore diagnostics; and the historical
 13-versus-59-document passage comparison. Independent review remains separate
 from model verification and internal development judgments.
+
+The [final model-assisted research evaluation](docs/final_research_evaluation.md)
+now includes the reserved validation/test pilot, blinded source judgments,
+paired intervals and calibration diagnostics. Its [metric export](docs/research/final_metrics_2026_11_14.json)
+preserves both the positive support findings and the routing/coverage limitations.
