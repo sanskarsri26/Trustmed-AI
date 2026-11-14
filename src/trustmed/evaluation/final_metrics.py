@@ -380,3 +380,14 @@ def memory_evidence_leaks(evidence, history_ids):
         ):
             leaks.append(row["evidence_id"])
     return {"evidence_count": len(evidence), "leaked_ids": leaks, "safe": not leaks}
+
+
+def fresh_retrieval(resolved_query, calls, *, clarification=False):
+    if type(clarification) is not bool:
+        raise ValueError("clarification must be boolean")
+    return {
+        "calls": len(calls),
+        "valid": not calls
+        if clarification
+        else bool(calls) and all(call["query"] == resolved_query for call in calls),
+    }

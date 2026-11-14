@@ -227,3 +227,10 @@ def test_memory_evidence_leaks():
     ]
     assert m.memory_evidence_leaks(rows, {"m1"})["leaked_ids"] == ["E2", "E3"]
     assert m.memory_evidence_leaks(rows[:1], {"m1"})["safe"]
+
+
+def test_fresh_retrieval():
+    assert m.fresh_retrieval("Metformin", [{"query": "Metformin"}])["valid"]
+    assert not m.fresh_retrieval("A1C", [{"query": "Metformin"}])["valid"]
+    assert not m.fresh_retrieval("A1C", [])["valid"]
+    assert m.fresh_retrieval("it", [], clarification=True)["valid"]
