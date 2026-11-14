@@ -92,12 +92,20 @@ def main():
             from trustmed.knowledge_graph.neo4j_projection import connect, database
             from trustmed.retrieval.graph import GraphRetriever
 
-            driver = resources.enter_context(connect())
-            driver.verify_connectivity()
-            aliases = {}
-            for (_, alias), (system, candidate) in terms.concepts.items():
-                aliases.setdefault((system, str(candidate["id"])), []).append(alias)
-            retrievers["graph"] = GraphRetriever(driver, database(), session, aliases)
+            try:
+                driver = resources.enter_context(connect())
+                driver.verify_connectivity()
+            except Exception as exc:
+                graph_status = type(exc).__name__
+            else:
+                aliases = {}
+                for (_, alias), (system, candidate) in terms.concepts.items():
+                    aliases.setdefault((system, str(candidate["id"])), []).append(alias)
+                retrievers["graph"] = GraphRetriever(driver, database(), session, aliases)
+                graph_status = "HEALTHY"
+            configs.get("trustmed", {})["graph_available"] = graph_status == "HEALTHY"
+            configs.get("trustmed", {})["graph_status"] = graph_status
+            (args.output / "configs.json").write_text(json.dumps(configs, indent=2) + "\n")
         pipeline = build_pipeline(
             terms,
             retrievers,
@@ -116,7 +124,11 @@ def main():
         }
         # Warm the fixed encoder once, separately from per-response timing.
         warm_started = perf_counter()
-        dense.search("embedding warmup", top_k=1)
+        try:
+            dense.search("embedding warmup", top_k=1)
+        except Exception:
+            # Capture actual retrieval failures per question; base LLM can still run.
+            pass
         warmup_seconds = perf_counter() - warm_started
         for question in questions:
             for name in args.systems:
@@ -137,6 +149,7 @@ def main():
                 )
     report = build_report(questions, predictions, args.systems, configs)
     report["warmup_seconds"] = warmup_seconds
+    report["run_configs"] = configs
     (args.output / "report.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
 
 
