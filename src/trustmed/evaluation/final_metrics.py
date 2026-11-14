@@ -88,3 +88,14 @@ def passage_scores(ranked, grades, k=5):
         "ndcg": ratio(dcg, idcg),
         "judged_fraction": ratio(sum(x in grades for x in top), len(top)),
     }
+
+
+def direct_evidence(ranked, grades, k=5):
+    passage_scores(ranked, grades, k)
+    direct = [i for i, key in enumerate(ranked[:k], 1) if grades.get(key) == 2]
+    return {
+        "direct_at_1": float(bool(ranked) and grades.get(ranked[0]) == 2),
+        "direct_hit_at_k": float(bool(direct)),
+        "direct_count": len(direct),
+        "first_direct_rank": direct[0] if direct else None,
+    }

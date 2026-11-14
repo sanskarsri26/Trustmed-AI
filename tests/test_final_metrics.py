@@ -53,3 +53,9 @@ def test_passage_metrics():
     assert m.passage_scores([], {})["recall_pooled"] is None
     with pytest.raises(ValueError):
         m.passage_scores(["a", "a"], {"a": 2})
+
+
+def test_partial_is_not_sufficient():
+    result = m.direct_evidence(["partial", "direct"], {"partial": 1, "direct": 2})
+    assert result == dict(direct_at_1=0, direct_hit_at_k=1, direct_count=1, first_direct_rank=2)
+    assert m.direct_evidence(["partial"], {"partial": 1})["direct_hit_at_k"] == 0
