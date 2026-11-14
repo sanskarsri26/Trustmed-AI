@@ -261,3 +261,14 @@ def score_contract(score, status, *, abstained=False, factual_claims=0):
     requires_null = abstained or not factual_claims or status != "CALIBRATED"
     valid = score is None if requires_null else score is not None
     return {"valid": valid, "misleading_score": requires_null and score is not None}
+
+
+def score_ordering(pairs):
+    from itertools import combinations
+
+    pairs = [(finite(score, high=10), finite(support, high=1)) for score, support in pairs]
+    comparable = [(a, b) for a, b in combinations(pairs, 2) if a[1] != b[1]]
+    credit = sum(
+        0.5 if a[0] == b[0] else float((a[0] - b[0]) * (a[1] - b[1]) > 0) for a, b in comparable
+    )
+    return {"comparable_pairs": len(comparable), "concordance": ratio(credit, len(comparable))}

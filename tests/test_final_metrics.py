@@ -165,3 +165,10 @@ def test_score_contract():
     assert not m.score_contract(None, "CALIBRATED", factual_claims=1)["valid"]
     with pytest.raises(ValueError):
         m.score_contract(11, "CALIBRATED")
+
+
+def test_score_ordering():
+    assert m.score_ordering([(2, 0), (8, 1)])["concordance"] == 1
+    assert m.score_ordering([(8, 0), (2, 1)])["concordance"] == 0
+    assert m.score_ordering([(8, 0), (8, 1)])["concordance"] == 0.5
+    assert m.score_ordering([(8, 1), (9, 1)])["concordance"] is None
