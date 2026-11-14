@@ -92,3 +92,20 @@ def test_malformed_baseline_preserves_billed_usage():
     result = GenerationBaseline(generator)({"question": "Query?"})
     assert result["error"] == "MalformedBaselineResponse"
     assert result["model_calls"][0]["usage"]["total_tokens"] == 123
+
+
+def test_baseline_requests_the_advertised_structured_schema():
+    from unittest.mock import Mock
+
+    from trustmed.evaluation.final_adapters import GenerationBaseline
+
+    generator = Mock()
+    generator.metadata = dict(
+        model="qwen3-30b-a3b", temperature=0, max_tokens=640, supports_response_schema=True
+    )
+    generator._request.return_value = ({"choices": []}, {})
+    GenerationBaseline(generator)({"question": "Query?"})
+    payload = generator._request.call_args.args[2]
+    assert payload["response_format"]["json_schema"]["strict"] is True
+    schema = payload["response_format"]["json_schema"]["schema"]
+    assert set(schema["required"]) == set(schema["properties"])

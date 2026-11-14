@@ -119,6 +119,17 @@ class GenerationBaseline:
         }
         if config.get("reasoning_effort") is not None:
             payload["reasoning_effort"] = config["reasoning_effort"]
+        schema = GroundedDraft.model_json_schema()
+        schema["required"] = list(schema["properties"])
+        for field in schema["properties"].values():
+            field.pop("default", None)
+        if config.get("supports_response_schema"):
+            payload["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": "GroundedDraft", "strict": True, "schema": schema},
+            }
+        else:
+            payload["messages"][0]["content"] += " Match this schema: " + json.dumps(schema)
         started = perf_counter()
         body, _ = self.generator._request("POST", "chat/completions", payload)
         try:
