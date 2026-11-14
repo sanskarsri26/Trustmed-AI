@@ -62,7 +62,7 @@ function isEvidence(value: unknown): value is Evidence[] {
     if (
       !isObject(item) ||
       typeof item.citation !== "string" ||
-      !/^S[1-9]\d*$/.test(item.citation) ||
+      !/^[SE][1-9]\d*$/.test(item.citation) ||
       citations.has(item.citation) ||
       typeof item.chunk_id !== "string" ||
       !item.chunk_id ||
@@ -186,7 +186,7 @@ function httpError(status: number): Error {
   }
   if (status === 503) {
     return new Error(
-      "The local model is unavailable. Start Ollama and the TrustMed API, then try again.",
+      "The live service is unavailable. Start the TrustMed API, then try again.",
     );
   }
   return new Error(
@@ -235,7 +235,7 @@ export async function streamChat(
     if (event.type === "error") {
       onEvent(event);
       throw new Error(
-        "The local model stopped before finishing. Check Ollama and try again.",
+        "The live service stopped before finishing. Check the TrustMed API and try again.",
       );
     }
     if (event.type === "evidence") {
@@ -246,7 +246,7 @@ export async function streamChat(
     } else if (event.type === "token") {
       answer += event.content;
     } else {
-      if (!answer || event.answer !== answer)
+      if ((!answer && !isObject(event.trust_score)) || (answer && event.answer !== answer))
         throw new Error(INCOMPLETE_STREAM);
       completed = true;
     }

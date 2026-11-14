@@ -93,7 +93,7 @@ describe("streamChat", () => {
         (event) => observed.push(event),
         new AbortController().signal,
       ),
-    ).rejects.toThrow("The local model stopped before finishing");
+    ).rejects.toThrow("The live service stopped before finishing");
     expect(observed).toEqual([events[0], backendError]);
   });
 
@@ -148,7 +148,7 @@ describe("streamChat", () => {
     );
     await expect(
       streamChat(messages, vi.fn(), new AbortController().signal),
-    ).rejects.toThrow("Start Ollama and the TrustMed API");
+    ).rejects.toThrow("Start the TrustMed API");
   });
 
   it("gives a setup action for a network failure", async () => {
@@ -219,7 +219,7 @@ describe("streamChat", () => {
     );
     await expect(
       streamChat(messages, vi.fn(), new AbortController().signal),
-    ).rejects.toThrow("The local model stopped");
+    ).rejects.toThrow("The live service stopped");
     expect(cancel).toHaveBeenCalledOnce();
   });
 

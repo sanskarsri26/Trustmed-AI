@@ -63,11 +63,58 @@ class ClaimFactors(Contract):
         )
 
 
-class CalibrationRecord(Contract):
+class EvaluationCalibrationRecord(Contract):
+    query_id: Identifier | None = None
     claim_id: Identifier
     raw_z: Unit
     support_label: Literal[0, 1]
+    split: Literal["development", "validation", "test"]
+
+
+class CalibrationRecord(EvaluationCalibrationRecord):
     split: Literal["development"]
+
+
+def calibration_diagnostics(calibration, records):
+    rows = list(records)
+    if not rows:
+        raise ValueError("Calibration diagnostics require at least one reviewed claim")
+    predictions = [(calibration.apply(row.raw_z), row.support_label) for row in rows]
+    bins = [[] for _ in range(5)]
+    for probability, label in predictions:
+        bins[min(4, int(probability * 5))].append((probability, label))
+    return {
+        "sample_count": len(rows),
+        "positive_count": sum(row.support_label for row in rows),
+        "negative_count": sum(1 - row.support_label for row in rows),
+        "input_fingerprint": hashlib.sha256(
+            json.dumps(
+                [
+                    row.model_dump()
+                    for row in sorted(rows, key=lambda r: (r.query_id or "", r.claim_id))
+                ],
+                sort_keys=True,
+            ).encode()
+        ).hexdigest(),
+        "brier_score": mean((probability - label) ** 2 for probability, label in predictions),
+        "log_loss": mean(
+            -log(max(1e-15, probability if label else 1 - probability))
+            for probability, label in predictions
+        ),
+        "mean_predicted_support": mean(probability for probability, _ in predictions),
+        "actual_support_rate": mean(label for _, label in predictions),
+        "bins": [
+            {
+                "lower": index / 5,
+                "upper": (index + 1) / 5,
+                "count": len(group),
+                "predicted_support": mean(p for p, _ in group),
+                "support_rate": mean(label for _, label in group),
+            }
+            for index, group in enumerate(bins)
+            if group
+        ],
+    }
 
 
 class Calibration(Contract):
@@ -78,21 +125,34 @@ class Calibration(Contract):
     intercept: float
     fitted_at: datetime
     config_hash: str = CONFIG_HASH
+    formula_version: Literal["claim-strength-v1"] = "claim-strength-v1"
+    scale: Literal["0-10"] = "0-10"
+    solver: Literal["newton-l2-v1"] = "newton-l2-v1"
+    positive_count: int | None = Field(default=None, ge=1)
+    negative_count: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def check_rubric(self):
         if self.config_hash != CONFIG_HASH:
             raise ValueError("Calibration was fitted with a different scoring rubric")
+        if (self.positive_count is not None or self.negative_count is not None) and (
+            (self.positive_count or 0) + (self.negative_count or 0) != self.sample_count
+            or self.positive_count is None
+            or self.negative_count is None
+        ):
+            raise ValueError("Calibration label counts do not match its sample count")
         return self
 
     @classmethod
     def fit(cls, records):
         rows = sorted(
             (CalibrationRecord.model_validate(row) for row in records),
-            key=lambda row: row.claim_id,
+            key=lambda row: (row.query_id or "", row.claim_id),
         )
         labels = [row.support_label for row in rows]
-        if set(labels) != {0, 1} or len({row.claim_id for row in rows}) != len(rows):
+        if set(labels) != {0, 1} or len({(row.query_id, row.claim_id) for row in rows}) != len(
+            rows
+        ):
             raise ValueError("Calibration requires unique development claims and both labels")
         design = np.array([[1.0, row.raw_z] for row in rows])
         intercept = log(sum(labels) / (len(labels) - sum(labels)))
@@ -119,6 +179,8 @@ class Calibration(Contract):
             slope=float(parameters[1]),
             intercept=float(parameters[0]),
             fitted_at=datetime.now(UTC),
+            positive_count=sum(labels),
+            negative_count=len(labels) - sum(labels),
         )
 
     def apply(self, raw_z):
@@ -147,7 +209,7 @@ class ClaimTrustScore(Contract):
 
 
 class AnswerTrustScore(Contract):
-    score_0_100: float | None = Field(ge=0, le=100)
+    score_0_10: float | None = Field(ge=0, le=10)
     status: Literal["NO_FACTUAL_CLAIMS", "CALIBRATION_PENDING", "CALIBRATED"]
     factual_claim_count: int
     unsupported_claim_count: int
@@ -214,9 +276,9 @@ def score_claims(request: GroundingRequest, verified: list[VerifiedClaim], calib
         status = "CALIBRATION_PENDING"
         if calibration:
             status = "CALIBRATED"
-            score = 100 * mean(calibration.apply(row.raw_z) for row in scores)
+            score = 10 * mean(calibration.apply(row.raw_z) for row in scores)
     return AnswerTrustScore(
-        score_0_100=score,
+        score_0_10=score,
         status=status,
         factual_claim_count=len(scores),
         unsupported_claim_count=sum(row.state != "SUPPORTED" for row in verified),

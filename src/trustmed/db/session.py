@@ -31,7 +31,13 @@ def database_url():
 
 
 def database_engine():
-    return create_engine(database_url(), pool_pre_ping=True, hide_parameters=True)
+    return create_engine(
+        database_url(),
+        pool_pre_ping=True,
+        hide_parameters=True,
+        connect_args={"connect_timeout": 5, "options": "-c statement_timeout=15000"},
+        pool_timeout=10,
+    )
 
 
 def session_factory(engine=None):

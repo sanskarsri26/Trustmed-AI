@@ -21,8 +21,8 @@ export function displayTrustScore(raw: unknown): DisplayTrustScore {
     return { value: null, status: "pending" };
   if (score.status === "NO_FACTUAL_CLAIMS")
     return { value: null, status: "not_applicable" };
-  if (score.status === "CALIBRATED" && inRange(score.score_0_100, 100)) {
-    return { value: score.score_0_100 / 10, status: "available" };
+  if (score.status === "CALIBRATED" && inRange(score.score_0_10, 10)) {
+    return { value: score.score_0_10, status: "available" };
   }
   return { value: null, status: "unavailable" };
 }

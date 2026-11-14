@@ -25,6 +25,9 @@ def connect():
     return GraphDatabase.driver(
         os.getenv("TRUSTMED_NEO4J_URI", "bolt://127.0.0.1:7687"),
         auth=(os.getenv("TRUSTMED_NEO4J_USER", "neo4j"), password),
+        connection_timeout=5,
+        connection_acquisition_timeout=10,
+        max_transaction_retry_time=5,
     )
 
 

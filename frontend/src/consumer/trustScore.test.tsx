@@ -7,15 +7,15 @@ describe("TrustScore display", () => {
   it.each([0, 7.5, 10])("preserves a direct 0-10 score of %s", (value) => {
     expect(displayTrustScore(value)).toEqual({ value, status: "available" });
   });
-  it("converts only the explicit calibrated 0-100 contract", () => {
+  it("reads the explicit calibrated 0-10 contract", () => {
     expect(
-      displayTrustScore({ status: "CALIBRATED", score_0_100: 86 }),
+      displayTrustScore({ status: "CALIBRATED", score_0_10: 8.6 }),
     ).toEqual({ value: 8.6, status: "available" });
-    expect(displayTrustScore({ status: "CALIBRATED", score_0_100: 0 })).toEqual(
+    expect(displayTrustScore({ status: "CALIBRATED", score_0_10: 0 })).toEqual(
       { value: 0, status: "available" },
     );
     expect(
-      displayTrustScore({ status: "CALIBRATED", score_0_100: 100 }),
+      displayTrustScore({ status: "CALIBRATED", score_0_10: 10 }),
     ).toEqual({ value: 10, status: "available" });
   });
   it.each([
@@ -28,8 +28,8 @@ describe("TrustScore display", () => {
     Infinity,
     {},
     [],
-    { score_0_100: 86 },
-    { status: "CALIBRATED", score_0_100: 101 },
+    { score_0_10: 8.6 },
+    { status: "CALIBRATED", score_0_10: 10.1 },
   ])("does not invent a score from %j", (input) => {
     expect(displayTrustScore(input)).toEqual({
       value: null,
@@ -38,10 +38,10 @@ describe("TrustScore display", () => {
   });
   it("preserves pending and not-applicable states instead of showing zero", () => {
     expect(
-      displayTrustScore({ status: "CALIBRATION_PENDING", score_0_100: null }),
+      displayTrustScore({ status: "CALIBRATION_PENDING", score_0_10: null }),
     ).toEqual({ value: null, status: "pending" });
     expect(
-      displayTrustScore({ status: "NO_FACTUAL_CLAIMS", score_0_100: null }),
+      displayTrustScore({ status: "NO_FACTUAL_CLAIMS", score_0_10: null }),
     ).toEqual({ value: null, status: "not_applicable" });
   });
   it("shows a real zero with a meter and a missing value without one", () => {

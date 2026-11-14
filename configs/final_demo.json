@@ -1,0 +1,19 @@
+{
+  "version": "final-demo-v1",
+  "provider": "ASU_VOYAGER",
+  "model": "qwen3-30b-a3b",
+  "retrieval_config": "configs/retrieval.yaml",
+  "rrf_k": 60,
+  "candidate_k": 20,
+  "top_k": 5,
+  "embedding_model": "sentence-transformers/multi-qa-mpnet-base-cos-v1",
+  "embedding_revision": "d51b22a1dfa8184e9258074e56e2875e50612dca",
+  "corpus_sha256": "7631f689f430cad84d7d8ceea4eb036795c618d07f733055697c669158f35e05",
+  "embedding_manifest_sha256": "92fe8627ed9fc4e7a0723d463e346af14898211de46b7b33b7368ff46e364a90",
+  "graph_schema": "0002_knowledge",
+  "experience_schema": "0003_experience",
+  "memory_schema": "0004_conversation",
+  "trustscore_formula": "claim-strength-v1",
+  "trustscore_scale": "0-10",
+  "calibration": null
+}
