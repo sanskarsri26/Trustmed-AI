@@ -99,3 +99,16 @@ def direct_evidence(ranked, grades, k=5):
         "direct_count": len(direct),
         "first_direct_rank": direct[0] if direct else None,
     }
+
+
+def source_balance(evidence):
+    from collections import Counter
+
+    counts = Counter(item.get("source_name") or "UNKNOWN" for item in evidence)
+    shares = {key: value / len(evidence) for key, value in sorted(counts.items())}
+    return {
+        "counts": dict(counts),
+        "shares": shares,
+        "dominant_share": max(shares.values(), default=None),
+        "hhi": sum(value**2 for value in shares.values()) if shares else None,
+    }

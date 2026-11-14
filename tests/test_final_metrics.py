@@ -59,3 +59,11 @@ def test_partial_is_not_sufficient():
     result = m.direct_evidence(["partial", "direct"], {"partial": 1, "direct": 2})
     assert result == dict(direct_at_1=0, direct_hit_at_k=1, direct_count=1, first_direct_rank=2)
     assert m.direct_evidence(["partial"], {"partial": 1})["direct_hit_at_k"] == 0
+
+
+def test_source_balance():
+    result = m.source_balance([{"source_name": "A"}, {"source_name": "A"}, {"source_name": "B"}])
+    assert result["dominant_share"] == pytest.approx(2 / 3)
+    assert result["hhi"] == pytest.approx(5 / 9)
+    assert m.source_balance([])["dominant_share"] is None
+    assert m.source_balance([{}])["counts"] == {"UNKNOWN": 1}
