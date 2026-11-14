@@ -139,3 +139,17 @@ def passage_overlap(evidence, threshold=0.8):
         "high_overlap_pairs": sum(s >= threshold for s in similarities),
         "high_overlap_rate": ratio(sum(s >= threshold for s in similarities), len(similarities)),
     }
+
+
+def pool_coverage(rankings, judgments, k=5):
+    if type(k) is not int or k < 1:
+        raise ValueError("k must be positive")
+    expected = {(row["question_id"], key) for row in rankings for key in row["ranked"][:k]}
+    observed = set(judgments)
+    return {
+        "expected": len(expected),
+        "judged": len(expected & observed),
+        "coverage": ratio(len(expected & observed), len(expected)),
+        "missing": sorted(expected - observed),
+        "extra": sorted(observed - expected),
+    }

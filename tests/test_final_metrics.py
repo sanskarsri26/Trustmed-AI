@@ -88,3 +88,9 @@ def test_passage_overlap():
     )
     assert result == dict(pairs=3, high_overlap_pairs=1, high_overlap_rate=1 / 3)
     assert m.passage_overlap([{}, {}])["high_overlap_rate"] is None
+
+
+def test_judgment_pool():
+    result = m.pool_coverage([{"question_id": "q", "ranked": ["a", "b"]}], {("q", "a"): 2})
+    assert result["coverage"] == 0.5
+    assert result["missing"] == [("q", "b")]
