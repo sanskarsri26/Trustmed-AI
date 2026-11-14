@@ -41,3 +41,15 @@ def test_route_strata():
     assert result["mixed"] == {"n": 1, "accuracy": 0}
     assert result["none"]["accuracy"] == 1
     assert "clinical" not in result
+
+
+def test_passage_metrics():
+    result = m.passage_scores(["b", "missing", "a"], {"a": 2, "b": 1}, 3)
+    assert result["precision"] == pytest.approx(2 / 3)
+    assert result["recall_pooled"] == 1
+    assert result["f1_pooled"] == 0.8
+    assert result["judged_fraction"] == pytest.approx(2 / 3)
+    assert 0 < result["ndcg"] < 1
+    assert m.passage_scores([], {})["recall_pooled"] is None
+    with pytest.raises(ValueError):
+        m.passage_scores(["a", "a"], {"a": 2})

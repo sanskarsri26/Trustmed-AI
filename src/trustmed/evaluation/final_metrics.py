@@ -63,3 +63,28 @@ def routing_summary(pairs):
     return {
         key: {"n": len(values), "accuracy": mean(values)} for key, values in sorted(groups.items())
     }
+
+
+def passage_scores(ranked, grades, k=5):
+    """Keep duplicate slots but credit each passage once; report pool coverage."""
+    if type(k) is not int or k < 1 or len(set(ranked)) != len(ranked):
+        raise ValueError("positive cutoff and unique passage IDs required")
+    if any(type(g) is not int or g not in (0, 1, 2) for g in grades.values()):
+        raise ValueError("passage grades must be 0, 1, or 2")
+    top = ranked[:k]
+    relevant = {key for key, grade in grades.items() if grade > 0}
+    hits = len(set(top) & relevant)
+    precision, recall = hits / k, ratio(hits, len(relevant))
+    ideal = sorted((2**g - 1 for g in grades.values()), reverse=True)[:k]
+    dcg = sum((2 ** grades.get(key, 0) - 1) / math.log2(i + 2) for i, key in enumerate(top))
+    idcg = sum(gain / math.log2(i + 2) for i, gain in enumerate(ideal))
+    return {
+        "precision": precision,
+        "recall_pooled": recall,
+        "f1_pooled": ratio(2 * hits, k + len(relevant)) if relevant else None,
+        "reciprocal_rank_observed": next(
+            (1 / i for i, key in enumerate(top, 1) if key in relevant), 0
+        ),
+        "ndcg": ratio(dcg, idcg),
+        "judged_fraction": ratio(sum(x in grades for x in top), len(top)),
+    }
