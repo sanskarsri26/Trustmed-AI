@@ -67,3 +67,12 @@ def test_source_balance():
     assert result["hhi"] == pytest.approx(5 / 9)
     assert m.source_balance([])["dominant_share"] is None
     assert m.source_balance([{}])["counts"] == {"UNKNOWN": 1}
+
+
+def test_duplicate_slots():
+    result = m.duplicate_slots(
+        [{"chunk_id": "a", "document_id": "d"}, {"chunk_id": "b", "document_id": "d"}, {}]
+    )
+    assert result["document_id"] == dict(known=2, duplicate_slots=1, rate=0.5)
+    assert result["chunk_id"]["rate"] == 0
+    assert m.duplicate_slots([{}, {}])["chunk_id"]["rate"] is None

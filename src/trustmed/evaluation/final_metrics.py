@@ -112,3 +112,16 @@ def source_balance(evidence):
         "dominant_share": max(shares.values(), default=None),
         "hhi": sum(value**2 for value in shares.values()) if shares else None,
     }
+
+
+def duplicate_slots(evidence):
+    """Unknown identities stay unknown rather than forming a synthetic duplicate."""
+    result = {}
+    for field in ("chunk_id", "document_id"):
+        ids = [row[field] for row in evidence if row.get(field)]
+        result[field] = {
+            "known": len(ids),
+            "duplicate_slots": len(ids) - len(set(ids)),
+            "rate": ratio(len(ids) - len(set(ids)), len(ids)),
+        }
+    return result
