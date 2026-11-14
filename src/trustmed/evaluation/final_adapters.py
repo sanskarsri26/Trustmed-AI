@@ -23,7 +23,9 @@ def pipeline_prediction(result):
     ]
     score = answer.get("trust_score", {})
     output = {
-        "selected_agents": [str(agent) for agent in result.get("specialist_plan", [])],
+        "selected_agents": [
+            getattr(agent, "value", str(agent)) for agent in result.get("specialist_plan", [])
+        ],
         "evidence": passages("evidence"),
         "experience_evidence": passages("patient_experience_evidence"),
         "claims": claims,
@@ -40,6 +42,12 @@ def pipeline_prediction(result):
         ),
         "reference_resolution": result.get("reference_resolution"),
         "answer_kind": answer.get("answer_kind"),
+        "limitations": answer.get("limitations", []),
+        "claim_scores": [
+            {"claim_id": row["claim_id"], "score_0_10": 10 * row["calibrated_score"]}
+            for row in score.get("claim_scores", [])
+            if row.get("calibrated_score") is not None
+        ],
     }
     if answer:
         output.update(

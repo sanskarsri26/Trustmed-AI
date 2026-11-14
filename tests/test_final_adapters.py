@@ -69,3 +69,10 @@ def test_baseline_llm_receives_no_gold_or_retrieved_evidence():
     assert "SECRET_GOLD" not in json.dumps(payload)
     assert result["evidence"] == [] and not result["abstained"]
     assert "trust_score" not in result
+
+
+def test_pipeline_normalization_uses_route_enum_values():
+    from trustmed.schemas.common import AgentType
+
+    result = pipeline_prediction({"specialist_plan": [AgentType.DRUG, AgentType.LAB]})
+    assert result["selected_agents"] == ["drug", "lab"]
