@@ -88,3 +88,28 @@ def test_build_report():
         "claim_support.supported" not in report["systems"]["s"]["reviewed_by_method"]["unreviewed"]
     )
     assert len(report["prediction_sha256"]) == 64
+
+
+def test_reviewed_diagnostics_integrates_calibration_without_refitting():
+    questions = [{"id": "q", "should_abstain": False}]
+    row = {
+        "question_id": "q",
+        "system": "s",
+        "abstained": False,
+        "trust_score": 8,
+        "claims": [{"id": "c"}],
+        "claim_scores": [{"claim_id": "c", "score_0_10": 8}],
+        "review": {
+            "method": "independent_human",
+            "reviewer": "reviewer-1",
+            "claims": {"c": "supported"},
+            "memory": {"kind": "pronoun", "correct": True},
+        },
+    }
+    result = r.build_report(questions, [row], ["s"])["systems"]["s"]["reviewed_diagnostics"][
+        "independent_human"
+    ]
+    assert result["support_calibration"]["brier"] == pytest.approx(0.04)
+    assert result["support_calibration"]["n"] == 1
+    assert result["memory"]["pronoun"]["accuracy"] == 1
+    assert result["abstention"]["accuracy"] == 1

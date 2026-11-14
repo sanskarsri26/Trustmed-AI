@@ -202,6 +202,17 @@ def build_report(questions, predictions, systems, configs=None):
             },
             "failures": failure_summary(records),
             "observed": aggregate_metrics(scored, "observed"),
+            "reviewed_diagnostics": {
+                method: reviewed_diagnostics(
+                    questions,
+                    [
+                        row
+                        for row in records
+                        if row.get("review", {}).get("method", "unreviewed") == method
+                    ],
+                )
+                for method in cohorts
+            },
             "reviewed_by_method": {
                 method: aggregate_metrics(
                     [row for row in scored if row["review_method"] == method], "reviewed"
@@ -227,4 +238,41 @@ def build_report(questions, predictions, systems, configs=None):
             "Model reviews are separate from human reviews.",
             "Pooled recall is bounded to judged passages.",
         ],
+    }
+
+
+def reviewed_diagnostics(questions, rows):
+    """Caller supplies a single review-method cohort to avoid mixed denominators."""
+    by_id = {q["id"]: q for q in questions}
+    calibration, ordering, abstentions, routes, memory = [], [], [], [], []
+    for row in rows:
+        if row.get("error"):
+            continue
+        q, review = by_id[row["question_id"]], row.get("review", {})
+        if "expected_agents" in q and "selected_agents" in row:
+            routes.append((q["expected_agents"], row["selected_agents"]))
+        if "should_abstain" in q and "abstained" in row:
+            abstentions.append((q["should_abstain"], row["abstained"]))
+        if "memory" in review:
+            memory.append(review["memory"])
+        labels = review.get("claims")
+        if labels is not None:
+            support = m.claim_support([c["id"] for c in row.get("claims", [])], labels)
+            scores = row.get("claim_scores", [])
+            if len({s["claim_id"] for s in scores}) != len(scores):
+                raise ValueError("duplicate calibrated claim score")
+            for score in scores:
+                if score["claim_id"] in labels:
+                    calibration.append(
+                        (score["score_0_10"], float(labels[score["claim_id"]] == "supported"))
+                    )
+            if row.get("trust_score") is not None and support["supported"] is not None:
+                ordering.append((row["trust_score"], support["supported"]))
+    return {
+        "support_calibration": m.support_calibration(calibration),
+        "answer_score_ordering": m.score_ordering(ordering),
+        "abstention": m.abstention_metrics(abstentions),
+        "routing_confusion": m.route_confusion(routes),
+        "routing_by_kind": m.routing_summary(routes),
+        "memory": m.memory_accuracy(memory),
     }
