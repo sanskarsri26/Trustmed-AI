@@ -111,3 +111,24 @@ def reviewed_metrics(question, row):
             [(review["answer_supported"], review["answer_relevant"])]
         )
     return output
+
+
+def numeric_leaves(value, prefix=""):
+    for key, item in value.items():
+        name = f"{prefix}.{key}" if prefix else key
+        if isinstance(item, dict):
+            yield from numeric_leaves(item, name)
+        elif type(item) in (int, float, bool):
+            yield name, float(item)
+
+
+def aggregate_metrics(rows, key):
+    from statistics import mean
+
+    groups = {}
+    for row in rows:
+        for name, value in numeric_leaves(row[key]):
+            groups.setdefault(name, []).append(value)
+    return {
+        name: {"n": len(values), "mean": mean(values)} for name, values in sorted(groups.items())
+    }

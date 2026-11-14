@@ -43,3 +43,15 @@ def test_reviewed_metrics():
     assert result["answer_quality"]["supported_and_relevant_rate"] == 0
     assert result["citation_support"]["precision"] == 1
     assert r.reviewed_metrics({}, {"verification_decisions": ["SUPPORTED"]}) == {}
+
+
+def test_aggregation_coverage():
+    result = r.aggregate_metrics(
+        [
+            {"metrics": {"rate": None, "nested": {"score": 0.5}}},
+            {"metrics": {"rate": 1, "nested": {"score": 1}}},
+        ],
+        "metrics",
+    )
+    assert result["rate"] == {"n": 1, "mean": 1}
+    assert result["nested.score"] == {"n": 2, "mean": 0.75}
