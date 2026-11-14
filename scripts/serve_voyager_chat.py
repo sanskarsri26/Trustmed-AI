@@ -8,6 +8,7 @@ from time import perf_counter
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from trustmed.db.conversation import PostgresConversationStore
 from trustmed.db.session import session_factory
 from trustmed.local_chat import LocalChatServer, handler_for
 from trustmed.orchestration.pipeline import build_pipeline
@@ -37,6 +38,7 @@ class VoyagerChat:
         self.config = config
         self.terms = CuratedTerminology(Path("configs/terminology_demo.yaml"))
         self.sessions = session_factory()
+        self.conversations = PostgresConversationStore(self.sessions)
         self.generator = VoyagerGroundedGenerator()
         self.calibration = Calibration.load(calibration) if calibration else None
         self.lock = Lock()
@@ -50,7 +52,7 @@ class VoyagerChat:
             return False
         return True
 
-    def stream(self, request):
+    def stream(self, request, *, trace=None):
         if (
             request.messages[-1].role != "user"
             or sum(len(message.content) for message in request.messages) > 24000
@@ -60,6 +62,11 @@ class VoyagerChat:
         start = perf_counter()
         try:
             with self.lock, self.sessions() as session:
+                key = str(request.conversation_id) if request.conversation_id else None
+                if key is not None and self.conversations.get_conversation(key) is None:
+                    yield {"type": "error", "error": "Conversation not found. Start a new chat."}
+                    return
+                key = key or self.conversations.create_conversation()
                 pipeline = build_pipeline(
                     self.terms,
                     self.retrievers,
@@ -68,19 +75,35 @@ class VoyagerChat:
                     verifier=self.generator.verify,
                     provenance=postgres_provenance(session),
                     calibration=self.calibration,
+                    conversation_store=self.conversations,
                 )
-                result = pipeline.invoke({"user_query": request.messages[-1].content})
+                result = pipeline.invoke(
+                    {
+                        "user_query": request.messages[-1].content,
+                        "conversation_id": key,
+                    }
+                )
+                if trace is not None:
+                    trace(result)
         except Exception:
             yield {"type": "error", "error": "The verified Voyager pipeline is unavailable."}
             return
-        answer = result["grounded_answer"]
+        answer = result.get("grounded_answer") or {
+            "answer_text": result["final_response"],
+            "verified_claims": [],
+            "limitations": [],
+            "citations": [],
+            "model_metadata": {},
+            "trust_score": {"status": "NO_FACTUAL_CLAIMS"},
+        }
         if not answer["verified_claims"] and any(
             item.startswith("Generation or verification could not complete")
             for item in answer["limitations"]
         ):
             yield {"type": "error", "error": "Voyager could not complete the answer. Try again."}
             return
-        passages = {row.evidence_id: row.passage for row in result["grounding_request"].evidence}
+        grounding = result.get("grounding_request")
+        passages = {row.evidence_id: row.passage for row in grounding.evidence} if grounding else {}
         sources = [
             {
                 "citation": row["evidence_id"],
@@ -94,11 +117,13 @@ class VoyagerChat:
         ]
         calls = answer["model_metadata"].get("requests", [])
         totals = {}
-        for field, key in (
+        for field, usage_key in (
             ("input_tokens", "prompt_tokens"),
             ("output_tokens", "completion_tokens"),
         ):
-            values = [call["usage"][key] for call in calls if key in call.get("usage", {})]
+            values = [
+                call["usage"][usage_key] for call in calls if usage_key in call.get("usage", {})
+            ]
             totals[field] = sum(values) if values else None
         elapsed = perf_counter() - start
         yield {"type": "token", "content": answer["answer_text"]}
@@ -107,6 +132,7 @@ class VoyagerChat:
             "answer": answer["answer_text"],
             "evidence": sources,
             "trust_score": answer["trust_score"],
+            "conversation_id": key,
             "usage": totals,
             "timing": {
                 "server_latency_s": elapsed,

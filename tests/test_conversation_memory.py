@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -168,3 +169,61 @@ def test_user_assertion_cannot_verify_a_generated_causal_claim():
     assert result[0].state == "INSUFFICIENT"
     assert not result[0].verified_evidence_ids
     verifier.assert_not_called()
+
+
+def test_browser_reuses_conversation_for_followups_and_topic_switch():
+    from threading import Lock
+
+    from scripts.serve_voyager_chat import VoyagerChat
+    from trustmed.local_chat import ChatRequest
+
+    store, clinical, generator = Mock(), Mock(), Mock()
+    clinical.search.return_value = []
+    generator.metadata = {}
+    context = {}
+    clinical.chunks = [object()]
+    store.load.side_effect = lambda _: ([], dict(context))
+    store.save_turn.side_effect = lambda key, query, answer, updates: context.update(updates)
+    key = "a33af6fa-6b78-4f68-9aa8-57d58c04cd61"
+    store.create_conversation.return_value = key
+    chat = VoyagerChat.__new__(VoyagerChat)
+    chat.lock, chat.conversations = Lock(), store
+    chat.sessions = Mock()
+    chat.sessions.return_value = nullcontext(Mock())
+    chat.config = Mock()
+    chat.config.hybrid.model_dump.return_value = {}
+    chat.terms, chat.retrievers = TERMS, {"bm25": clinical, "dense": clinical, "hybrid": clinical}
+    chat.generator, chat.calibration = generator, None
+    conversation_id = None
+    cases = [
+        ("What is metformin used for?", "What is metformin used for?", "Metformin", "drug"),
+        ("Does it have side effects?", "Does Metformin have side effects?", "Metformin", "drug"),
+        ("What about A1C?", "What about A1C?", "HbA1c test", "lab"),
+        ("What does it measure?", "What does HbA1c test measure?", "HbA1c test", "lab"),
+    ]
+    for raw, resolved, topic, role in cases:
+        trace = []
+        request = ChatRequest.model_validate(
+            {
+                "messages": [{"role": "user", "content": raw}],
+                "conversation_id": conversation_id,
+            }
+        )
+        clinical.search.reset_mock()
+        done = list(chat.stream(request, trace=trace.append))[-1]
+        assert done["conversation_id"] == key
+        conversation_id = done["conversation_id"]
+        assert trace[0]["resolved_query"] == resolved
+        assert [agent.value for agent in trace[0]["specialist_plan"]] == [role]
+        assert context["ACTIVE_TOPIC"] == [topic]
+        assert not trace[0]["grounding_request"].evidence
+        assert all(call.args[0] == resolved for call in clinical.search.call_args_list)
+        assert clinical.search.called
+    store.create_conversation.assert_called_once()
+
+
+def test_unresolved_drug_in_explicit_list_is_ambiguous():
+    memory = MemoryRetriever(Mock(), TERMS)
+    query = "Tell me about metformin and insulin."
+    context = memory.extract(query, understand(query, TERMS), "EXPLICIT")
+    assert memory.resolve("Does it have side effects?", context)[1] == "AMBIGUOUS_REFERENCE"
