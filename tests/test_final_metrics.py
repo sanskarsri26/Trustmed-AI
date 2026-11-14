@@ -11,3 +11,13 @@ def test_numeric_contract():
             m.finite(value)
     assert m.finite(10, high=10) == 10
     assert m.ratio(0, 0) is None
+
+
+def test_exact_routing():
+    assert m.route_exact([], []) == 1
+    assert m.route_exact(["drug", "lab"], ["lab", "drug"]) == 1
+    assert m.route_exact(["drug", "lab"], ["drug"]) == 0
+    with pytest.raises(ValueError):
+        m.route_exact([], ["unknown"])
+    with pytest.raises(ValueError):
+        m.route_exact([], ["drug", "drug"])

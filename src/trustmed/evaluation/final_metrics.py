@@ -12,3 +12,18 @@ def finite(value, *, low=0, high=math.inf):
 
 def ratio(numerator, denominator):
     return numerator / denominator if denominator else None
+
+
+ROUTES = {"drug", "clinical", "lab"}
+
+
+def route_set(values):
+    if not isinstance(values, list) or any(v not in ROUTES for v in values):
+        raise ValueError("routes must be a list of drug, clinical, or lab")
+    if len(set(values)) != len(values):
+        raise ValueError("duplicate route")
+    return set(values)
+
+
+def route_exact(expected, predicted):
+    return float(route_set(expected) == route_set(predicted))
