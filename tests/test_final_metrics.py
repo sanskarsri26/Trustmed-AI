@@ -188,3 +188,12 @@ def test_support_calibration():
     assert m.support_calibration([])["brier"] is None
     with pytest.raises(ValueError):
         m.support_calibration([(5, 0.5)])
+
+
+def test_abstention_metrics():
+    result = m.abstention_metrics([(True, True), (True, False), (False, True), (False, False)])
+    assert result["precision"] == result["recall"] == result["f1"] == 0.5
+    assert result["answer_coverage"] == 0.5
+    assert m.abstention_metrics([])["accuracy"] is None
+    with pytest.raises(ValueError):
+        m.abstention_metrics([(1, True)])

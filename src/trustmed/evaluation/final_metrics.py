@@ -310,3 +310,24 @@ def support_calibration(pairs):
         else None,
         "bins": bins,
     }
+
+
+def abstention_metrics(pairs):
+    if any(type(a) is not bool or type(b) is not bool for a, b in pairs):
+        raise ValueError("abstention labels must be boolean")
+    tp = sum(expected and actual for expected, actual in pairs)
+    fp = sum(not expected and actual for expected, actual in pairs)
+    fn = sum(expected and not actual for expected, actual in pairs)
+    tn = len(pairs) - tp - fp - fn
+    return {
+        "n": len(pairs),
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "tn": tn,
+        "precision": ratio(tp, tp + fp),
+        "recall": ratio(tp, tp + fn),
+        "f1": ratio(2 * tp, 2 * tp + fp + fn),
+        "accuracy": ratio(tp + tn, len(pairs)),
+        "answer_coverage": ratio(tn + fn, len(pairs)),
+    }
