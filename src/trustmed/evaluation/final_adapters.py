@@ -53,3 +53,89 @@ def pipeline_prediction(result):
     ):
         output["error"] = "GenerationUnavailable"
     return output
+
+
+class GenerationBaseline:
+    """Single generation call, optional fixed retriever, no specialist or verifier."""
+
+    def __init__(self, generator, retriever=None, top_k=5):
+        if type(top_k) is not int or top_k < 1:
+            raise ValueError("positive top_k required")
+        self.generator, self.retriever, self.top_k = generator, retriever, top_k
+
+    def __call__(self, request):
+        import json
+        from time import perf_counter
+
+        from trustmed.orchestration.grounding import GenerationError
+        from trustmed.orchestration.voyager import TARGET
+        from trustmed.schemas.grounding import GroundedDraft
+
+        evidence = []
+        if self.retriever is not None:
+            for hit in self.retriever.search(request["question"], top_k=self.top_k):
+                if hit.evidence:
+                    evidence.append(
+                        {
+                            **hit.evidence.model_dump(mode="json"),
+                            "evidence_id": f"E{len(evidence) + 1}",
+                        }
+                    )
+        instructions = (
+            "Return JSON with answer, claims (claim_id, text, evidence_ids), limitations, "
+            "and relationship_unestablished (boolean). Give general medical information; "
+            "preserve uncertainty. If you cannot answer, use no claims and explain the gap. "
+        )
+        instructions += (
+            "Use only the supplied evidence and cite its E IDs."
+            if self.retriever is not None
+            else (
+                "Answer from your existing knowledge. "
+                "Use empty evidence_ids; no sources are supplied."
+            )
+        )
+        config = self.generator.metadata
+        payload = {
+            "model": config["model"],
+            "temperature": config["temperature"],
+            "top_p": 1,
+            "max_tokens": config["max_tokens"],
+            "messages": [
+                {"role": "system", "content": instructions},
+                {
+                    "role": "user",
+                    "content": json.dumps({"question": request["question"], "evidence": evidence}),
+                },
+            ],
+        }
+        if config.get("reasoning_effort") is not None:
+            payload["reasoning_effort"] = config["reasoning_effort"]
+        started = perf_counter()
+        body, _ = self.generator._request("POST", "chat/completions", payload)
+        try:
+            if body.get("model") and not TARGET.fullmatch(body["model"]):
+                raise ValueError("unexpected response model")
+            choice = body["choices"][0]
+            if choice["finish_reason"] != "stop":
+                raise ValueError("incomplete baseline output")
+            draft = GroundedDraft.model_validate_json(choice["message"]["content"])
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+            raise GenerationError("Malformed baseline response") from None
+        cited = {key for c in draft.claims for key in c.evidence_ids}
+        return {
+            "answer_text": draft.answer,
+            "claims": [
+                {"id": c.claim_id, "text": c.text, "citation_ids": c.evidence_ids}
+                for c in draft.claims
+            ],
+            "evidence": evidence,
+            "citations": [e for e in evidence if e["evidence_id"] in cited],
+            "abstained": not draft.claims or draft.relationship_unestablished,
+            "model_calls": [
+                {
+                    "operation": "baseline_generation",
+                    "usage": body.get("usage"),
+                    "latency_seconds": perf_counter() - started,
+                }
+            ],
+        }

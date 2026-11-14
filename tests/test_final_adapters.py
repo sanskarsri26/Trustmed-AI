@@ -32,3 +32,40 @@ def test_pipeline_errors_stay_in_failure_denominator():
         )["error"]
         == "GenerationUnavailable"
     )
+
+
+def test_baseline_llm_receives_no_gold_or_retrieved_evidence():
+    import json
+    from unittest.mock import Mock
+
+    from trustmed.evaluation.final_adapters import GenerationBaseline
+
+    generator = Mock()
+    generator.metadata = dict(model="qwen3-30b-a3b", temperature=0, max_tokens=640)
+    generator._request.return_value = (
+        {
+            "choices": [
+                {
+                    "finish_reason": "stop",
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "answer": "A fact",
+                                "claims": [
+                                    {"claim_id": "G1", "text": "A fact", "evidence_ids": []}
+                                ],
+                                "limitations": [],
+                            }
+                        )
+                    },
+                }
+            ],
+            "usage": {"total_tokens": 20},
+        },
+        {},
+    )
+    result = GenerationBaseline(generator)({"question": "A query", "gold_answer": "SECRET_GOLD"})
+    payload = generator._request.call_args.args[2]
+    assert "SECRET_GOLD" not in json.dumps(payload)
+    assert result["evidence"] == [] and not result["abstained"]
+    assert "trust_score" not in result
