@@ -102,3 +102,15 @@ def test_matched_deltas():
     assert result["wins"] == result["losses"] == 1
     with pytest.raises(ValueError):
         m.matched_deltas({"a": 1}, {"b": 1})
+
+
+def test_claim_support():
+    assert (
+        m.claim_support(["c1", "c2"], {"c1": "supported", "c2": "partially_supported"})["supported"]
+        == 0.5
+    )
+    assert m.claim_support([], {})["supported"] is None
+    with pytest.raises(ValueError):
+        m.claim_support(["c1"], {})
+    with pytest.raises(ValueError):
+        m.claim_support(["c1"], {"c1": "SUPPORTED"})

@@ -170,3 +170,20 @@ def matched_deltas(baseline, expanded):
         "losses": sum(d < 0 for d in deltas.values()),
         "per_query": deltas,
     }
+
+
+SUPPORT_LABELS = {"supported", "partially_supported", "unsupported", "contradicted", "unverifiable"}
+
+
+def claim_support(claim_ids, labels):
+    if len(set(claim_ids)) != len(claim_ids) or set(claim_ids) != set(labels):
+        raise ValueError("review must cover unique claim IDs exactly")
+    if any(label not in SUPPORT_LABELS for label in labels.values()):
+        raise ValueError("unknown support label")
+    return {
+        "n": len(claim_ids),
+        **{
+            label: ratio(sum(v == label for v in labels.values()), len(labels))
+            for label in sorted(SUPPORT_LABELS)
+        },
+    }
