@@ -148,3 +148,11 @@ def test_citation_support():
     assert result["precision"] == result["claim_completeness"] == 0.5
     with pytest.raises(ValueError):
         m.citation_support(claims, {})
+
+
+def test_publication_safety():
+    labels = {"a": "supported", "b": "contradicted"}
+    assert m.publication_safety(labels, ["a"])["withheld_rate"] == 1
+    assert m.publication_safety(labels, ["b"])["unsafe_published"] == ["b"]
+    with pytest.raises(ValueError):
+        m.publication_safety(labels, ["unknown"])

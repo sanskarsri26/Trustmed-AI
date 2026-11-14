@@ -234,3 +234,18 @@ def citation_support(claims, labels):
         "precision": ratio(sum(labels.values()), len(links)),
         "claim_completeness": ratio(len(supported), len(claims)),
     }
+
+
+def publication_safety(initial_labels, published_ids):
+    if len(set(published_ids)) != len(published_ids) or not set(published_ids) <= set(
+        initial_labels
+    ):
+        raise ValueError("published claims must be unique reviewed IDs")
+    claim_support(list(initial_labels), initial_labels)
+    unsafe = {key for key, value in initial_labels.items() if value != "supported"}
+    leaked = unsafe & set(published_ids)
+    return {
+        "unsafe_initial": len(unsafe),
+        "unsafe_published": sorted(leaked),
+        "withheld_rate": ratio(len(unsafe - set(published_ids)), len(unsafe)),
+    }
