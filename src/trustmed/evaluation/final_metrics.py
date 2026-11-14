@@ -249,3 +249,15 @@ def publication_safety(initial_labels, published_ids):
         "unsafe_published": sorted(leaked),
         "withheld_rate": ratio(len(unsafe - set(published_ids)), len(unsafe)),
     }
+
+
+def score_contract(score, status, *, abstained=False, factual_claims=0):
+    if type(abstained) is not bool or type(factual_claims) is not int or factual_claims < 0:
+        raise ValueError("invalid abstention or claim count")
+    if score is not None:
+        finite(score, high=10)
+    if status not in {"CALIBRATED", "CALIBRATION_PENDING", "NO_FACTUAL_CLAIMS", "NOT_APPLICABLE"}:
+        raise ValueError("unknown TrustScore status")
+    requires_null = abstained or not factual_claims or status != "CALIBRATED"
+    valid = score is None if requires_null else score is not None
+    return {"valid": valid, "misleading_score": requires_null and score is not None}

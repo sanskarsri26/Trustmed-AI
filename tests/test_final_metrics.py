@@ -156,3 +156,12 @@ def test_publication_safety():
     assert m.publication_safety(labels, ["b"])["unsafe_published"] == ["b"]
     with pytest.raises(ValueError):
         m.publication_safety(labels, ["unknown"])
+
+
+def test_score_contract():
+    assert m.score_contract(8, "CALIBRATED", factual_claims=1)["valid"]
+    assert m.score_contract(None, "NOT_APPLICABLE", abstained=True)["valid"]
+    assert m.score_contract(8, "CALIBRATED", abstained=True)["misleading_score"]
+    assert not m.score_contract(None, "CALIBRATED", factual_claims=1)["valid"]
+    with pytest.raises(ValueError):
+        m.score_contract(11, "CALIBRATED")
