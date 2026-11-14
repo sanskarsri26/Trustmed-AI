@@ -353,3 +353,17 @@ def answer_quality(rows):
         "cells": cells,
         "supported_and_relevant_rate": ratio(cells["supported_relevant"], len(rows)),
     }
+
+
+MEMORY_KINDS = {"pronoun", "topic_switch", "correction", "ambiguous", "long_context", "isolation"}
+
+
+def memory_accuracy(rows):
+    groups = {}
+    for row in rows:
+        if row["kind"] not in MEMORY_KINDS or type(row["correct"]) is not bool:
+            raise ValueError("known memory category and boolean review required")
+        groups.setdefault(row["kind"], []).append(row["correct"])
+    return {
+        key: {"n": len(values), "accuracy": mean(values)} for key, values in sorted(groups.items())
+    }

@@ -203,3 +203,17 @@ def test_answer_quality():
     result = m.answer_quality([(True, False), (False, True), (True, True)])
     assert result["cells"]["supported_tangential"] == 1
     assert result["supported_and_relevant_rate"] == pytest.approx(1 / 3)
+
+
+def test_memory_accuracy():
+    result = m.memory_accuracy(
+        [
+            dict(kind="pronoun", correct=True),
+            dict(kind="pronoun", correct=False),
+            dict(kind="topic_switch", correct=True),
+        ]
+    )
+    assert result["pronoun"] == {"n": 2, "accuracy": 0.5}
+    assert "correction" not in result
+    with pytest.raises(ValueError):
+        m.memory_accuracy([dict(kind="unknown", correct=True)])
