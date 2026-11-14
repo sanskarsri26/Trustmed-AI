@@ -52,8 +52,9 @@ def observed_metrics(row):
         "source_balance": m.source_balance(evidence),
         "duplicates": m.duplicate_slots(evidence),
         "overlap": m.passage_overlap(evidence),
-        "citation_ids": m.citation_integrity(claims, evidence),
     }
+    if "claims" in row:
+        output["citation_ids"] = m.citation_integrity(claims, evidence)
     if "citations" in row:
         output["citation_mapping"] = m.citation_mapping(row["citations"], evidence)
     if "trust_status" in row:

@@ -22,7 +22,9 @@ def test_prediction_grid():
 
 
 def test_observed_metrics():
-    result = r.observed_metrics(dict(trust_score=8, trust_status="CALIBRATED", abstained=True))
+    result = r.observed_metrics(
+        dict(trust_score=8, trust_status="CALIBRATED", abstained=True, claims=[])
+    )
     assert result["score_contract"]["misleading_score"]
     assert result["citation_ids"]["valid_id_rate"] is None
     assert r.observed_metrics({"error": "Unavailable"}) == {"failure": True}

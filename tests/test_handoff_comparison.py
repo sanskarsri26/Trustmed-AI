@@ -23,6 +23,14 @@ def test_handoff_comparison_uses_complete_pool_and_paired_deltas(tmp_path):
             )
             + "\n"
         )
+    for directory, chunk in [
+        (root / "baseline/corpus", "a"),
+        (tmp_path / "corpus/authoritative-v2-next", "b"),
+    ]:
+        directory.mkdir(parents=True)
+        (directory / "chunks.jsonl").write_text(
+            json.dumps({"chunk_id": chunk, "text": "Passage"}) + "\n"
+        )
     report = compare_handoff(tmp_path)
     assert report["pool_coverage"]["coverage"] == 1
     assert report["paired_corpus_deltas"]["bm25"]["ndcg"]["mean_delta"] > 0

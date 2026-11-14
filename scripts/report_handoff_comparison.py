@@ -22,8 +22,17 @@ def compare_handoff(bundle):
             grades[key] = int(label)
     predictions, rankings = [], []
     for version, name in [("baseline", "baseline"), ("expanded", "successor")]:
+        corpus_path = (
+            bundle / "evaluation/baseline/corpus/chunks.jsonl"
+            if version == "baseline"
+            else bundle / "corpus/authoritative-v2-next/chunks.jsonl"
+        )
+        chunks = {c["chunk_id"]: c for c in read_records(corpus_path)}
         for row in read_records(bundle / f"evaluation/runs/{name}/predictions.jsonl"):
-            evidence = row["evidence"][:5]
+            evidence = []
+            for hit in row["evidence"][:5]:
+                chunk = chunks[hit["chunk_id"]]
+                evidence.append({**chunk, "passage_text": chunk["text"]})
             rankings.append(
                 {"question_id": row["question_id"], "ranked": [e["chunk_id"] for e in evidence]}
             )
