@@ -272,3 +272,22 @@ def score_ordering(pairs):
         0.5 if a[0] == b[0] else float((a[0] - b[0]) * (a[1] - b[1]) > 0) for a, b in comparable
     )
     return {"comparable_pairs": len(comparable), "concordance": ratio(credit, len(comparable))}
+
+
+def score_reliability(pairs, bins=5):
+    if type(bins) is not int or bins < 1:
+        raise ValueError("positive bin count required")
+    groups = [[] for _ in range(bins)]
+    for score, support in pairs:
+        score, support = finite(score, high=10) / 10, finite(support, high=1)
+        groups[min(int(score * bins), bins - 1)].append((score, support))
+    return [
+        {
+            "lower": i * 10 / bins,
+            "upper": (i + 1) * 10 / bins,
+            "n": len(group),
+            "mean_score_0_10": 10 * mean(s for s, _ in group) if group else None,
+            "reviewed_support": mean(y for _, y in group) if group else None,
+        }
+        for i, group in enumerate(groups)
+    ]

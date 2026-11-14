@@ -172,3 +172,10 @@ def test_score_ordering():
     assert m.score_ordering([(8, 0), (2, 1)])["concordance"] == 0
     assert m.score_ordering([(8, 0), (8, 1)])["concordance"] == 0.5
     assert m.score_ordering([(8, 1), (9, 1)])["concordance"] is None
+
+
+def test_score_reliability():
+    result = m.score_reliability([(0, 0), (10, 1)])
+    assert result[0]["n"] == result[-1]["n"] == 1
+    assert result[1]["reviewed_support"] is None
+    assert result[-1]["mean_score_0_10"] == 10
