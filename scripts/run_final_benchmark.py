@@ -82,7 +82,26 @@ def main():
         }
         for name in args.systems
     }
+    from trustmed.evaluation.provenance import file_sha256, runtime_versions
+
+    inputs = [
+        args.cases,
+        args.chunks,
+        args.embeddings / "manifest.json",
+        args.calibration,
+        Path("configs/retrieval.yaml"),
+        Path("configs/terminology_demo.yaml"),
+        Path("src/trustmed/evaluation/final_adapters.py"),
+        Path("src/trustmed/orchestration/finalization.py"),
+        Path("src/trustmed/orchestration/grounding.py"),
+        Path("src/trustmed/orchestration/pipeline.py"),
+    ]
+    provenance = {
+        "files": {str(path): file_sha256(path) for path in inputs},
+        "runtime": runtime_versions(),
+    }
     args.output.mkdir(parents=True)
+    (args.output / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
     write_records(questions, args.output / "questions.jsonl")
     (args.output / "configs.json").write_text(json.dumps(configs, indent=2) + "\n")
     predictions = []
@@ -150,6 +169,7 @@ def main():
     report = build_report(questions, predictions, args.systems, configs)
     report["warmup_seconds"] = warmup_seconds
     report["run_configs"] = configs
+    report["provenance"] = provenance
     (args.output / "report.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
 
 
