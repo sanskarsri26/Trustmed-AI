@@ -434,3 +434,20 @@ def anecdote_score_invariance(without, with_experience, *, tolerance=1e-9):
         "invariant": abs(without - with_experience) <= tolerance,
         "delta": with_experience - without,
     }
+
+
+def latency_summary(values):
+    """Nearest-rank percentiles over end-to-end milliseconds, including failures."""
+    values = sorted(finite(value) for value in values)
+
+    def percentile(p):
+        return values[max(0, math.ceil(len(values) * p) - 1)] if values else None
+
+    return {
+        "n": len(values),
+        "mean_ms": mean(values) if values else None,
+        "p50_ms": percentile(0.5),
+        "p95_ms": percentile(0.95),
+        "p99_ms": percentile(0.99),
+        "max_ms": max(values, default=None),
+    }

@@ -250,3 +250,11 @@ def test_anecdote_score_invariance():
     assert not m.anecdote_score_invariance(8.3, 8.4)["invariant"]
     assert m.anecdote_score_invariance(None, None)["invariant"]
     assert not m.anecdote_score_invariance(None, 8)["invariant"]
+
+
+def test_latency_summary():
+    result = m.latency_summary(list(range(1, 101)))
+    assert result["p50_ms"] == 50
+    assert result["p95_ms"] == 95
+    assert result["p99_ms"] == 99
+    assert m.latency_summary([])["p95_ms"] is None
