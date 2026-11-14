@@ -125,3 +125,18 @@ def test_citation_integrity():
     assert result["invalid_links"] == [("c", "E9"), ("c", "P1")]
     with pytest.raises(ValueError):
         m.citation_integrity([], [{"evidence_id": "E1"}, {"evidence_id": "E1"}])
+
+
+def test_citation_mapping():
+    original = dict(
+        evidence_id="E1",
+        document_id="d",
+        chunk_id="c",
+        url="https://example.org",
+        passage_text="Text",
+    )
+    assert m.citation_mapping([original], [original])["accuracy"] == 1
+    assert m.citation_mapping([{**original, "chunk_id": "other"}], [original])["accuracy"] == 0
+    assert (
+        m.citation_mapping([{**original, "passage_text": "Changed"}], [original])["accuracy"] == 0
+    )

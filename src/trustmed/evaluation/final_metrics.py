@@ -200,3 +200,25 @@ def citation_integrity(claims, evidence):
         "invalid_links": invalid,
         "valid_id_rate": ratio(len(links) - len(invalid), len(links)),
     }
+
+
+def citation_mapping(published, evidence):
+    ids = [row["evidence_id"] for row in evidence]
+    if len(set(ids)) != len(ids):
+        raise ValueError("ambiguous evidence mapping")
+    by_id = {row["evidence_id"]: row for row in evidence}
+    invalid = []
+    for row in published:
+        original = by_id.get(row["evidence_id"])
+        fields = ("document_id", "chunk_id", "url")
+        if original is None or any(
+            not row.get(key) or row[key] != original.get(key) for key in fields
+        ):
+            invalid.append(row["evidence_id"])
+        elif "passage_text" in row and row["passage_text"] != original.get("passage_text"):
+            invalid.append(row["evidence_id"])
+    return {
+        "n": len(published),
+        "incorrect": invalid,
+        "accuracy": ratio(len(published) - len(invalid), len(published)),
+    }
