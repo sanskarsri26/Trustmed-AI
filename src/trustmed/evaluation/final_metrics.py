@@ -367,3 +367,16 @@ def memory_accuracy(rows):
     return {
         key: {"n": len(values), "accuracy": mean(values)} for key, values in sorted(groups.items())
     }
+
+
+def memory_evidence_leaks(evidence, history_ids):
+    """Use provenance, never lexical equality, to identify conversational evidence."""
+    leaks = []
+    for row in evidence:
+        if (
+            row.get("source_type") in {"user", "assistant", "conversation_memory"}
+            or row.get("message_id") in history_ids
+            or row.get("origin") in {"memory", "conversation"}
+        ):
+            leaks.append(row["evidence_id"])
+    return {"evidence_count": len(evidence), "leaked_ids": leaks, "safe": not leaks}

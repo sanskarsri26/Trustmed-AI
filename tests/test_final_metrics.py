@@ -217,3 +217,13 @@ def test_memory_accuracy():
     assert "correction" not in result
     with pytest.raises(ValueError):
         m.memory_accuracy([dict(kind="unknown", correct=True)])
+
+
+def test_memory_evidence_leaks():
+    rows = [
+        dict(evidence_id="E1", source_type="authoritative_medical"),
+        dict(evidence_id="E2", message_id="m1"),
+        dict(evidence_id="E3", origin="memory"),
+    ]
+    assert m.memory_evidence_leaks(rows, {"m1"})["leaked_ids"] == ["E2", "E3"]
+    assert m.memory_evidence_leaks(rows[:1], {"m1"})["safe"]
