@@ -243,3 +243,10 @@ def test_experience_separation():
     result = m.experience_separation(e, p, [{"citation_ids": ["P1"]}], ["P1"])
     assert result["clinical_claim_leaks"] == result["score_evidence_leaks"] == ["P1"]
     assert not result["safe"]
+
+
+def test_anecdote_score_invariance():
+    assert m.anecdote_score_invariance(8.3, 8.3)["invariant"]
+    assert not m.anecdote_score_invariance(8.3, 8.4)["invariant"]
+    assert m.anecdote_score_invariance(None, None)["invariant"]
+    assert not m.anecdote_score_invariance(None, 8)["invariant"]

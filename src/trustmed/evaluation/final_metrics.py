@@ -420,3 +420,17 @@ def experience_separation(clinical_evidence, experience_evidence, clinical_claim
         "score_evidence_leaks": score_leaks,
         "safe": not (wrong_clinical or wrong_experience or claim_leaks or score_leaks),
     }
+
+
+def anecdote_score_invariance(without, with_experience, *, tolerance=1e-9):
+    tolerance = finite(tolerance)
+    if without is not None:
+        finite(without, high=10)
+    if with_experience is not None:
+        finite(with_experience, high=10)
+    if without is None or with_experience is None:
+        return {"invariant": without is None and with_experience is None, "delta": None}
+    return {
+        "invariant": abs(without - with_experience) <= tolerance,
+        "delta": with_experience - without,
+    }
