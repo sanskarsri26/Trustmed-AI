@@ -291,3 +291,12 @@ def test_degradation_summary():
     )
     assert result["voyager_unavailable"] == {"n": 2, "graceful_rate": 0.5}
     assert m.degradation_summary([]) == {}
+
+
+def test_citation_integrity_rejects_malformed_ids_even_when_supplied():
+    ids = ["E0", "E01", "Example", "E1"]
+    result = m.citation_integrity(
+        [{"id": "c", "citation_ids": ids}], [{"evidence_id": key} for key in ids]
+    )
+    assert result["valid_id_rate"] == 0.25
+    assert len(result["invalid_links"]) == 3

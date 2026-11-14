@@ -190,11 +190,17 @@ def claim_support(claim_ids, labels):
 
 
 def citation_integrity(claims, evidence):
+    import re
+
     ids = [item["evidence_id"] for item in evidence]
     if len(set(ids)) != len(ids):
         raise ValueError("evidence IDs must be unique")
     links = [(claim["id"], key) for claim in claims for key in claim.get("citation_ids", [])]
-    invalid = [(claim, key) for claim, key in links if key not in ids or not key.startswith("E")]
+    invalid = [
+        (claim, key)
+        for claim, key in links
+        if key not in ids or not re.fullmatch(r"E[1-9][0-9]*", key)
+    ]
     return {
         "links": len(links),
         "invalid_links": invalid,
