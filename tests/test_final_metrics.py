@@ -34,3 +34,10 @@ def test_route_confusion():
     assert counts["drug"] == dict(tp=1, fp=0, fn=0, tn=1)
     assert counts["lab"]["fn"] == 1
     assert counts["clinical"]["fp"] == 1
+
+
+def test_route_strata():
+    result = m.routing_summary([([], []), (["drug", "lab"], ["drug"]), (["lab"], ["lab"])])
+    assert result["mixed"] == {"n": 1, "accuracy": 0}
+    assert result["none"]["accuracy"] == 1
+    assert "clinical" not in result

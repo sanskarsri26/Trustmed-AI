@@ -1,6 +1,7 @@
 """Pure final-system metrics; reviewed labels and engineering checks stay separate."""
 
 import math
+from statistics import mean
 
 
 def finite(value, *, low=0, high=math.inf):
@@ -51,3 +52,14 @@ def route_confusion(pairs):
             )
             output[name][key] += 1
     return output
+
+
+def routing_summary(pairs):
+    groups = {}
+    for expected, predicted in pairs:
+        routes = route_set(expected)
+        key = "none" if not routes else "mixed" if len(routes) > 1 else next(iter(routes))
+        groups.setdefault(key, []).append(route_exact(expected, predicted))
+    return {
+        key: {"n": len(values), "accuracy": mean(values)} for key, values in sorted(groups.items())
+    }
