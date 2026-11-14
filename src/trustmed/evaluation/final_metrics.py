@@ -451,3 +451,32 @@ def latency_summary(values):
         "p99_ms": percentile(0.99),
         "max_ms": max(values, default=None),
     }
+
+
+def token_usage(calls):
+    totals = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+    observed = 0
+    for call in calls:
+        usage = call.get("usage")
+        if usage is None:
+            continue
+        observed += 1
+        for key in totals:
+            value = usage.get(key)
+            if (
+                value is None
+                and key == "total_tokens"
+                and all(k in usage for k in ("prompt_tokens", "completion_tokens"))
+            ):
+                value = usage["prompt_tokens"] + usage["completion_tokens"]
+            if value is not None:
+                finite(value)
+                if type(value) is not int:
+                    raise ValueError("token counts must be integers")
+                totals[key] += value
+    return {
+        "calls": len(calls),
+        "calls_with_usage": observed,
+        "totals": totals,
+        "usage_coverage": ratio(observed, len(calls)),
+    }

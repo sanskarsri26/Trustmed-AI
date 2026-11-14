@@ -258,3 +258,19 @@ def test_latency_summary():
     assert result["p95_ms"] == 95
     assert result["p99_ms"] == 99
     assert m.latency_summary([])["p95_ms"] is None
+
+
+def test_token_usage():
+    result = m.token_usage(
+        [{"usage": dict(prompt_tokens=10, completion_tokens=5, total_tokens=15)}, {}]
+    )
+    assert result["totals"]["total_tokens"] == 15
+    assert result["usage_coverage"] == 0.5
+    assert (
+        m.token_usage([{"usage": dict(prompt_tokens=4, completion_tokens=3)}])["totals"][
+            "total_tokens"
+        ]
+        == 7
+    )
+    with pytest.raises(ValueError):
+        m.token_usage([{"usage": {"total_tokens": True}}])
