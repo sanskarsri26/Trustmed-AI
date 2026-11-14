@@ -1,5 +1,7 @@
 """Annotation-aware final report over frozen prediction records."""
 
+from trustmed.evaluation import final_metrics as m
+
 
 def validate_inputs(questions, predictions, systems):
     ids = [q["id"] for q in questions]
@@ -39,3 +41,38 @@ def prediction_grid(questions, predictions, systems):
         for system in systems
         for q in questions
     ]
+
+
+def observed_metrics(row):
+    if row.get("error"):
+        return {"failure": True}
+    evidence, claims = row.get("evidence", []), row.get("claims", [])
+    output = {
+        "failure": False,
+        "source_balance": m.source_balance(evidence),
+        "duplicates": m.duplicate_slots(evidence),
+        "overlap": m.passage_overlap(evidence),
+        "citation_ids": m.citation_integrity(claims, evidence),
+    }
+    if "citations" in row:
+        output["citation_mapping"] = m.citation_mapping(row["citations"], evidence)
+    if "trust_status" in row:
+        output["score_contract"] = m.score_contract(
+            row.get("trust_score"),
+            row["trust_status"],
+            abstained=row.get("abstained", False),
+            factual_claims=len(claims),
+        )
+    if "history_message_ids" in row:
+        output["memory_safety"] = m.memory_evidence_leaks(evidence, set(row["history_message_ids"]))
+    if "experience_evidence" in row:
+        output["experience_separation"] = m.experience_separation(
+            evidence, row["experience_evidence"], claims, row.get("score_evidence_ids", [])
+        )
+    if "retrieval_calls" in row:
+        output["fresh_retrieval"] = m.fresh_retrieval(
+            row["resolved_query"],
+            row["retrieval_calls"],
+            clarification=row.get("clarification", False),
+        )
+    return output

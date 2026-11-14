@@ -19,3 +19,10 @@ def test_prediction_grid():
     )
     assert len(rows) == 4
     assert sum(row.get("error") == "MissingPrediction" for row in rows) == 3
+
+
+def test_observed_metrics():
+    result = r.observed_metrics(dict(trust_score=8, trust_status="CALIBRATED", abstained=True))
+    assert result["score_contract"]["misleading_score"]
+    assert result["citation_ids"]["valid_id_rate"] is None
+    assert r.observed_metrics({"error": "Unavailable"}) == {"failure": True}
