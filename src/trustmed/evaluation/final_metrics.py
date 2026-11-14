@@ -27,3 +27,13 @@ def route_set(values):
 
 def route_exact(expected, predicted):
     return float(route_set(expected) == route_set(predicted))
+
+
+def route_prf(expected, predicted):
+    expected, predicted = route_set(expected), route_set(predicted)
+    hits = len(expected & predicted)
+    return {
+        "precision": ratio(hits, len(predicted)),
+        "recall": ratio(hits, len(expected)),
+        "f1": ratio(2 * hits, len(predicted) + len(expected)),
+    }

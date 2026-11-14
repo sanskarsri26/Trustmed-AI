@@ -21,3 +21,9 @@ def test_exact_routing():
         m.route_exact([], ["unknown"])
     with pytest.raises(ValueError):
         m.route_exact([], ["drug", "drug"])
+
+
+def test_route_prf():
+    assert m.route_prf(["drug", "lab"], ["drug"])["f1"] == pytest.approx(2 / 3)
+    assert m.route_prf([], ["drug"])["precision"] == 0
+    assert m.route_prf([], [])["f1"] is None
