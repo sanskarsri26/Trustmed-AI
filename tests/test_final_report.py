@@ -71,3 +71,18 @@ def test_comparison_parity():
     assert all(r.comparison_parity(configs).values())
     configs["base"]["model"] = "other"
     assert not r.comparison_parity(configs)["same_model"]
+
+
+def test_build_report():
+    report = r.build_report(
+        [{"id": "q", "expected_agents": ["lab"]}],
+        [{"system": "s", "question_id": "q", "selected_agents": ["lab"], "latency_ms": 10}],
+        ["s", "base"],
+    )
+    assert report["systems"]["base"]["failures"]["failure_rate"] == 1
+    assert report["systems"]["s"]["coverage"] == dict(expected=1, present=1, successful=1)
+    assert report["systems"]["s"]["reviewed_by_method"]["unreviewed"]["routing_exact"]["mean"] == 1
+    assert (
+        "claim_support.supported" not in report["systems"]["s"]["reviewed_by_method"]["unreviewed"]
+    )
+    assert len(report["prediction_sha256"]) == 64

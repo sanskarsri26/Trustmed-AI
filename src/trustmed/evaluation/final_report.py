@@ -171,3 +171,59 @@ def comparison_parity(configs):
         and len(generation) == 1
         and all("temperature" in c and "max_tokens" in c for c in configs.values()),
     }
+
+
+def build_report(questions, predictions, systems, configs=None):
+    from trustmed.evaluation.benchmark_agent import fingerprint
+
+    grid = prediction_grid(questions, predictions, systems)
+    by_id = {q["id"]: q for q in questions}
+    per_question = [
+        {
+            "system": row["system"],
+            "question_id": row["question_id"],
+            "review_method": row.get("review", {}).get("method", "unreviewed"),
+            "observed": observed_metrics(row),
+            "reviewed": reviewed_metrics(by_id[row["question_id"]], row),
+        }
+        for row in grid
+    ]
+    summaries = {}
+    for system in systems:
+        records = [row for row in grid if row["system"] == system]
+        scored = [row for row in per_question if row["system"] == system]
+        cohorts = sorted({row["review_method"] for row in scored})
+        summaries[system] = {
+            "coverage": {
+                "expected": len(questions),
+                "present": sum(row.get("error") != "MissingPrediction" for row in records),
+                "successful": sum(not row.get("error") for row in records),
+            },
+            "failures": failure_summary(records),
+            "observed": aggregate_metrics(scored, "observed"),
+            "reviewed_by_method": {
+                method: aggregate_metrics(
+                    [row for row in scored if row["review_method"] == method], "reviewed"
+                )
+                for method in cohorts
+            },
+            "latency": m.latency_summary(
+                [row["latency_ms"] for row in records if "latency_ms" in row]
+            ),
+            "tokens": m.token_usage(
+                [call for row in records for call in row.get("model_calls", [])]
+            ),
+        }
+    return {
+        "schema_version": "final-evaluation-v1",
+        "question_sha256": fingerprint(questions),
+        "prediction_sha256": fingerprint(predictions),
+        "systems": summaries,
+        "comparison_parity": comparison_parity(configs or {}),
+        "per_question": per_question,
+        "limits": [
+            "Unreviewed dimensions remain unscored.",
+            "Model reviews are separate from human reviews.",
+            "Pooled recall is bounded to judged passages.",
+        ],
+    }
