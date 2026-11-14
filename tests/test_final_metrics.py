@@ -27,3 +27,10 @@ def test_route_prf():
     assert m.route_prf(["drug", "lab"], ["drug"])["f1"] == pytest.approx(2 / 3)
     assert m.route_prf([], ["drug"])["precision"] == 0
     assert m.route_prf([], [])["f1"] is None
+
+
+def test_route_confusion():
+    counts = m.route_confusion([(["drug", "lab"], ["drug"]), ([], ["clinical"])])
+    assert counts["drug"] == dict(tp=1, fp=0, fn=0, tn=1)
+    assert counts["lab"]["fn"] == 1
+    assert counts["clinical"]["fp"] == 1

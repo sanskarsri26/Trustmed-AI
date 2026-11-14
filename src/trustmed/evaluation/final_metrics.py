@@ -37,3 +37,17 @@ def route_prf(expected, predicted):
         "recall": ratio(hits, len(expected)),
         "f1": ratio(2 * hits, len(predicted) + len(expected)),
     }
+
+
+def route_confusion(pairs):
+    output = {name: dict(tp=0, fp=0, fn=0, tn=0) for name in sorted(ROUTES)}
+    for expected, predicted in pairs:
+        expected, predicted = route_set(expected), route_set(predicted)
+        for name in output:
+            key = (
+                ("tp" if name in expected else "fp")
+                if name in predicted
+                else ("fn" if name in expected else "tn")
+            )
+            output[name][key] += 1
+    return output
