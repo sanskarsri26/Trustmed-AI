@@ -26,3 +26,20 @@ def test_observed_metrics():
     assert result["score_contract"]["misleading_score"]
     assert result["citation_ids"]["valid_id_rate"] is None
     assert r.observed_metrics({"error": "Unavailable"}) == {"failure": True}
+
+
+def test_reviewed_metrics():
+    row = {
+        "claims": [{"id": "a", "citation_ids": ["E1"]}],
+        "review": {
+            "claims": {"a": "supported"},
+            "answer_supported": True,
+            "answer_relevant": False,
+            "citation_links": [dict(claim_id="a", evidence_id="E1", supports=True)],
+        },
+    }
+    result = r.reviewed_metrics({}, row)
+    assert result["claim_support"]["supported"] == 1
+    assert result["answer_quality"]["supported_and_relevant_rate"] == 0
+    assert result["citation_support"]["precision"] == 1
+    assert r.reviewed_metrics({}, {"verification_decisions": ["SUPPORTED"]}) == {}

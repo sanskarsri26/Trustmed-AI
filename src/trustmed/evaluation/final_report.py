@@ -76,3 +76,38 @@ def observed_metrics(row):
             clarification=row.get("clarification", False),
         )
     return output
+
+
+def reviewed_metrics(question, row):
+    if row.get("error"):
+        return {}
+    output = {}
+    if "expected_agents" in question and "selected_agents" in row:
+        output["routing_exact"] = m.route_exact(question["expected_agents"], row["selected_agents"])
+        output["routing_prf"] = m.route_prf(question["expected_agents"], row["selected_agents"])
+    if "passage_grades" in question and "evidence" in row:
+        ranked = [e["chunk_id"] for e in row["evidence"]]
+        output["passages"] = m.passage_scores(ranked, question["passage_grades"])
+        output["direct_evidence"] = m.direct_evidence(ranked, question["passage_grades"])
+    if "should_abstain" in question and "abstained" in row:
+        output["abstention"] = m.abstention_metrics(
+            [(question["should_abstain"], row["abstained"])]
+        )
+    review = row.get("review", {})
+    if "claims" in review:
+        output["claim_support"] = m.claim_support(
+            [c["id"] for c in row.get("claims", [])], review["claims"]
+        )
+    if "citation_links" in review:
+        labels = {}
+        for link in review["citation_links"]:
+            key = link["claim_id"], link["evidence_id"]
+            if key in labels:
+                raise ValueError("duplicate citation judgment")
+            labels[key] = link["supports"]
+        output["citation_support"] = m.citation_support(row.get("claims", []), labels)
+    if "answer_supported" in review and "answer_relevant" in review:
+        output["answer_quality"] = m.answer_quality(
+            [(review["answer_supported"], review["answer_relevant"])]
+        )
+    return output
