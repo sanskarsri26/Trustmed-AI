@@ -179,3 +179,12 @@ def test_score_reliability():
     assert result[0]["n"] == result[-1]["n"] == 1
     assert result[1]["reviewed_support"] is None
     assert result[-1]["mean_score_0_10"] == 10
+
+
+def test_support_calibration():
+    result = m.support_calibration([(2, 0), (8, 1)])
+    assert result["brier"] == pytest.approx(0.04)
+    assert result["ece"] == pytest.approx(0.2)
+    assert m.support_calibration([])["brier"] is None
+    with pytest.raises(ValueError):
+        m.support_calibration([(5, 0.5)])

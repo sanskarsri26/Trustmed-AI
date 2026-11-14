@@ -291,3 +291,22 @@ def score_reliability(pairs, bins=5):
         }
         for i, group in enumerate(groups)
     ]
+
+
+def support_calibration(pairs):
+    pairs = [(finite(s, high=10) / 10, finite(y, high=1)) for s, y in pairs]
+    if any(y not in (0, 1) for _, y in pairs):
+        raise ValueError("claim calibration requires binary support labels")
+    bins = score_reliability([(10 * s, y) for s, y in pairs])
+    return {
+        "n": len(pairs),
+        "positive": sum(y for _, y in pairs),
+        "brier": mean((s - y) ** 2 for s, y in pairs) if pairs else None,
+        "ece": sum(
+            b["n"] * abs(b["mean_score_0_10"] / 10 - b["reviewed_support"]) for b in bins if b["n"]
+        )
+        / len(pairs)
+        if pairs
+        else None,
+        "bins": bins,
+    }
