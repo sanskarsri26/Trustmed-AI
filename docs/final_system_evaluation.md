@@ -33,6 +33,8 @@ The Python and frontend suites cover the 0–10 score contract, retrieval, verif
 
 ## Pending human review
 
+An initial local calibration was subsequently fitted on 43 development claims (36 supported, 7 unsupported). Its calibrated claim-support values span 0.782–0.842 on those rows. This small, support-heavy set limits score spread. Refit when independently reviewed development labels or a larger, more balanced development set becomes available. The earlier smoke measurements above predate this fit.
+
 Final TrustScore calibration, held-out claim support, routing accuracy, abstention quality, memory accuracy, patient-experience grounding and generalization, and final validation/test metrics await reviewed labels. See the [labeling guide](trustscore_labeling_guide.md). The frozen development claim packet is the calibration input. The other packets serve separate evaluation dimensions.
 
 ## Demo
