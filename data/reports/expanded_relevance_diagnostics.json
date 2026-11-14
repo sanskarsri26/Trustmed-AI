@@ -1,0 +1,989 @@
+{
+  "candidates": 161,
+  "source_counts": {
+    "bm25": {
+      "CDC": 19,
+      "MedlinePlus": 39,
+      "DailyMed": 7
+    },
+    "dense": {
+      "MedlinePlus": 39,
+      "CDC": 17,
+      "DailyMed": 9
+    },
+    "hybrid": {
+      "CDC": 15,
+      "MedlinePlus": 41,
+      "DailyMed": 9
+    },
+    "graph_augmented": {
+      "CDC": 16,
+      "MedlinePlus": 40,
+      "DailyMed": 9
+    }
+  },
+  "source_percent": {
+    "bm25": {
+      "CDC": 29.23076923076923,
+      "MedlinePlus": 60.0,
+      "DailyMed": 10.76923076923077
+    },
+    "dense": {
+      "MedlinePlus": 60.0,
+      "CDC": 26.153846153846153,
+      "DailyMed": 13.846153846153847
+    },
+    "hybrid": {
+      "CDC": 23.076923076923077,
+      "MedlinePlus": 63.07692307692308,
+      "DailyMed": 13.846153846153847
+    },
+    "graph_augmented": {
+      "CDC": 24.615384615384617,
+      "MedlinePlus": 61.53846153846154,
+      "DailyMed": 13.846153846153847
+    }
+  },
+  "redundancy": {
+    "bm25": {
+      "pairs": 130,
+      "same_document": 13,
+      "lexical_jaccard_ge_0_8": 1
+    },
+    "dense": {
+      "pairs": 130,
+      "same_document": 33,
+      "lexical_jaccard_ge_0_8": 0
+    },
+    "hybrid": {
+      "pairs": 130,
+      "same_document": 34,
+      "lexical_jaccard_ge_0_8": 3
+    },
+    "graph_augmented": {
+      "pairs": 130,
+      "same_document": 34,
+      "lexical_jaccard_ge_0_8": 3
+    }
+  },
+  "competition": {
+    "q001": {
+      "bm25": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes Tests",
+            "chunk_id": "chunk-4c72f7c98df0a22810b9697b88227633f971a25ae37605eb7b014abb71bf9715",
+            "section": "What are they used for?",
+            "passage_text": "What are they used for? Diabetes tests are used to screen, monitor, and/or diagnose the following: Type 1 diabetes . If you have type 1 diabetes, your body makes little or no insulin. This disease happens when your immune system attacks and destroys cells that produce insulin. It can develop at any age but most often starts in childhood. People with type 1 diabetes must take daily doses of insulin, either by injection or a special pump. Type 2 diabetes . This is the most common form of diabetes. If you have type 2 diabetes, your body may still be able to make insulin, but your cells don't respond well to insulin and can't easily take up enough glucose from your blood. Type 2 diabetes may be caused by your genes and lifestyle factors, such as being overweight or having obesity . The disease most often occurs in adulthood but is becoming more common in children and teens . Gestational diabetes . This is a form of diabetes that develops during pregnancy. Prediabetes . This is a condition in which your blood glucose levels are higher than what is healthy for you but not high enough to be considered diabetes. But having prediabetes raises your risk of getting type 2 diabetes later on."
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes",
+            "chunk_id": "chunk-cac978d3eb1a6deea6d8b3d2f26f39e96b1b2db0b8ba0bd8d6bf170f0f57c37c",
+            "section": "What are the types of diabetes?",
+            "passage_text": "What are the types of diabetes? There are different types of diabetes: Type 1 diabetes . If you have type 1 diabetes, your body makes little or no insulin. It happens when your immune system attacks and destroys the cells that produce insulin. Type 2 diabetes . This is the most common form of diabetes. If you have type 2 diabetes, your body may still be able to make insulin, but your cells don't respond well to insulin. They can't easily take up enough glucose from your blood. Gestational diabetes . This is a form of diabetes that develops during pregnancy. It happens when your body can't make the extra insulin it needs during pregnancy."
+          },
+          {
+            "rank": 3,
+            "title": "Diabetes Type 2",
+            "chunk_id": "chunk-d4091f7349d57037244664370f30cd3d7b52a36e9db8afba0a5d8e9eedffa943",
+            "section": "What are the symptoms of type 2 diabetes?",
+            "passage_text": "What are the symptoms of type 2 diabetes? Many people with type 2 diabetes have no symptoms at all. If you do have them, the symptoms develop slowly over several years. They might be so mild that you do not notice them. The symptoms can include: Increased thirst and urination Increased hunger Feeling tired Blurred vision Numbness or tingling in the feet or hands Sores that do not heal Unexplained weight loss"
+          },
+          {
+            "rank": 4,
+            "title": "About Prediabetes and Type 2 Diabetes",
+            "chunk_id": "chunk-5ebf06c7dbeed7fbcead3b4796d01947f0847f707faab9927a171333df7b344f",
+            "section": "What are prediabetes and diabetes?",
+            "passage_text": "What are prediabetes and diabetes? Having prediabetes means your blood glucose (sugar) levels are higher than normal, but not high enough to be diagnosed as diabetes. Prediabetes can lead to heart disease, stroke, and type 2 diabetes, the most common form of diabetes. Prediabetes can often be reversed. Take the test Find out if you are at risk for prediabetes and type 2 diabetes. A print version of the Prediabetes Risk Test is also available. Take the online test In the United States, more than 2 in 5 adults has prediabetes, and 8 in 10 of them don't know they have it. Without taking action, many people with prediabetes could develop type 2 diabetes within 5 years. With type 2 diabetes, your body can't effectively use insulin (a hormone that helps glucose get into the cells of the body). You can get type 2 diabetes at any age, but certain factors increase your risk. Keep Reading Diabetes Risk Factors Prevention If you have prediabetes, the National DPP lifestyle change program is one of the most effective ways to prevent type 2 diabetes. In the program, you'll learn skills to help you lose weight, become more active, and improve your overall health. Keep Reading"
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes",
+            "chunk_id": "chunk-f65882a24f4ee9da27bf18aefc6b93aa8874257642de99ad9c725c47d1e551f0",
+            "section": "What are the symptoms of diabetes? / How is diabetes diagnosed?",
+            "passage_text": "What are the symptoms of diabetes? The symptoms of diabetes may include: Feeling very thirsty Feeling very hungry Urinating (peeing) more often, including at night Fatigue Blurry vision Numbness or tingling in the feet or hands Sores that do not heal Losing weight without trying But it's important to know that your symptoms may vary, depending on which type you have: The symptoms of type 1 diabetes usually come on quickly and can be severe. With type 2 diabetes, the symptoms often develop slowly, over several years. The symptoms can be so mild that you might not even notice them. Gestational diabetes often has no symptoms. If you do have symptoms, they may be mild. If you are pregnant, you will usually be screened for this condition between 24 and 28 weeks of pregnancy. How is diabetes diagnosed? To find out if you have diabetes, your health care provider will use one or more glucose blood tests . There are several types, including the A1C test ."
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Symptoms of Diabetes",
+            "chunk_id": "chunk-8d952a11ba654e641008861808ecb55f844ee878156485b4189121a1ed2cd8da",
+            "section": "Symptoms",
+            "passage_text": "Symptoms Both type 1 and type 2 diabetes can have similar symptoms, including: Frequent urination (peeing). Increased thirst and hunger. Losing weight without trying. Fatigue (tiredness). Feeling irritable or moody. Blurry vision. Frequent urinary tract infections (UTIs) or yeast infections. Keep Reading Testing for Diabetes Symptoms of type 1 diabetes People with type 1 diabetes in its early stages don\u2019t have any symptoms. As type 1 progresses , symptoms can appear suddenly, in just a few weeks or months, and can be severe. People with type 1 diabetes may also have these symptoms: Nausea. Vomiting. Stomach pains. Diabetic ketoacidosis (DKA). Type 1 diabetes is frequently diagnosed in childhood, but it can develop at any age. Did you know? In children, unexplained bed-wetting or increased accidents could be a sign of type 1 diabetes. Keep an eye on any changes in bathroom habits if your child is at risk. Keep Reading Just Diagnosed With Type 1 Diabetes Symptoms of type 2 diabetes Type 2 diabetes symptoms often take several years to develop. Some people don't notice any symptoms at all. Type 2 diabetes usually starts when you're an adult, though more and more children and teens are developing it. Because symptoms are hard to spot, it's important to know the risk factors for type 2 diabetes. Some additional symptoms more common in type 2 diabetes include: Cuts, sores, or wounds that are very slow to heal."
+          },
+          {
+            "rank": 2,
+            "title": "Type 1 Diabetes",
+            "chunk_id": "chunk-31375314567fa73a41ce610c720587a7c3cbf1a8f0cfb6e88ba0b4462b343266",
+            "section": "What is type 1 diabetes?",
+            "passage_text": "What is type 1 diabetes? If you have type 1 diabetes, your pancreas doesn't make insulin or makes very little insulin. Insulin helps blood sugar enter the cells in your body for use as energy. Without insulin, blood sugar can't get into cells and builds up in the bloodstream. High blood sugar is damaging to the body and causes many of the symptoms and complications of diabetes. Type 1 diabetes was once called insulin-dependent or juvenile diabetes. It often develops in children, teens, and young adults, but it can happen at any age. Type 1 diabetes is less common than type 2 \u2014about 5-10% of people with diabetes have type 1. Currently, no one knows how to prevent type 1 diabetes, but it can be managed successfully by: Following your doctor's recommendations for living a healthy lifestyle. Managing your blood sugar. Getting regular health checkups. Getting diabetes self-management education and support . Signs and symptoms People with type 1 diabetes in its early stages don't have any symptoms. As type 1 progresses, symptoms can appear suddenly, in just a few weeks or months, and can be severe. Some type 1 diabetes symptoms are similar to symptoms of other health conditions. Don't guess! If you think you could have type 1 diabetes, see your doctor to get your blood sugar tested."
+          },
+          {
+            "rank": 3,
+            "title": "Symptoms of Diabetes",
+            "chunk_id": "chunk-49433f01735b403f389181f4b1634c63f8dcc838529c9d5938cd25018cc895ba",
+            "section": "Symptoms",
+            "passage_text": "Symptoms Because symptoms are hard to spot, it's important to know the risk factors for type 2 diabetes. Some additional symptoms more common in type 2 diabetes include: Cuts, sores, or wounds that are very slow to heal. Dark patches of skin around the neck, armpits, or groin. Numbness or tingling in the hands or feet. Keep Reading Diabetes Risk Factors Symptoms of gestational diabetes Gestational diabetes (diabetes during pregnancy) usually doesn't have any symptoms. If you're pregnant, your doctor should test you for gestational diabetes between 24 and 28 weeks of pregnancy. If needed, you can make changes like healthy eating and being active to protect your health and your baby's health. If those changes aren\u2019t enough to manage your blood sugar, your doctor may prescribe medicine to help. May 15, 2024 Sources Print Share Facebook LinkedIn Twitter Syndicate Content Source: National Center for Chronic Disease Prevention and Health Promotion ; Diabetes"
+          },
+          {
+            "rank": 4,
+            "title": "Ketones in Blood",
+            "chunk_id": "chunk-cbaf35c2e7022f8ad824a83d82c10f0ec794b133f2a3b48dcebd728e19aa56ce",
+            "section": "What is it used for?",
+            "passage_text": "What is it used for? With diabetes: A ketones in blood test is mostly used to check for diabetic ketoacidosis (DKA) in people with diabetes. DKA can affect anyone with diabetes, but it is most common with type 1 diabetes . With t ype 2 diabetes , DKA is less common. If you have diabetes, a blood ketones test may be used when you are sick or pregnant. You may also be tested if you develop diabetes during pregnancy . If you don't have diabetes, you may have your blood ketones checked if you are at risk for developing ketoacidosis and you have symptoms. You are at risk for ketoacidosis if you have a condition that causes your body to use fat for energy instead of glucose, such as: Eating disorders and starvation Vomiting or diarrhea that lasts a long time Alcohol use disorder (AUD)"
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes Tests",
+            "chunk_id": "chunk-4c72f7c98df0a22810b9697b88227633f971a25ae37605eb7b014abb71bf9715",
+            "section": "What are they used for?",
+            "passage_text": "What are they used for? Diabetes tests are used to screen, monitor, and/or diagnose the following: Type 1 diabetes . If you have type 1 diabetes, your body makes little or no insulin. This disease happens when your immune system attacks and destroys cells that produce insulin. It can develop at any age but most often starts in childhood. People with type 1 diabetes must take daily doses of insulin, either by injection or a special pump. Type 2 diabetes . This is the most common form of diabetes. If you have type 2 diabetes, your body may still be able to make insulin, but your cells don't respond well to insulin and can't easily take up enough glucose from your blood. Type 2 diabetes may be caused by your genes and lifestyle factors, such as being overweight or having obesity . The disease most often occurs in adulthood but is becoming more common in children and teens . Gestational diabetes . This is a form of diabetes that develops during pregnancy. Prediabetes . This is a condition in which your blood glucose levels are higher than what is healthy for you but not high enough to be considered diabetes. But having prediabetes raises your risk of getting type 2 diabetes later on."
+          }
+        ]
+      },
+      "dense": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes Type 2",
+            "chunk_id": "chunk-d4091f7349d57037244664370f30cd3d7b52a36e9db8afba0a5d8e9eedffa943",
+            "section": "What are the symptoms of type 2 diabetes?",
+            "passage_text": "What are the symptoms of type 2 diabetes? Many people with type 2 diabetes have no symptoms at all. If you do have them, the symptoms develop slowly over several years. They might be so mild that you do not notice them. The symptoms can include: Increased thirst and urination Increased hunger Feeling tired Blurred vision Numbness or tingling in the feet or hands Sores that do not heal Unexplained weight loss"
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes Type 1",
+            "chunk_id": "chunk-1e6c425900d2373721fa0c393188dfb704ea6db98bf9d78336cdf82ab8a3e343",
+            "section": "What are the symptoms of type 1 diabetes? / How is type 1 diabetes diagnosed?",
+            "passage_text": "What are the symptoms of type 1 diabetes? Symptoms often start quickly, especially in children. In adults, they may develop more slowly. Symptoms may include: Feeling very thirsty Feeling very hungry Urinating (peeing) more often, including at night Having fatigue Having blurry vision Losing feeling in your feet, or having tingling in your feet or hands Having sores that don't heal Losing weight without trying How is type 1 diabetes diagnosed? Blood tests that measure your blood glucose level can show whether it is higher than normal for you."
+          },
+          {
+            "rank": 3,
+            "title": "Diabetes",
+            "chunk_id": "chunk-f65882a24f4ee9da27bf18aefc6b93aa8874257642de99ad9c725c47d1e551f0",
+            "section": "What are the symptoms of diabetes? / How is diabetes diagnosed?",
+            "passage_text": "What are the symptoms of diabetes? The symptoms of diabetes may include: Feeling very thirsty Feeling very hungry Urinating (peeing) more often, including at night Fatigue Blurry vision Numbness or tingling in the feet or hands Sores that do not heal Losing weight without trying But it's important to know that your symptoms may vary, depending on which type you have: The symptoms of type 1 diabetes usually come on quickly and can be severe. With type 2 diabetes, the symptoms often develop slowly, over several years. The symptoms can be so mild that you might not even notice them. Gestational diabetes often has no symptoms. If you do have symptoms, they may be mild. If you are pregnant, you will usually be screened for this condition between 24 and 28 weeks of pregnancy. How is diabetes diagnosed? To find out if you have diabetes, your health care provider will use one or more glucose blood tests . There are several types, including the A1C test ."
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes Type 2",
+            "chunk_id": "chunk-1a4de774cb8c81e4067135ad5dae8c148dec40ec26878046ef11c1c1f2b2a736",
+            "section": "How is type 2 diabetes diagnosed?",
+            "passage_text": "How is type 2 diabetes diagnosed? Your provider will use blood tests to diagnose type 2 diabetes. The blood tests include: A1C test , which measures your average blood glucose level over the past 3 months. Fasting plasma glucose (FPG) test, which measures your current blood glucose level. You need to fast (not eat or drink anything except water) for at least 8 hours before the test. Random plasma glucose (RPG) test, which measures your current blood glucose level. This test is used when you have diabetes symptoms and the provider does not want to wait for you to fast before having the test."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes Type 2",
+            "chunk_id": "chunk-9e61bf530994741fde713ecd61850eb9b154aa7ab677748099555019aa7abf61",
+            "section": "What is type 2 diabetes?",
+            "passage_text": "What is type 2 diabetes? Type 2 diabetes is a disease in which your blood glucose, or blood sugar , levels are too high. Glucose is your main source of energy. It comes from the foods you eat. A hormone called insulin helps the glucose get into your cells to give them energy. If you have diabetes, your body doesn't make enough insulin or doesn't use insulin well. The glucose then stays in your blood and not enough goes into your cells. Over time, having too much glucose in your blood can cause health problems . But you can take steps to manage your diabetes and try to prevent these health problems."
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Diabetes Type 2",
+            "chunk_id": "chunk-d4091f7349d57037244664370f30cd3d7b52a36e9db8afba0a5d8e9eedffa943",
+            "section": "What are the symptoms of type 2 diabetes?",
+            "passage_text": "What are the symptoms of type 2 diabetes? Many people with type 2 diabetes have no symptoms at all. If you do have them, the symptoms develop slowly over several years. They might be so mild that you do not notice them. The symptoms can include: Increased thirst and urination Increased hunger Feeling tired Blurred vision Numbness or tingling in the feet or hands Sores that do not heal Unexplained weight loss"
+          },
+          {
+            "rank": 2,
+            "title": "Symptoms of Diabetes",
+            "chunk_id": "chunk-8d952a11ba654e641008861808ecb55f844ee878156485b4189121a1ed2cd8da",
+            "section": "Symptoms",
+            "passage_text": "Symptoms Both type 1 and type 2 diabetes can have similar symptoms, including: Frequent urination (peeing). Increased thirst and hunger. Losing weight without trying. Fatigue (tiredness). Feeling irritable or moody. Blurry vision. Frequent urinary tract infections (UTIs) or yeast infections. Keep Reading Testing for Diabetes Symptoms of type 1 diabetes People with type 1 diabetes in its early stages don\u2019t have any symptoms. As type 1 progresses , symptoms can appear suddenly, in just a few weeks or months, and can be severe. People with type 1 diabetes may also have these symptoms: Nausea. Vomiting. Stomach pains. Diabetic ketoacidosis (DKA). Type 1 diabetes is frequently diagnosed in childhood, but it can develop at any age. Did you know? In children, unexplained bed-wetting or increased accidents could be a sign of type 1 diabetes. Keep an eye on any changes in bathroom habits if your child is at risk. Keep Reading Just Diagnosed With Type 1 Diabetes Symptoms of type 2 diabetes Type 2 diabetes symptoms often take several years to develop. Some people don't notice any symptoms at all. Type 2 diabetes usually starts when you're an adult, though more and more children and teens are developing it. Because symptoms are hard to spot, it's important to know the risk factors for type 2 diabetes. Some additional symptoms more common in type 2 diabetes include: Cuts, sores, or wounds that are very slow to heal."
+          },
+          {
+            "rank": 3,
+            "title": "Diabetes Type 1",
+            "chunk_id": "chunk-1e6c425900d2373721fa0c393188dfb704ea6db98bf9d78336cdf82ab8a3e343",
+            "section": "What are the symptoms of type 1 diabetes? / How is type 1 diabetes diagnosed?",
+            "passage_text": "What are the symptoms of type 1 diabetes? Symptoms often start quickly, especially in children. In adults, they may develop more slowly. Symptoms may include: Feeling very thirsty Feeling very hungry Urinating (peeing) more often, including at night Having fatigue Having blurry vision Losing feeling in your feet, or having tingling in your feet or hands Having sores that don't heal Losing weight without trying How is type 1 diabetes diagnosed? Blood tests that measure your blood glucose level can show whether it is higher than normal for you."
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes",
+            "chunk_id": "chunk-f65882a24f4ee9da27bf18aefc6b93aa8874257642de99ad9c725c47d1e551f0",
+            "section": "What are the symptoms of diabetes? / How is diabetes diagnosed?",
+            "passage_text": "What are the symptoms of diabetes? The symptoms of diabetes may include: Feeling very thirsty Feeling very hungry Urinating (peeing) more often, including at night Fatigue Blurry vision Numbness or tingling in the feet or hands Sores that do not heal Losing weight without trying But it's important to know that your symptoms may vary, depending on which type you have: The symptoms of type 1 diabetes usually come on quickly and can be severe. With type 2 diabetes, the symptoms often develop slowly, over several years. The symptoms can be so mild that you might not even notice them. Gestational diabetes often has no symptoms. If you do have symptoms, they may be mild. If you are pregnant, you will usually be screened for this condition between 24 and 28 weeks of pregnancy. How is diabetes diagnosed? To find out if you have diabetes, your health care provider will use one or more glucose blood tests . There are several types, including the A1C test ."
+          },
+          {
+            "rank": 5,
+            "title": "Symptoms of Diabetes",
+            "chunk_id": "chunk-49433f01735b403f389181f4b1634c63f8dcc838529c9d5938cd25018cc895ba",
+            "section": "Symptoms",
+            "passage_text": "Symptoms Because symptoms are hard to spot, it's important to know the risk factors for type 2 diabetes. Some additional symptoms more common in type 2 diabetes include: Cuts, sores, or wounds that are very slow to heal. Dark patches of skin around the neck, armpits, or groin. Numbness or tingling in the hands or feet. Keep Reading Diabetes Risk Factors Symptoms of gestational diabetes Gestational diabetes (diabetes during pregnancy) usually doesn't have any symptoms. If you're pregnant, your doctor should test you for gestational diabetes between 24 and 28 weeks of pregnancy. If needed, you can make changes like healthy eating and being active to protect your health and your baby's health. If those changes aren\u2019t enough to manage your blood sugar, your doctor may prescribe medicine to help. May 15, 2024 Sources Print Share Facebook LinkedIn Twitter Syndicate Content Source: National Center for Chronic Disease Prevention and Health Promotion ; Diabetes"
+          }
+        ]
+      },
+      "hybrid": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes Type 2",
+            "chunk_id": "chunk-d4091f7349d57037244664370f30cd3d7b52a36e9db8afba0a5d8e9eedffa943",
+            "section": "What are the symptoms of type 2 diabetes?",
+            "passage_text": "What are the symptoms of type 2 diabetes? Many people with type 2 diabetes have no symptoms at all. If you do have them, the symptoms develop slowly over several years. They might be so mild that you do not notice them. The symptoms can include: Increased thirst and urination Increased hunger Feeling tired Blurred vision Numbness or tingling in the feet or hands Sores that do not heal Unexplained weight loss"
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes",
+            "chunk_id": "chunk-f65882a24f4ee9da27bf18aefc6b93aa8874257642de99ad9c725c47d1e551f0",
+            "section": "What are the symptoms of diabetes? / How is diabetes diagnosed?",
+            "passage_text": "What are the symptoms of diabetes? The symptoms of diabetes may include: Feeling very thirsty Feeling very hungry Urinating (peeing) more often, including at night Fatigue Blurry vision Numbness or tingling in the feet or hands Sores that do not heal Losing weight without trying But it's important to know that your symptoms may vary, depending on which type you have: The symptoms of type 1 diabetes usually come on quickly and can be severe. With type 2 diabetes, the symptoms often develop slowly, over several years. The symptoms can be so mild that you might not even notice them. Gestational diabetes often has no symptoms. If you do have symptoms, they may be mild. If you are pregnant, you will usually be screened for this condition between 24 and 28 weeks of pregnancy. How is diabetes diagnosed? To find out if you have diabetes, your health care provider will use one or more glucose blood tests . There are several types, including the A1C test ."
+          },
+          {
+            "rank": 3,
+            "title": "Diabetes",
+            "chunk_id": "chunk-cac978d3eb1a6deea6d8b3d2f26f39e96b1b2db0b8ba0bd8d6bf170f0f57c37c",
+            "section": "What are the types of diabetes?",
+            "passage_text": "What are the types of diabetes? There are different types of diabetes: Type 1 diabetes . If you have type 1 diabetes, your body makes little or no insulin. It happens when your immune system attacks and destroys the cells that produce insulin. Type 2 diabetes . This is the most common form of diabetes. If you have type 2 diabetes, your body may still be able to make insulin, but your cells don't respond well to insulin. They can't easily take up enough glucose from your blood. Gestational diabetes . This is a form of diabetes that develops during pregnancy. It happens when your body can't make the extra insulin it needs during pregnancy."
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes Type 1",
+            "chunk_id": "chunk-1e6c425900d2373721fa0c393188dfb704ea6db98bf9d78336cdf82ab8a3e343",
+            "section": "What are the symptoms of type 1 diabetes? / How is type 1 diabetes diagnosed?",
+            "passage_text": "What are the symptoms of type 1 diabetes? Symptoms often start quickly, especially in children. In adults, they may develop more slowly. Symptoms may include: Feeling very thirsty Feeling very hungry Urinating (peeing) more often, including at night Having fatigue Having blurry vision Losing feeling in your feet, or having tingling in your feet or hands Having sores that don't heal Losing weight without trying How is type 1 diabetes diagnosed? Blood tests that measure your blood glucose level can show whether it is higher than normal for you."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes Type 2",
+            "chunk_id": "chunk-d19d483a9585beec7d74c27721dc6c5d0b088320e3aadc934a7502f986ee7a43",
+            "section": "Who is at risk for type 2 diabetes?",
+            "passage_text": "Who is at risk for type 2 diabetes? You are at higher risk of developing type 2 diabetes if you: Are over age 45. Children, teenagers , and younger adults can get type 2 diabetes, but it is more common in middle-aged and older people. Have prediabetes , which means that your blood glucose is high for you but not high enough to be called diabetes Had diabetes in pregnancy or gave birth to a baby weighing 9 pounds or more. Have a family history of diabetes Are overweight or have obesity Are Black or African American, Hispanic/Latino, American Indian, Asian American, or Pacific Islander Are not physically active Have other conditions such as high blood pressure , heart disease , stroke , polycystic ovary syndrome (PCOS), or depression Have low HDL (good) cholesterol and high triglycerides Have acanthosis nigricans - dark, thick, and velvety skin around your neck or armpits"
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Symptoms of Diabetes",
+            "chunk_id": "chunk-8d952a11ba654e641008861808ecb55f844ee878156485b4189121a1ed2cd8da",
+            "section": "Symptoms",
+            "passage_text": "Symptoms Both type 1 and type 2 diabetes can have similar symptoms, including: Frequent urination (peeing). Increased thirst and hunger. Losing weight without trying. Fatigue (tiredness). Feeling irritable or moody. Blurry vision. Frequent urinary tract infections (UTIs) or yeast infections. Keep Reading Testing for Diabetes Symptoms of type 1 diabetes People with type 1 diabetes in its early stages don\u2019t have any symptoms. As type 1 progresses , symptoms can appear suddenly, in just a few weeks or months, and can be severe. People with type 1 diabetes may also have these symptoms: Nausea. Vomiting. Stomach pains. Diabetic ketoacidosis (DKA). Type 1 diabetes is frequently diagnosed in childhood, but it can develop at any age. Did you know? In children, unexplained bed-wetting or increased accidents could be a sign of type 1 diabetes. Keep an eye on any changes in bathroom habits if your child is at risk. Keep Reading Just Diagnosed With Type 1 Diabetes Symptoms of type 2 diabetes Type 2 diabetes symptoms often take several years to develop. Some people don't notice any symptoms at all. Type 2 diabetes usually starts when you're an adult, though more and more children and teens are developing it. Because symptoms are hard to spot, it's important to know the risk factors for type 2 diabetes. Some additional symptoms more common in type 2 diabetes include: Cuts, sores, or wounds that are very slow to heal."
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes Type 2",
+            "chunk_id": "chunk-d4091f7349d57037244664370f30cd3d7b52a36e9db8afba0a5d8e9eedffa943",
+            "section": "What are the symptoms of type 2 diabetes?",
+            "passage_text": "What are the symptoms of type 2 diabetes? Many people with type 2 diabetes have no symptoms at all. If you do have them, the symptoms develop slowly over several years. They might be so mild that you do not notice them. The symptoms can include: Increased thirst and urination Increased hunger Feeling tired Blurred vision Numbness or tingling in the feet or hands Sores that do not heal Unexplained weight loss"
+          },
+          {
+            "rank": 3,
+            "title": "Symptoms of Diabetes",
+            "chunk_id": "chunk-49433f01735b403f389181f4b1634c63f8dcc838529c9d5938cd25018cc895ba",
+            "section": "Symptoms",
+            "passage_text": "Symptoms Because symptoms are hard to spot, it's important to know the risk factors for type 2 diabetes. Some additional symptoms more common in type 2 diabetes include: Cuts, sores, or wounds that are very slow to heal. Dark patches of skin around the neck, armpits, or groin. Numbness or tingling in the hands or feet. Keep Reading Diabetes Risk Factors Symptoms of gestational diabetes Gestational diabetes (diabetes during pregnancy) usually doesn't have any symptoms. If you're pregnant, your doctor should test you for gestational diabetes between 24 and 28 weeks of pregnancy. If needed, you can make changes like healthy eating and being active to protect your health and your baby's health. If those changes aren\u2019t enough to manage your blood sugar, your doctor may prescribe medicine to help. May 15, 2024 Sources Print Share Facebook LinkedIn Twitter Syndicate Content Source: National Center for Chronic Disease Prevention and Health Promotion ; Diabetes"
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes",
+            "chunk_id": "chunk-f65882a24f4ee9da27bf18aefc6b93aa8874257642de99ad9c725c47d1e551f0",
+            "section": "What are the symptoms of diabetes? / How is diabetes diagnosed?",
+            "passage_text": "What are the symptoms of diabetes? The symptoms of diabetes may include: Feeling very thirsty Feeling very hungry Urinating (peeing) more often, including at night Fatigue Blurry vision Numbness or tingling in the feet or hands Sores that do not heal Losing weight without trying But it's important to know that your symptoms may vary, depending on which type you have: The symptoms of type 1 diabetes usually come on quickly and can be severe. With type 2 diabetes, the symptoms often develop slowly, over several years. The symptoms can be so mild that you might not even notice them. Gestational diabetes often has no symptoms. If you do have symptoms, they may be mild. If you are pregnant, you will usually be screened for this condition between 24 and 28 weeks of pregnancy. How is diabetes diagnosed? To find out if you have diabetes, your health care provider will use one or more glucose blood tests . There are several types, including the A1C test ."
+          },
+          {
+            "rank": 5,
+            "title": "Type 1 Diabetes",
+            "chunk_id": "chunk-31375314567fa73a41ce610c720587a7c3cbf1a8f0cfb6e88ba0b4462b343266",
+            "section": "What is type 1 diabetes?",
+            "passage_text": "What is type 1 diabetes? If you have type 1 diabetes, your pancreas doesn't make insulin or makes very little insulin. Insulin helps blood sugar enter the cells in your body for use as energy. Without insulin, blood sugar can't get into cells and builds up in the bloodstream. High blood sugar is damaging to the body and causes many of the symptoms and complications of diabetes. Type 1 diabetes was once called insulin-dependent or juvenile diabetes. It often develops in children, teens, and young adults, but it can happen at any age. Type 1 diabetes is less common than type 2 \u2014about 5-10% of people with diabetes have type 1. Currently, no one knows how to prevent type 1 diabetes, but it can be managed successfully by: Following your doctor's recommendations for living a healthy lifestyle. Managing your blood sugar. Getting regular health checkups. Getting diabetes self-management education and support . Signs and symptoms People with type 1 diabetes in its early stages don't have any symptoms. As type 1 progresses, symptoms can appear suddenly, in just a few weeks or months, and can be severe. Some type 1 diabetes symptoms are similar to symptoms of other health conditions. Don't guess! If you think you could have type 1 diabetes, see your doctor to get your blood sugar tested."
+          }
+        ]
+      },
+      "graph_augmented": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes Type 2",
+            "chunk_id": "chunk-d4091f7349d57037244664370f30cd3d7b52a36e9db8afba0a5d8e9eedffa943",
+            "section": "What are the symptoms of type 2 diabetes?",
+            "passage_text": "What are the symptoms of type 2 diabetes? Many people with type 2 diabetes have no symptoms at all. If you do have them, the symptoms develop slowly over several years. They might be so mild that you do not notice them. The symptoms can include: Increased thirst and urination Increased hunger Feeling tired Blurred vision Numbness or tingling in the feet or hands Sores that do not heal Unexplained weight loss"
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes",
+            "chunk_id": "chunk-f65882a24f4ee9da27bf18aefc6b93aa8874257642de99ad9c725c47d1e551f0",
+            "section": "What are the symptoms of diabetes? / How is diabetes diagnosed?",
+            "passage_text": "What are the symptoms of diabetes? The symptoms of diabetes may include: Feeling very thirsty Feeling very hungry Urinating (peeing) more often, including at night Fatigue Blurry vision Numbness or tingling in the feet or hands Sores that do not heal Losing weight without trying But it's important to know that your symptoms may vary, depending on which type you have: The symptoms of type 1 diabetes usually come on quickly and can be severe. With type 2 diabetes, the symptoms often develop slowly, over several years. The symptoms can be so mild that you might not even notice them. Gestational diabetes often has no symptoms. If you do have symptoms, they may be mild. If you are pregnant, you will usually be screened for this condition between 24 and 28 weeks of pregnancy. How is diabetes diagnosed? To find out if you have diabetes, your health care provider will use one or more glucose blood tests . There are several types, including the A1C test ."
+          },
+          {
+            "rank": 3,
+            "title": "Diabetes",
+            "chunk_id": "chunk-cac978d3eb1a6deea6d8b3d2f26f39e96b1b2db0b8ba0bd8d6bf170f0f57c37c",
+            "section": "What are the types of diabetes?",
+            "passage_text": "What are the types of diabetes? There are different types of diabetes: Type 1 diabetes . If you have type 1 diabetes, your body makes little or no insulin. It happens when your immune system attacks and destroys the cells that produce insulin. Type 2 diabetes . This is the most common form of diabetes. If you have type 2 diabetes, your body may still be able to make insulin, but your cells don't respond well to insulin. They can't easily take up enough glucose from your blood. Gestational diabetes . This is a form of diabetes that develops during pregnancy. It happens when your body can't make the extra insulin it needs during pregnancy."
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes Type 1",
+            "chunk_id": "chunk-1e6c425900d2373721fa0c393188dfb704ea6db98bf9d78336cdf82ab8a3e343",
+            "section": "What are the symptoms of type 1 diabetes? / How is type 1 diabetes diagnosed?",
+            "passage_text": "What are the symptoms of type 1 diabetes? Symptoms often start quickly, especially in children. In adults, they may develop more slowly. Symptoms may include: Feeling very thirsty Feeling very hungry Urinating (peeing) more often, including at night Having fatigue Having blurry vision Losing feeling in your feet, or having tingling in your feet or hands Having sores that don't heal Losing weight without trying How is type 1 diabetes diagnosed? Blood tests that measure your blood glucose level can show whether it is higher than normal for you."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes Type 2",
+            "chunk_id": "chunk-d19d483a9585beec7d74c27721dc6c5d0b088320e3aadc934a7502f986ee7a43",
+            "section": "Who is at risk for type 2 diabetes?",
+            "passage_text": "Who is at risk for type 2 diabetes? You are at higher risk of developing type 2 diabetes if you: Are over age 45. Children, teenagers , and younger adults can get type 2 diabetes, but it is more common in middle-aged and older people. Have prediabetes , which means that your blood glucose is high for you but not high enough to be called diabetes Had diabetes in pregnancy or gave birth to a baby weighing 9 pounds or more. Have a family history of diabetes Are overweight or have obesity Are Black or African American, Hispanic/Latino, American Indian, Asian American, or Pacific Islander Are not physically active Have other conditions such as high blood pressure , heart disease , stroke , polycystic ovary syndrome (PCOS), or depression Have low HDL (good) cholesterol and high triglycerides Have acanthosis nigricans - dark, thick, and velvety skin around your neck or armpits"
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Symptoms of Diabetes",
+            "chunk_id": "chunk-8d952a11ba654e641008861808ecb55f844ee878156485b4189121a1ed2cd8da",
+            "section": "Symptoms",
+            "passage_text": "Symptoms Both type 1 and type 2 diabetes can have similar symptoms, including: Frequent urination (peeing). Increased thirst and hunger. Losing weight without trying. Fatigue (tiredness). Feeling irritable or moody. Blurry vision. Frequent urinary tract infections (UTIs) or yeast infections. Keep Reading Testing for Diabetes Symptoms of type 1 diabetes People with type 1 diabetes in its early stages don\u2019t have any symptoms. As type 1 progresses , symptoms can appear suddenly, in just a few weeks or months, and can be severe. People with type 1 diabetes may also have these symptoms: Nausea. Vomiting. Stomach pains. Diabetic ketoacidosis (DKA). Type 1 diabetes is frequently diagnosed in childhood, but it can develop at any age. Did you know? In children, unexplained bed-wetting or increased accidents could be a sign of type 1 diabetes. Keep an eye on any changes in bathroom habits if your child is at risk. Keep Reading Just Diagnosed With Type 1 Diabetes Symptoms of type 2 diabetes Type 2 diabetes symptoms often take several years to develop. Some people don't notice any symptoms at all. Type 2 diabetes usually starts when you're an adult, though more and more children and teens are developing it. Because symptoms are hard to spot, it's important to know the risk factors for type 2 diabetes. Some additional symptoms more common in type 2 diabetes include: Cuts, sores, or wounds that are very slow to heal."
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes Type 2",
+            "chunk_id": "chunk-d4091f7349d57037244664370f30cd3d7b52a36e9db8afba0a5d8e9eedffa943",
+            "section": "What are the symptoms of type 2 diabetes?",
+            "passage_text": "What are the symptoms of type 2 diabetes? Many people with type 2 diabetes have no symptoms at all. If you do have them, the symptoms develop slowly over several years. They might be so mild that you do not notice them. The symptoms can include: Increased thirst and urination Increased hunger Feeling tired Blurred vision Numbness or tingling in the feet or hands Sores that do not heal Unexplained weight loss"
+          },
+          {
+            "rank": 3,
+            "title": "Symptoms of Diabetes",
+            "chunk_id": "chunk-49433f01735b403f389181f4b1634c63f8dcc838529c9d5938cd25018cc895ba",
+            "section": "Symptoms",
+            "passage_text": "Symptoms Because symptoms are hard to spot, it's important to know the risk factors for type 2 diabetes. Some additional symptoms more common in type 2 diabetes include: Cuts, sores, or wounds that are very slow to heal. Dark patches of skin around the neck, armpits, or groin. Numbness or tingling in the hands or feet. Keep Reading Diabetes Risk Factors Symptoms of gestational diabetes Gestational diabetes (diabetes during pregnancy) usually doesn't have any symptoms. If you're pregnant, your doctor should test you for gestational diabetes between 24 and 28 weeks of pregnancy. If needed, you can make changes like healthy eating and being active to protect your health and your baby's health. If those changes aren\u2019t enough to manage your blood sugar, your doctor may prescribe medicine to help. May 15, 2024 Sources Print Share Facebook LinkedIn Twitter Syndicate Content Source: National Center for Chronic Disease Prevention and Health Promotion ; Diabetes"
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes",
+            "chunk_id": "chunk-f65882a24f4ee9da27bf18aefc6b93aa8874257642de99ad9c725c47d1e551f0",
+            "section": "What are the symptoms of diabetes? / How is diabetes diagnosed?",
+            "passage_text": "What are the symptoms of diabetes? The symptoms of diabetes may include: Feeling very thirsty Feeling very hungry Urinating (peeing) more often, including at night Fatigue Blurry vision Numbness or tingling in the feet or hands Sores that do not heal Losing weight without trying But it's important to know that your symptoms may vary, depending on which type you have: The symptoms of type 1 diabetes usually come on quickly and can be severe. With type 2 diabetes, the symptoms often develop slowly, over several years. The symptoms can be so mild that you might not even notice them. Gestational diabetes often has no symptoms. If you do have symptoms, they may be mild. If you are pregnant, you will usually be screened for this condition between 24 and 28 weeks of pregnancy. How is diabetes diagnosed? To find out if you have diabetes, your health care provider will use one or more glucose blood tests . There are several types, including the A1C test ."
+          },
+          {
+            "rank": 5,
+            "title": "Type 1 Diabetes",
+            "chunk_id": "chunk-31375314567fa73a41ce610c720587a7c3cbf1a8f0cfb6e88ba0b4462b343266",
+            "section": "What is type 1 diabetes?",
+            "passage_text": "What is type 1 diabetes? If you have type 1 diabetes, your pancreas doesn't make insulin or makes very little insulin. Insulin helps blood sugar enter the cells in your body for use as energy. Without insulin, blood sugar can't get into cells and builds up in the bloodstream. High blood sugar is damaging to the body and causes many of the symptoms and complications of diabetes. Type 1 diabetes was once called insulin-dependent or juvenile diabetes. It often develops in children, teens, and young adults, but it can happen at any age. Type 1 diabetes is less common than type 2 \u2014about 5-10% of people with diabetes have type 1. Currently, no one knows how to prevent type 1 diabetes, but it can be managed successfully by: Following your doctor's recommendations for living a healthy lifestyle. Managing your blood sugar. Getting regular health checkups. Getting diabetes self-management education and support . Signs and symptoms People with type 1 diabetes in its early stages don't have any symptoms. As type 1 progresses, symptoms can appear suddenly, in just a few weeks or months, and can be severe. Some type 1 diabetes symptoms are similar to symptoms of other health conditions. Don't guess! If you think you could have type 1 diabetes, see your doctor to get your blood sugar tested."
+          }
+        ]
+      }
+    },
+    "q011": {
+      "bm25": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes Tests",
+            "chunk_id": "chunk-fab9d46f3b401d4c50f9f36ff5ad91004e4cf9a76e0574eff6ab834d0cef5f04",
+            "section": "Is there anything else I need to know about diabetes testing?",
+            "passage_text": "Is there anything else I need to know about diabetes testing? If you've been diagnosed with type 1 diabetes, you will need to monitor your blood glucose levels daily, often several times a day. Your provider can recommend a kit you can use at home. Most kits include a lancet, a device that pricks your finger. You will use this to collect a drop of blood for testing. There are some newer kits available that don't require pricking your finger. If you are pregnant and have gestational diabetes, you may also need to monitor your glucose levels in this way. People with type 2 diabetes must also check their blood sugar regularly. If you have type 2 diabetes, talk to your provider about how often it should be checked. People with type 2 diabetes may also need to have their insulin levels checked regularly. Insulin plays a key role in keeping glucose at the right levels. An insulin in blood test is done at a provider's office."
+          },
+          {
+            "rank": 2,
+            "title": "A1C",
+            "chunk_id": "chunk-fd66f7baa1b439fd2f8a5100bbee8952949b0b10bc50951e9878115ede8ab377",
+            "section": null,
+            "passage_text": "A1C is a blood test for type 2 diabetes and prediabetes . It measures your average blood glucose, or blood sugar , level over the past 3 months. Doctors may use the A1C alone or in combination with other diabetes tests to make a diagnosis. They also use the A1C to see how well you are managing your diabetes. This test is different from the blood sugar checks that people with diabetes do every day. Your A1C test result is given in percentages. The higher the percentage, the higher your blood sugar levels have been: A normal A1C level is below 5.7% Prediabetes is between 5.7 to 6.4%. Having prediabetes is a risk factor for getting type 2 diabetes. People with prediabetes may need retests every year. Type 2 diabetes is above 6.5% If you have diabetes, you should have the A1C test at least twice a year. The A1C goal for many people with diabetes is below 7. It may be different for you. Ask what your goal should be. If your A1C result is too high, you may need to change your diabetes care plan. NIH: National Institute of Diabetes and Digestive and Kidney Diseases"
+          },
+          {
+            "rank": 3,
+            "title": "Microalbumin Creatinine Ratio",
+            "chunk_id": "chunk-3b466d7d0d03678d905583853114f0bf5b20313aeb53e5adc35263652cfbab7b",
+            "section": "What do the results mean?",
+            "passage_text": "What do the results mean? If your microalbumin creatinine ratio shows an abnormal amount of albumin in your urine, you will likely need more tests to confirm your results. That's because temporary increases in albumin levels may be caused by exercise, certain medicines, fever, and inflammation in the body. Usually, you will have two more tests during the three to six months after your first test. If two out of three tests show abnormal levels of albumin in your urine, you may have early-stage kidney disease. Higher or increasing amounts of albumin in your urine usually mean you have: More serious kidney disease that's likely to get worse faster. A higher risk for developing problems with your heart and blood vessels ( vascular diseases ). If you have higher-than-normal amounts of albumin in your urine, you may need to be tested more often. Smaller amounts of albumin in your urine don't always mean you have kidney disease. Other conditions that cause inflammation may increase albumin in urine, including: Urinary tract infections . Gum infections (periodontitis) . Hepatitis . Your test results may also be affected by your muscle density and your diet, age, and race. If you have an abnormal result, your provider will usually order other kidney tests , including a blood test called an estimated glomerular filtration rate (eGFR) test . Talk with your provider about what your test results mean. If you're diagnosed with early kidney disease, there are steps you can take to reduce the amount of albumin in your urine and protect your health. Learn more about laboratory tests, reference ranges, and understanding results ."
+          },
+          {
+            "rank": 4,
+            "title": "Microalbumin Creatinine Ratio",
+            "chunk_id": "chunk-a4e2e40383a370b4ccb78e0c8a7a452a134ec644de48e9027aa93b0cfb001543",
+            "section": "What is it used for?",
+            "passage_text": "What is it used for? A microalbumin creatinine ratio test is most often used to look for signs of kidney disease in people who have a high risk of developing it but don't have symptoms. You're more likely to develop kidney disease if you: Have diabetes Have high blood pressure Have a family health history of kidney disease, diabetes, or high blood pressure Have heart disease Are over 50 years old Smoke Have obesity A microalbumin creatinine ratio test may be used to monitor your kidneys if you have been diagnosed with kidney disease. It can also help your provider see how well any treatment for kidney disease is working."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6ae0ce9181bd0dba4989249e3de9c9a0131798f337683f715f6ece291f233e33",
+            "section": "Support Groups / Outlook (Prognosis) / When to Contact a Medical Professional / Alternative Names / Patient Instructions",
+            "passage_text": "Support Groups Many resources can help you understand more about diabetes. You can also learn ways to manage your kidney disease. More information and support for people with diabetes and their families can be found at : American Diabetes Association -- diabetes.org National Institute of Diabetes and Digestive and Kidney Diseases -- www.niddk.nih.gov/health-information/diabetes Outlook (Prognosis) Diabetic kidney disease is a major cause of sickness and death in people with diabetes. It can lead to the need for dialysis or a kidney transplant . When to Contact a Medical Professional Contact your provider if you have diabetes and you have not had a urine test to check for protein. Alternative Names Diabetic nephropathy; Nephropathy - diabetic; Diabetic glomerulosclerosis; Kimmelstiel-Wilson disease Patient Instructions ACE inhibitors Type 2 diabetes - what to ask your doctor Images Male urinary system Pancreas and kidneys Diabetic nephropathy"
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-f6bf763ba105cbfb60e1cad4eb509811e117210eeb604abdfea565a9285a1af7",
+            "section": null,
+            "passage_text": "May 15, 2024 Espa\u00f1ol Chronic Kidney Disease What to know Chronic kidney disease (CKD) is common in people with diabetes. CKD often develops slowly and with few symptoms. If you have diabetes, get your kidneys checked regularly to treat CKD early. How CKD develops Chronic kidney disease often develops slowly and with few symptoms. Many people don't realize they have CKD until it's advanced. At that point, they need dialysis (a treatment that filters the blood) or a kidney transplant to survive. If you have diabetes, get your kidneys checked regularly . This is done by your doctor with simple blood and urine tests. Regular testing is your best chance for identifying CKD early if you do develop it. Early treatment is most effective and can help prevent additional health problems. Approximately 1 in 3 adults with diabetes (and 1 in 5 adults with high blood pressure) may have chronic kidney disease. CKD is common in people with diabetes. Approximately 1 in 3 adults with diabetes has CKD. Both type 1 and type 2 diabetes can cause kidney disease. How diabetes causes CKD Each kidney is made up of millions of tiny filters called nephrons. Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too."
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes Tests",
+            "chunk_id": "chunk-fab9d46f3b401d4c50f9f36ff5ad91004e4cf9a76e0574eff6ab834d0cef5f04",
+            "section": "Is there anything else I need to know about diabetes testing?",
+            "passage_text": "Is there anything else I need to know about diabetes testing? If you've been diagnosed with type 1 diabetes, you will need to monitor your blood glucose levels daily, often several times a day. Your provider can recommend a kit you can use at home. Most kits include a lancet, a device that pricks your finger. You will use this to collect a drop of blood for testing. There are some newer kits available that don't require pricking your finger. If you are pregnant and have gestational diabetes, you may also need to monitor your glucose levels in this way. People with type 2 diabetes must also check their blood sugar regularly. If you have type 2 diabetes, talk to your provider about how often it should be checked. People with type 2 diabetes may also need to have their insulin levels checked regularly. Insulin plays a key role in keeping glucose at the right levels. An insulin in blood test is done at a provider's office."
+          },
+          {
+            "rank": 3,
+            "title": "Ketones in Blood",
+            "chunk_id": "chunk-cbaf35c2e7022f8ad824a83d82c10f0ec794b133f2a3b48dcebd728e19aa56ce",
+            "section": "What is it used for?",
+            "passage_text": "What is it used for? With diabetes: A ketones in blood test is mostly used to check for diabetic ketoacidosis (DKA) in people with diabetes. DKA can affect anyone with diabetes, but it is most common with type 1 diabetes . With t ype 2 diabetes , DKA is less common. If you have diabetes, a blood ketones test may be used when you are sick or pregnant. You may also be tested if you develop diabetes during pregnancy . If you don't have diabetes, you may have your blood ketones checked if you are at risk for developing ketoacidosis and you have symptoms. You are at risk for ketoacidosis if you have a condition that causes your body to use fat for energy instead of glucose, such as: Eating disorders and starvation Vomiting or diarrhea that lasts a long time Alcohol use disorder (AUD)"
+          },
+          {
+            "rank": 4,
+            "title": "A1C",
+            "chunk_id": "chunk-fd66f7baa1b439fd2f8a5100bbee8952949b0b10bc50951e9878115ede8ab377",
+            "section": null,
+            "passage_text": "A1C is a blood test for type 2 diabetes and prediabetes . It measures your average blood glucose, or blood sugar , level over the past 3 months. Doctors may use the A1C alone or in combination with other diabetes tests to make a diagnosis. They also use the A1C to see how well you are managing your diabetes. This test is different from the blood sugar checks that people with diabetes do every day. Your A1C test result is given in percentages. The higher the percentage, the higher your blood sugar levels have been: A normal A1C level is below 5.7% Prediabetes is between 5.7 to 6.4%. Having prediabetes is a risk factor for getting type 2 diabetes. People with prediabetes may need retests every year. Type 2 diabetes is above 6.5% If you have diabetes, you should have the A1C test at least twice a year. The A1C goal for many people with diabetes is below 7. It may be different for you. Ask what your goal should be. If your A1C result is too high, you may need to change your diabetes care plan. NIH: National Institute of Diabetes and Digestive and Kidney Diseases"
+          },
+          {
+            "rank": 5,
+            "title": "Microalbumin Creatinine Ratio",
+            "chunk_id": "chunk-3b466d7d0d03678d905583853114f0bf5b20313aeb53e5adc35263652cfbab7b",
+            "section": "What do the results mean?",
+            "passage_text": "What do the results mean? If your microalbumin creatinine ratio shows an abnormal amount of albumin in your urine, you will likely need more tests to confirm your results. That's because temporary increases in albumin levels may be caused by exercise, certain medicines, fever, and inflammation in the body. Usually, you will have two more tests during the three to six months after your first test. If two out of three tests show abnormal levels of albumin in your urine, you may have early-stage kidney disease. Higher or increasing amounts of albumin in your urine usually mean you have: More serious kidney disease that's likely to get worse faster. A higher risk for developing problems with your heart and blood vessels ( vascular diseases ). If you have higher-than-normal amounts of albumin in your urine, you may need to be tested more often. Smaller amounts of albumin in your urine don't always mean you have kidney disease. Other conditions that cause inflammation may increase albumin in urine, including: Urinary tract infections . Gum infections (periodontitis) . Hepatitis . Your test results may also be affected by your muscle density and your diet, age, and race. If you have an abnormal result, your provider will usually order other kidney tests , including a blood test called an estimated glomerular filtration rate (eGFR) test . Talk with your provider about what your test results mean. If you're diagnosed with early kidney disease, there are steps you can take to reduce the amount of albumin in your urine and protect your health. Learn more about laboratory tests, reference ranges, and understanding results ."
+          }
+        ]
+      },
+      "dense": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes Tests",
+            "chunk_id": "chunk-5e75cc57805f80fe73b1988a43a9f02bfeeab05dc12b4c969b84eb895214ab87",
+            "section": "Diabetes Tests",
+            "passage_text": "Diabetes Tests"
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          },
+          {
+            "rank": 3,
+            "title": "Microalbumin Creatinine Ratio",
+            "chunk_id": "chunk-7dda582a8237984c48e04f0c2fd00a5609c724845dcec9d6c36a56b8ac9b99d7",
+            "section": "References",
+            "passage_text": "References Urinalysis; [updated 2023 Oct 24; cited 2025 May 08]; [about 12 screens]. Available from: https://www.mayoclinic.org/tests-procedures/urinalysis/about/pac-20384907 Nah EH, Cho S, Kim S, Cho HI. Comparison of Urine Albumin-to-Creatinine Ratio (ACR) Between ACR Strip Test and Quantitative Test in Prediabetes and Diabetes. Ann Lab Med [Internet]. 2016 Nov [cited 2025 May 08]; 37(1): 28-33. Available from: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5107614 National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Albuminuria: Albumin in Urine; [reviewed 2016 Oct; cited 2025 May 08]; [about 4 screens]. Available from: https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/tests-diagnosis/albuminuria-albumin-urine#howis National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Diabetes Discoveries & Practice Blog; The Link Between Diabetes and Kidney Disease; [2020 Mar 4; cited 2025 May 08]; [about 5 screens]. Available from: https://www.niddk.nih.gov/health-information/professionals/diabetes-discoveries-practice/the-link-between-diabetes-and-kidney-disease National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Managing Chronic Kidney Diseases; [reviewed 2016 Oct; cited 2025 May 14]; [about 9 screens]. Available from: https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/managing National Kidney Foundation [Internet]. New York: National Kidney Foundation Inc., c2025. Know Your Kidney Numbers: Two Simple Tests; [updated 2023 Jul 14; cited 2025 May 08]; [about 4 screens]. Available from: https://www.kidney.org/atoz/content/know-your-kidney-numbers-two-simple-tests National Kidney Foundation [Internet]. New York: National Kidney Foundation Inc., c2025. Urine albumin-creatinine ratio (uACR); [updated 2023 May 01; cited 2025 May 14]; [about 8 screens]. Available from: https://www.kidney.org/kidney-topics/urine-albumin-creatinine-ratio-uacr Prasad RM, Tikaria R. Microalbuminuria. In: StatPearls [Internet]. Treasure Island (FL): StatPearls Publishing; 2025 Jan-. [Updated 2023 May 30; cited 2025 May 08]; Available from: https://www.ncbi.nlm.nih.gov/books/NBK563255/ Testing.com [Internet]."
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6ae0ce9181bd0dba4989249e3de9c9a0131798f337683f715f6ece291f233e33",
+            "section": "Support Groups / Outlook (Prognosis) / When to Contact a Medical Professional / Alternative Names / Patient Instructions",
+            "passage_text": "Support Groups Many resources can help you understand more about diabetes. You can also learn ways to manage your kidney disease. More information and support for people with diabetes and their families can be found at : American Diabetes Association -- diabetes.org National Institute of Diabetes and Digestive and Kidney Diseases -- www.niddk.nih.gov/health-information/diabetes Outlook (Prognosis) Diabetic kidney disease is a major cause of sickness and death in people with diabetes. It can lead to the need for dialysis or a kidney transplant . When to Contact a Medical Professional Contact your provider if you have diabetes and you have not had a urine test to check for protein. Alternative Names Diabetic nephropathy; Nephropathy - diabetic; Diabetic glomerulosclerosis; Kimmelstiel-Wilson disease Patient Instructions ACE inhibitors Type 2 diabetes - what to ask your doctor Images Male urinary system Pancreas and kidneys Diabetic nephropathy"
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes Tests",
+            "chunk_id": "chunk-63215ab12173f6b208a784f0e645eb4ecb504455b9b7b8d74cd041f95ed82cdd",
+            "section": "What are diabetes tests?",
+            "passage_text": "What are diabetes tests? Diabetes , also known as diabetes mellitus, is a disease that affects how your body uses glucose ( blood sugar ). Glucose is your body's main source of energy. A hormone (a chemical messenger in your bloodstream that controls the actions of certain cells or organs) called insulin helps move glucose from your bloodstream into your cells. If you have diabetes, your body can't make insulin or can't use it as well as it should, or both. Too much glucose stays in your blood and doesn't reach your cells. This can cause glucose levels to get too high , which can lead to serious health conditions . These may include heart disease , nerve damage , eye problems , and kidney disease . Your blood glucose can also drop below what is healthy for you . If it drops very low, you could lose consciousness or have a seizure . Diabetes tests most often measure glucose levels in your blood to monitor your blood glucose level or see if you have or are at risk for diabetes. Urine tests for diabetes are not used as much since they are not as accurate, and you would need a blood test to diagnose diabetes. Other names: blood glucose, fasting plasma glucose, FPG, oral glucose tolerance test, OGTT, glucose screening test, glucose in urine test, hemoglobin A1c, random blood sugar, blood sugar, fasting blood sugar (FBS)"
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Diabetes Tests",
+            "chunk_id": "chunk-5e75cc57805f80fe73b1988a43a9f02bfeeab05dc12b4c969b84eb895214ab87",
+            "section": "Diabetes Tests",
+            "passage_text": "Diabetes Tests"
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          },
+          {
+            "rank": 3,
+            "title": "Diabetic Kidney Problems",
+            "chunk_id": "chunk-63cf134cf93aef1c43db9f314f4955e9d88ff7ece3bdd2d68592643fc614237e",
+            "section": null,
+            "passage_text": "If you have diabetes , your blood glucose, or blood sugar , levels are too high. Over time, this can damage your kidneys. Your kidneys clean your blood. If they are damaged, waste and fluids build up in your blood instead of leaving your body. Kidney damage from diabetes is called diabetic nephropathy. It begins long before you have symptoms. People with diabetes should get regular screenings for kidney disease. Tests include a urine test to detect protein in your urine and a blood test to show how well your kidneys are working. If the damage continues, your kidneys could fail. In fact, diabetes is the most common cause of kidney failure in the United States. People with kidney failure need either dialysis or a kidney transplant . You can slow down kidney damage or keep it from getting worse. Controlling your blood sugar and blood pressure, taking your medicines and not eating too much protein can help. NIH: National Institute of Diabetes and Digestive and Kidney Diseases"
+          },
+          {
+            "rank": 4,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-1b0a1e800bc39adc6a38edf1dfbc893d34a256163e092ad6427bb5cb586bcdd0",
+            "section": null,
+            "passage_text": "Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too. Diabetes can reduce how well kidneys filter waste, leading to chronic kidney disease. CKD takes a long time to develop and usually doesn't have any signs or symptoms in the early stages. You won't know you have CKD unless your doctor checks you for it. Tips for healthy kidneys You can help keep your kidneys healthy by managing your blood sugar, blood pressure, and cholesterol levels. This is also very important for your heart and blood vessels. High blood sugar, blood pressure, and cholesterol levels are all risk factors for heart disease and stroke. Keep your blood sugar levels in your target range as much as possible. Get an A1C test at least twice a year. Ask your doctor how often is right for you. Keep your blood pressure below 140/90 mm Hg (or the target your doctor sets). Stay in your target cholesterol range. Eat foods lower in sodium. Eat more fruits and vegetables. Be physically active. Take your medicines as directed. Prediabetes and CKD If you have prediabetes, taking action to prevent type 2 diabetes is an important step in preventing CKD. CDC's National Diabetes Prevention Program can help you create the healthy lifestyle habits needed to prevent type 2 diabetes. Find a program in your community or online. May 14, 2024 Sources Print Share Facebook LinkedIn Twitter Syndicate Content Source: National Center for Chronic Disease Prevention and Health Promotion ; Diabetes"
+          },
+          {
+            "rank": 5,
+            "title": "Microalbumin Creatinine Ratio",
+            "chunk_id": "chunk-7dda582a8237984c48e04f0c2fd00a5609c724845dcec9d6c36a56b8ac9b99d7",
+            "section": "References",
+            "passage_text": "References Urinalysis; [updated 2023 Oct 24; cited 2025 May 08]; [about 12 screens]. Available from: https://www.mayoclinic.org/tests-procedures/urinalysis/about/pac-20384907 Nah EH, Cho S, Kim S, Cho HI. Comparison of Urine Albumin-to-Creatinine Ratio (ACR) Between ACR Strip Test and Quantitative Test in Prediabetes and Diabetes. Ann Lab Med [Internet]. 2016 Nov [cited 2025 May 08]; 37(1): 28-33. Available from: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5107614 National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Albuminuria: Albumin in Urine; [reviewed 2016 Oct; cited 2025 May 08]; [about 4 screens]. Available from: https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/tests-diagnosis/albuminuria-albumin-urine#howis National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Diabetes Discoveries & Practice Blog; The Link Between Diabetes and Kidney Disease; [2020 Mar 4; cited 2025 May 08]; [about 5 screens]. Available from: https://www.niddk.nih.gov/health-information/professionals/diabetes-discoveries-practice/the-link-between-diabetes-and-kidney-disease National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Managing Chronic Kidney Diseases; [reviewed 2016 Oct; cited 2025 May 14]; [about 9 screens]. Available from: https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/managing National Kidney Foundation [Internet]. New York: National Kidney Foundation Inc., c2025. Know Your Kidney Numbers: Two Simple Tests; [updated 2023 Jul 14; cited 2025 May 08]; [about 4 screens]. Available from: https://www.kidney.org/atoz/content/know-your-kidney-numbers-two-simple-tests National Kidney Foundation [Internet]. New York: National Kidney Foundation Inc., c2025. Urine albumin-creatinine ratio (uACR); [updated 2023 May 01; cited 2025 May 14]; [about 8 screens]. Available from: https://www.kidney.org/kidney-topics/urine-albumin-creatinine-ratio-uacr Prasad RM, Tikaria R. Microalbuminuria. In: StatPearls [Internet]. Treasure Island (FL): StatPearls Publishing; 2025 Jan-. [Updated 2023 May 30; cited 2025 May 08]; Available from: https://www.ncbi.nlm.nih.gov/books/NBK563255/ Testing.com [Internet]."
+          }
+        ]
+      },
+      "hybrid": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6ae0ce9181bd0dba4989249e3de9c9a0131798f337683f715f6ece291f233e33",
+            "section": "Support Groups / Outlook (Prognosis) / When to Contact a Medical Professional / Alternative Names / Patient Instructions",
+            "passage_text": "Support Groups Many resources can help you understand more about diabetes. You can also learn ways to manage your kidney disease. More information and support for people with diabetes and their families can be found at : American Diabetes Association -- diabetes.org National Institute of Diabetes and Digestive and Kidney Diseases -- www.niddk.nih.gov/health-information/diabetes Outlook (Prognosis) Diabetic kidney disease is a major cause of sickness and death in people with diabetes. It can lead to the need for dialysis or a kidney transplant . When to Contact a Medical Professional Contact your provider if you have diabetes and you have not had a urine test to check for protein. Alternative Names Diabetic nephropathy; Nephropathy - diabetic; Diabetic glomerulosclerosis; Kimmelstiel-Wilson disease Patient Instructions ACE inhibitors Type 2 diabetes - what to ask your doctor Images Male urinary system Pancreas and kidneys Diabetic nephropathy"
+          },
+          {
+            "rank": 3,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6e8b03f8adc80b73684d3d9cd16f2e9f8317bd4e6e020a3467e0f1b81391f62a",
+            "section": "Causes",
+            "passage_text": "Diabetes and kidney disease Kidney disease or kidney damage often occurs over time in people with diabetes . This type of kidney disease is called diabetic nephropathy. Causes Each kidney is made of hundreds of thousands of small units called nephrons. These structures filter your blood, help remove waste from the body, and regulate fluid balance. In people with diabetes , the nephrons slowly thicken and become scarred over time. The nephrons begin to leak, and protein (at first, albumin) passes into the urine. This damage can happen years before any symptoms of kidney disease begin. Some people who have type 2 diabetes that develops slowly already have kidney damage when they are first diagnosed with diabetes. Kidney damage is more likely if you: Have uncontrolled blood sugar (glucose) Are obese Have high blood pressure Have type 1 diabetes that began before you were 20 years old Have family members who also have diabetes and kidney problems Smoke Are African American, Mexican American, or Native American"
+          },
+          {
+            "rank": 4,
+            "title": "Microalbumin Creatinine Ratio",
+            "chunk_id": "chunk-7dda582a8237984c48e04f0c2fd00a5609c724845dcec9d6c36a56b8ac9b99d7",
+            "section": "References",
+            "passage_text": "References Urinalysis; [updated 2023 Oct 24; cited 2025 May 08]; [about 12 screens]. Available from: https://www.mayoclinic.org/tests-procedures/urinalysis/about/pac-20384907 Nah EH, Cho S, Kim S, Cho HI. Comparison of Urine Albumin-to-Creatinine Ratio (ACR) Between ACR Strip Test and Quantitative Test in Prediabetes and Diabetes. Ann Lab Med [Internet]. 2016 Nov [cited 2025 May 08]; 37(1): 28-33. Available from: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5107614 National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Albuminuria: Albumin in Urine; [reviewed 2016 Oct; cited 2025 May 08]; [about 4 screens]. Available from: https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/tests-diagnosis/albuminuria-albumin-urine#howis National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Diabetes Discoveries & Practice Blog; The Link Between Diabetes and Kidney Disease; [2020 Mar 4; cited 2025 May 08]; [about 5 screens]. Available from: https://www.niddk.nih.gov/health-information/professionals/diabetes-discoveries-practice/the-link-between-diabetes-and-kidney-disease National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Managing Chronic Kidney Diseases; [reviewed 2016 Oct; cited 2025 May 14]; [about 9 screens]. Available from: https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/managing National Kidney Foundation [Internet]. New York: National Kidney Foundation Inc., c2025. Know Your Kidney Numbers: Two Simple Tests; [updated 2023 Jul 14; cited 2025 May 08]; [about 4 screens]. Available from: https://www.kidney.org/atoz/content/know-your-kidney-numbers-two-simple-tests National Kidney Foundation [Internet]. New York: National Kidney Foundation Inc., c2025. Urine albumin-creatinine ratio (uACR); [updated 2023 May 01; cited 2025 May 14]; [about 8 screens]. Available from: https://www.kidney.org/kidney-topics/urine-albumin-creatinine-ratio-uacr Prasad RM, Tikaria R. Microalbuminuria. In: StatPearls [Internet]. Treasure Island (FL): StatPearls Publishing; 2025 Jan-. [Updated 2023 May 30; cited 2025 May 08]; Available from: https://www.ncbi.nlm.nih.gov/books/NBK563255/ Testing.com [Internet]."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes Tests",
+            "chunk_id": "chunk-fab9d46f3b401d4c50f9f36ff5ad91004e4cf9a76e0574eff6ab834d0cef5f04",
+            "section": "Is there anything else I need to know about diabetes testing?",
+            "passage_text": "Is there anything else I need to know about diabetes testing? If you've been diagnosed with type 1 diabetes, you will need to monitor your blood glucose levels daily, often several times a day. Your provider can recommend a kit you can use at home. Most kits include a lancet, a device that pricks your finger. You will use this to collect a drop of blood for testing. There are some newer kits available that don't require pricking your finger. If you are pregnant and have gestational diabetes, you may also need to monitor your glucose levels in this way. People with type 2 diabetes must also check their blood sugar regularly. If you have type 2 diabetes, talk to your provider about how often it should be checked. People with type 2 diabetes may also need to have their insulin levels checked regularly. Insulin plays a key role in keeping glucose at the right levels. An insulin in blood test is done at a provider's office."
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-f6bf763ba105cbfb60e1cad4eb509811e117210eeb604abdfea565a9285a1af7",
+            "section": null,
+            "passage_text": "May 15, 2024 Espa\u00f1ol Chronic Kidney Disease What to know Chronic kidney disease (CKD) is common in people with diabetes. CKD often develops slowly and with few symptoms. If you have diabetes, get your kidneys checked regularly to treat CKD early. How CKD develops Chronic kidney disease often develops slowly and with few symptoms. Many people don't realize they have CKD until it's advanced. At that point, they need dialysis (a treatment that filters the blood) or a kidney transplant to survive. If you have diabetes, get your kidneys checked regularly . This is done by your doctor with simple blood and urine tests. Regular testing is your best chance for identifying CKD early if you do develop it. Early treatment is most effective and can help prevent additional health problems. Approximately 1 in 3 adults with diabetes (and 1 in 5 adults with high blood pressure) may have chronic kidney disease. CKD is common in people with diabetes. Approximately 1 in 3 adults with diabetes has CKD. Both type 1 and type 2 diabetes can cause kidney disease. How diabetes causes CKD Each kidney is made up of millions of tiny filters called nephrons. Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too."
+          },
+          {
+            "rank": 2,
+            "title": "Diabetic Kidney Problems",
+            "chunk_id": "chunk-63cf134cf93aef1c43db9f314f4955e9d88ff7ece3bdd2d68592643fc614237e",
+            "section": null,
+            "passage_text": "If you have diabetes , your blood glucose, or blood sugar , levels are too high. Over time, this can damage your kidneys. Your kidneys clean your blood. If they are damaged, waste and fluids build up in your blood instead of leaving your body. Kidney damage from diabetes is called diabetic nephropathy. It begins long before you have symptoms. People with diabetes should get regular screenings for kidney disease. Tests include a urine test to detect protein in your urine and a blood test to show how well your kidneys are working. If the damage continues, your kidneys could fail. In fact, diabetes is the most common cause of kidney failure in the United States. People with kidney failure need either dialysis or a kidney transplant . You can slow down kidney damage or keep it from getting worse. Controlling your blood sugar and blood pressure, taking your medicines and not eating too much protein can help. NIH: National Institute of Diabetes and Digestive and Kidney Diseases"
+          },
+          {
+            "rank": 3,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6ae0ce9181bd0dba4989249e3de9c9a0131798f337683f715f6ece291f233e33",
+            "section": "Support Groups / Outlook (Prognosis) / When to Contact a Medical Professional / Alternative Names / Patient Instructions",
+            "passage_text": "Support Groups Many resources can help you understand more about diabetes. You can also learn ways to manage your kidney disease. More information and support for people with diabetes and their families can be found at : American Diabetes Association -- diabetes.org National Institute of Diabetes and Digestive and Kidney Diseases -- www.niddk.nih.gov/health-information/diabetes Outlook (Prognosis) Diabetic kidney disease is a major cause of sickness and death in people with diabetes. It can lead to the need for dialysis or a kidney transplant . When to Contact a Medical Professional Contact your provider if you have diabetes and you have not had a urine test to check for protein. Alternative Names Diabetic nephropathy; Nephropathy - diabetic; Diabetic glomerulosclerosis; Kimmelstiel-Wilson disease Patient Instructions ACE inhibitors Type 2 diabetes - what to ask your doctor Images Male urinary system Pancreas and kidneys Diabetic nephropathy"
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes Tests",
+            "chunk_id": "chunk-fab9d46f3b401d4c50f9f36ff5ad91004e4cf9a76e0574eff6ab834d0cef5f04",
+            "section": "Is there anything else I need to know about diabetes testing?",
+            "passage_text": "Is there anything else I need to know about diabetes testing? If you've been diagnosed with type 1 diabetes, you will need to monitor your blood glucose levels daily, often several times a day. Your provider can recommend a kit you can use at home. Most kits include a lancet, a device that pricks your finger. You will use this to collect a drop of blood for testing. There are some newer kits available that don't require pricking your finger. If you are pregnant and have gestational diabetes, you may also need to monitor your glucose levels in this way. People with type 2 diabetes must also check their blood sugar regularly. If you have type 2 diabetes, talk to your provider about how often it should be checked. People with type 2 diabetes may also need to have their insulin levels checked regularly. Insulin plays a key role in keeping glucose at the right levels. An insulin in blood test is done at a provider's office."
+          }
+        ]
+      },
+      "graph_augmented": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6ae0ce9181bd0dba4989249e3de9c9a0131798f337683f715f6ece291f233e33",
+            "section": "Support Groups / Outlook (Prognosis) / When to Contact a Medical Professional / Alternative Names / Patient Instructions",
+            "passage_text": "Support Groups Many resources can help you understand more about diabetes. You can also learn ways to manage your kidney disease. More information and support for people with diabetes and their families can be found at : American Diabetes Association -- diabetes.org National Institute of Diabetes and Digestive and Kidney Diseases -- www.niddk.nih.gov/health-information/diabetes Outlook (Prognosis) Diabetic kidney disease is a major cause of sickness and death in people with diabetes. It can lead to the need for dialysis or a kidney transplant . When to Contact a Medical Professional Contact your provider if you have diabetes and you have not had a urine test to check for protein. Alternative Names Diabetic nephropathy; Nephropathy - diabetic; Diabetic glomerulosclerosis; Kimmelstiel-Wilson disease Patient Instructions ACE inhibitors Type 2 diabetes - what to ask your doctor Images Male urinary system Pancreas and kidneys Diabetic nephropathy"
+          },
+          {
+            "rank": 3,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6e8b03f8adc80b73684d3d9cd16f2e9f8317bd4e6e020a3467e0f1b81391f62a",
+            "section": "Causes",
+            "passage_text": "Diabetes and kidney disease Kidney disease or kidney damage often occurs over time in people with diabetes . This type of kidney disease is called diabetic nephropathy. Causes Each kidney is made of hundreds of thousands of small units called nephrons. These structures filter your blood, help remove waste from the body, and regulate fluid balance. In people with diabetes , the nephrons slowly thicken and become scarred over time. The nephrons begin to leak, and protein (at first, albumin) passes into the urine. This damage can happen years before any symptoms of kidney disease begin. Some people who have type 2 diabetes that develops slowly already have kidney damage when they are first diagnosed with diabetes. Kidney damage is more likely if you: Have uncontrolled blood sugar (glucose) Are obese Have high blood pressure Have type 1 diabetes that began before you were 20 years old Have family members who also have diabetes and kidney problems Smoke Are African American, Mexican American, or Native American"
+          },
+          {
+            "rank": 4,
+            "title": "Microalbumin Creatinine Ratio",
+            "chunk_id": "chunk-7dda582a8237984c48e04f0c2fd00a5609c724845dcec9d6c36a56b8ac9b99d7",
+            "section": "References",
+            "passage_text": "References Urinalysis; [updated 2023 Oct 24; cited 2025 May 08]; [about 12 screens]. Available from: https://www.mayoclinic.org/tests-procedures/urinalysis/about/pac-20384907 Nah EH, Cho S, Kim S, Cho HI. Comparison of Urine Albumin-to-Creatinine Ratio (ACR) Between ACR Strip Test and Quantitative Test in Prediabetes and Diabetes. Ann Lab Med [Internet]. 2016 Nov [cited 2025 May 08]; 37(1): 28-33. Available from: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5107614 National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Albuminuria: Albumin in Urine; [reviewed 2016 Oct; cited 2025 May 08]; [about 4 screens]. Available from: https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/tests-diagnosis/albuminuria-albumin-urine#howis National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Diabetes Discoveries & Practice Blog; The Link Between Diabetes and Kidney Disease; [2020 Mar 4; cited 2025 May 08]; [about 5 screens]. Available from: https://www.niddk.nih.gov/health-information/professionals/diabetes-discoveries-practice/the-link-between-diabetes-and-kidney-disease National Institute of Diabetes and Digestive and Kidney Diseases [Internet]. Bethesda (MD): U.S. Department of Health and Human Services; Managing Chronic Kidney Diseases; [reviewed 2016 Oct; cited 2025 May 14]; [about 9 screens]. Available from: https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/managing National Kidney Foundation [Internet]. New York: National Kidney Foundation Inc., c2025. Know Your Kidney Numbers: Two Simple Tests; [updated 2023 Jul 14; cited 2025 May 08]; [about 4 screens]. Available from: https://www.kidney.org/atoz/content/know-your-kidney-numbers-two-simple-tests National Kidney Foundation [Internet]. New York: National Kidney Foundation Inc., c2025. Urine albumin-creatinine ratio (uACR); [updated 2023 May 01; cited 2025 May 14]; [about 8 screens]. Available from: https://www.kidney.org/kidney-topics/urine-albumin-creatinine-ratio-uacr Prasad RM, Tikaria R. Microalbuminuria. In: StatPearls [Internet]. Treasure Island (FL): StatPearls Publishing; 2025 Jan-. [Updated 2023 May 30; cited 2025 May 08]; Available from: https://www.ncbi.nlm.nih.gov/books/NBK563255/ Testing.com [Internet]."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes Tests",
+            "chunk_id": "chunk-fab9d46f3b401d4c50f9f36ff5ad91004e4cf9a76e0574eff6ab834d0cef5f04",
+            "section": "Is there anything else I need to know about diabetes testing?",
+            "passage_text": "Is there anything else I need to know about diabetes testing? If you've been diagnosed with type 1 diabetes, you will need to monitor your blood glucose levels daily, often several times a day. Your provider can recommend a kit you can use at home. Most kits include a lancet, a device that pricks your finger. You will use this to collect a drop of blood for testing. There are some newer kits available that don't require pricking your finger. If you are pregnant and have gestational diabetes, you may also need to monitor your glucose levels in this way. People with type 2 diabetes must also check their blood sugar regularly. If you have type 2 diabetes, talk to your provider about how often it should be checked. People with type 2 diabetes may also need to have their insulin levels checked regularly. Insulin plays a key role in keeping glucose at the right levels. An insulin in blood test is done at a provider's office."
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-f6bf763ba105cbfb60e1cad4eb509811e117210eeb604abdfea565a9285a1af7",
+            "section": null,
+            "passage_text": "May 15, 2024 Espa\u00f1ol Chronic Kidney Disease What to know Chronic kidney disease (CKD) is common in people with diabetes. CKD often develops slowly and with few symptoms. If you have diabetes, get your kidneys checked regularly to treat CKD early. How CKD develops Chronic kidney disease often develops slowly and with few symptoms. Many people don't realize they have CKD until it's advanced. At that point, they need dialysis (a treatment that filters the blood) or a kidney transplant to survive. If you have diabetes, get your kidneys checked regularly . This is done by your doctor with simple blood and urine tests. Regular testing is your best chance for identifying CKD early if you do develop it. Early treatment is most effective and can help prevent additional health problems. Approximately 1 in 3 adults with diabetes (and 1 in 5 adults with high blood pressure) may have chronic kidney disease. CKD is common in people with diabetes. Approximately 1 in 3 adults with diabetes has CKD. Both type 1 and type 2 diabetes can cause kidney disease. How diabetes causes CKD Each kidney is made up of millions of tiny filters called nephrons. Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too."
+          },
+          {
+            "rank": 2,
+            "title": "Diabetic Kidney Problems",
+            "chunk_id": "chunk-63cf134cf93aef1c43db9f314f4955e9d88ff7ece3bdd2d68592643fc614237e",
+            "section": null,
+            "passage_text": "If you have diabetes , your blood glucose, or blood sugar , levels are too high. Over time, this can damage your kidneys. Your kidneys clean your blood. If they are damaged, waste and fluids build up in your blood instead of leaving your body. Kidney damage from diabetes is called diabetic nephropathy. It begins long before you have symptoms. People with diabetes should get regular screenings for kidney disease. Tests include a urine test to detect protein in your urine and a blood test to show how well your kidneys are working. If the damage continues, your kidneys could fail. In fact, diabetes is the most common cause of kidney failure in the United States. People with kidney failure need either dialysis or a kidney transplant . You can slow down kidney damage or keep it from getting worse. Controlling your blood sugar and blood pressure, taking your medicines and not eating too much protein can help. NIH: National Institute of Diabetes and Digestive and Kidney Diseases"
+          },
+          {
+            "rank": 3,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6ae0ce9181bd0dba4989249e3de9c9a0131798f337683f715f6ece291f233e33",
+            "section": "Support Groups / Outlook (Prognosis) / When to Contact a Medical Professional / Alternative Names / Patient Instructions",
+            "passage_text": "Support Groups Many resources can help you understand more about diabetes. You can also learn ways to manage your kidney disease. More information and support for people with diabetes and their families can be found at : American Diabetes Association -- diabetes.org National Institute of Diabetes and Digestive and Kidney Diseases -- www.niddk.nih.gov/health-information/diabetes Outlook (Prognosis) Diabetic kidney disease is a major cause of sickness and death in people with diabetes. It can lead to the need for dialysis or a kidney transplant . When to Contact a Medical Professional Contact your provider if you have diabetes and you have not had a urine test to check for protein. Alternative Names Diabetic nephropathy; Nephropathy - diabetic; Diabetic glomerulosclerosis; Kimmelstiel-Wilson disease Patient Instructions ACE inhibitors Type 2 diabetes - what to ask your doctor Images Male urinary system Pancreas and kidneys Diabetic nephropathy"
+          },
+          {
+            "rank": 5,
+            "title": "Healthy Eating",
+            "chunk_id": "chunk-db03a967491e12bb2404243044b4505c3d853ee3fac52ecd91ca893a53e4f0ed",
+            "section": "What to Eat? / Do you know how to spot hidden sugars in your everyday foods?",
+            "passage_text": "What to Eat? \u200bHelp for figuring out what to eat if you have diabetes and kidney disease. May 14, 2024 Fiber: The Carb That Helps You Manage Diabetes Fiber can help you manage diabetes. Learn more about the surprising role of fiber. May 14, 2024 Diabetes and Food Insecurity Food insecurity could increase your risk of developing type 2 diabetes or make it harder to manage. May 14, 2024 6 Tips for Eating Healthy on a Budget These tips can help people with diabetes eat healthy on a budget. May 14, 2024 Buffet Table Tips for People with Diabetes Provides tips for healthier eating at buffets for people with diabetes May 14, 2024 Choosing Healthy Carbs Find out how to choose the most nutritious carbs if you\u2019re living with diabetes. May 14, 2024 Spotting Hidden Sugars in Everyday Foods Do you know how to spot hidden sugars in your everyday foods? June 3, 2024 May 14, 2024 Sources Print Share Facebook LinkedIn Twitter Syndicate Content Source: National Center for Chronic Disease Prevention and Health Promotion ; Diabetes"
+          }
+        ]
+      }
+    },
+    "q013": {
+      "bm25": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-230356d97699e8506c956671517de8c297c647321ecfed89a15623e18ff37b3b",
+            "section": "OTHER WAYS TO PROTECT YOUR KIDNEYS",
+            "passage_text": "OTHER WAYS TO PROTECT YOUR KIDNEYS Contrast dye that is sometimes used with an MRI , CT scan , or other imaging test can cause more damage to your kidneys. Tell the provider who is ordering the test that you have diabetes. Follow instructions about drinking lots of water after the procedure to flush the dye out of your system. Avoid taking a non-steroidal anti-inflammatory drug (NSAID), such as ibuprofen or naproxen for pain. Ask your provider if there is another kind of medicine that you can take instead. NSAIDs can damage the kidneys, more so when you use them every day. Your provider may need to stop or change other medicines that can damage your kidneys. Know the signs of urinary tract infections and get them treated right away. Having a low level of vitamin D may worsen kidney disease. Ask your provider if you need to take vitamin D supplements. Do not use tobacco."
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          },
+          {
+            "rank": 3,
+            "title": "Glipizide and Metformin HCl Tablets, USP",
+            "chunk_id": "chunk-5ae86749044d8d983220f5ae51e97a9ab3ef01953c618395c08136e34bff30eb",
+            "section": "What is type 2 diabetes?",
+            "passage_text": "What is type 2 diabetes? People with diabetes are not able to make enough insulin and/or respond normally to the insulin their body does make. When this happens, sugar (glucose) builds up in the blood. This can lead to serious medical problems, including kidney damage, amputations, and blindness. Diabetes is also closely linked to heart disease. The main goal of treating diabetes is to lower your blood sugar to a normal level. Q3."
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-4c0bf6dd8939cb5aa60c7b1c6a009fc25929648ec3e3f437587beebe389ed436",
+            "section": "CONTROL YOUR BLOOD PRESSURE",
+            "passage_text": "CONTROL YOUR BLOOD PRESSURE Keeping your blood pressure under control (below 130/80 millimeters of mercury [mm Hg]) is one of the best ways to slow kidney damage. Your provider will prescribe blood pressure medicines known as ACE inhibitors or angiotensin II receptor blockers to protect your kidneys from more damage if your microalbumin test is too high on at least two measurements. If your blood pressure is in the normal range and you have microalbuminuria, you may still benefit from these medicines. Your provider can help you decide what is best for you."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6e8b03f8adc80b73684d3d9cd16f2e9f8317bd4e6e020a3467e0f1b81391f62a",
+            "section": "Causes",
+            "passage_text": "Diabetes and kidney disease Kidney disease or kidney damage often occurs over time in people with diabetes . This type of kidney disease is called diabetic nephropathy. Causes Each kidney is made of hundreds of thousands of small units called nephrons. These structures filter your blood, help remove waste from the body, and regulate fluid balance. In people with diabetes , the nephrons slowly thicken and become scarred over time. The nephrons begin to leak, and protein (at first, albumin) passes into the urine. This damage can happen years before any symptoms of kidney disease begin. Some people who have type 2 diabetes that develops slowly already have kidney damage when they are first diagnosed with diabetes. Kidney damage is more likely if you: Have uncontrolled blood sugar (glucose) Are obese Have high blood pressure Have type 1 diabetes that began before you were 20 years old Have family members who also have diabetes and kidney problems Smoke Are African American, Mexican American, or Native American"
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Diabetic Kidney Problems",
+            "chunk_id": "chunk-63cf134cf93aef1c43db9f314f4955e9d88ff7ece3bdd2d68592643fc614237e",
+            "section": null,
+            "passage_text": "If you have diabetes , your blood glucose, or blood sugar , levels are too high. Over time, this can damage your kidneys. Your kidneys clean your blood. If they are damaged, waste and fluids build up in your blood instead of leaving your body. Kidney damage from diabetes is called diabetic nephropathy. It begins long before you have symptoms. People with diabetes should get regular screenings for kidney disease. Tests include a urine test to detect protein in your urine and a blood test to show how well your kidneys are working. If the damage continues, your kidneys could fail. In fact, diabetes is the most common cause of kidney failure in the United States. People with kidney failure need either dialysis or a kidney transplant . You can slow down kidney damage or keep it from getting worse. Controlling your blood sugar and blood pressure, taking your medicines and not eating too much protein can help. NIH: National Institute of Diabetes and Digestive and Kidney Diseases"
+          },
+          {
+            "rank": 2,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-f6bf763ba105cbfb60e1cad4eb509811e117210eeb604abdfea565a9285a1af7",
+            "section": null,
+            "passage_text": "May 15, 2024 Espa\u00f1ol Chronic Kidney Disease What to know Chronic kidney disease (CKD) is common in people with diabetes. CKD often develops slowly and with few symptoms. If you have diabetes, get your kidneys checked regularly to treat CKD early. How CKD develops Chronic kidney disease often develops slowly and with few symptoms. Many people don't realize they have CKD until it's advanced. At that point, they need dialysis (a treatment that filters the blood) or a kidney transplant to survive. If you have diabetes, get your kidneys checked regularly . This is done by your doctor with simple blood and urine tests. Regular testing is your best chance for identifying CKD early if you do develop it. Early treatment is most effective and can help prevent additional health problems. Approximately 1 in 3 adults with diabetes (and 1 in 5 adults with high blood pressure) may have chronic kidney disease. CKD is common in people with diabetes. Approximately 1 in 3 adults with diabetes has CKD. Both type 1 and type 2 diabetes can cause kidney disease. How diabetes causes CKD Each kidney is made up of millions of tiny filters called nephrons. Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too."
+          },
+          {
+            "rank": 3,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-1b0a1e800bc39adc6a38edf1dfbc893d34a256163e092ad6427bb5cb586bcdd0",
+            "section": null,
+            "passage_text": "Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too. Diabetes can reduce how well kidneys filter waste, leading to chronic kidney disease. CKD takes a long time to develop and usually doesn't have any signs or symptoms in the early stages. You won't know you have CKD unless your doctor checks you for it. Tips for healthy kidneys You can help keep your kidneys healthy by managing your blood sugar, blood pressure, and cholesterol levels. This is also very important for your heart and blood vessels. High blood sugar, blood pressure, and cholesterol levels are all risk factors for heart disease and stroke. Keep your blood sugar levels in your target range as much as possible. Get an A1C test at least twice a year. Ask your doctor how often is right for you. Keep your blood pressure below 140/90 mm Hg (or the target your doctor sets). Stay in your target cholesterol range. Eat foods lower in sodium. Eat more fruits and vegetables. Be physically active. Take your medicines as directed. Prediabetes and CKD If you have prediabetes, taking action to prevent type 2 diabetes is an important step in preventing CKD. CDC's National Diabetes Prevention Program can help you create the healthy lifestyle habits needed to prevent type 2 diabetes. Find a program in your community or online. May 14, 2024 Sources Print Share Facebook LinkedIn Twitter Syndicate Content Source: National Center for Chronic Disease Prevention and Health Promotion ; Diabetes"
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-230356d97699e8506c956671517de8c297c647321ecfed89a15623e18ff37b3b",
+            "section": "OTHER WAYS TO PROTECT YOUR KIDNEYS",
+            "passage_text": "OTHER WAYS TO PROTECT YOUR KIDNEYS Contrast dye that is sometimes used with an MRI , CT scan , or other imaging test can cause more damage to your kidneys. Tell the provider who is ordering the test that you have diabetes. Follow instructions about drinking lots of water after the procedure to flush the dye out of your system. Avoid taking a non-steroidal anti-inflammatory drug (NSAID), such as ibuprofen or naproxen for pain. Ask your provider if there is another kind of medicine that you can take instead. NSAIDs can damage the kidneys, more so when you use them every day. Your provider may need to stop or change other medicines that can damage your kidneys. Know the signs of urinary tract infections and get them treated right away. Having a low level of vitamin D may worsen kidney disease. Ask your provider if you need to take vitamin D supplements. Do not use tobacco."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          }
+        ]
+      },
+      "dense": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6e8b03f8adc80b73684d3d9cd16f2e9f8317bd4e6e020a3467e0f1b81391f62a",
+            "section": "Causes",
+            "passage_text": "Diabetes and kidney disease Kidney disease or kidney damage often occurs over time in people with diabetes . This type of kidney disease is called diabetic nephropathy. Causes Each kidney is made of hundreds of thousands of small units called nephrons. These structures filter your blood, help remove waste from the body, and regulate fluid balance. In people with diabetes , the nephrons slowly thicken and become scarred over time. The nephrons begin to leak, and protein (at first, albumin) passes into the urine. This damage can happen years before any symptoms of kidney disease begin. Some people who have type 2 diabetes that develops slowly already have kidney damage when they are first diagnosed with diabetes. Kidney damage is more likely if you: Have uncontrolled blood sugar (glucose) Are obese Have high blood pressure Have type 1 diabetes that began before you were 20 years old Have family members who also have diabetes and kidney problems Smoke Are African American, Mexican American, or Native American"
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6ae0ce9181bd0dba4989249e3de9c9a0131798f337683f715f6ece291f233e33",
+            "section": "Support Groups / Outlook (Prognosis) / When to Contact a Medical Professional / Alternative Names / Patient Instructions",
+            "passage_text": "Support Groups Many resources can help you understand more about diabetes. You can also learn ways to manage your kidney disease. More information and support for people with diabetes and their families can be found at : American Diabetes Association -- diabetes.org National Institute of Diabetes and Digestive and Kidney Diseases -- www.niddk.nih.gov/health-information/diabetes Outlook (Prognosis) Diabetic kidney disease is a major cause of sickness and death in people with diabetes. It can lead to the need for dialysis or a kidney transplant . When to Contact a Medical Professional Contact your provider if you have diabetes and you have not had a urine test to check for protein. Alternative Names Diabetic nephropathy; Nephropathy - diabetic; Diabetic glomerulosclerosis; Kimmelstiel-Wilson disease Patient Instructions ACE inhibitors Type 2 diabetes - what to ask your doctor Images Male urinary system Pancreas and kidneys Diabetic nephropathy"
+          },
+          {
+            "rank": 3,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-677ce1f0c241441bf169b7a31977fffe7b260161beb52ccac07dfe52c9e3db56",
+            "section": "CONTROL YOUR BLOOD SUGAR LEVEL",
+            "passage_text": "CONTROL YOUR BLOOD SUGAR LEVEL You can also slow kidney damage by controlling your blood sugar level through: Eating healthy foods Getting regular exercise Taking oral or injectable medicines as instructed by your provider Taking some diabetes medicines that are known to prevent the progression of diabetic nephropathy better than other medicines. Talk to your provider about which medicines are best for you. Checking your blood sugar level as often as instructed and keeping a record of your blood sugar numbers so that you know how meals and activities affect your level"
+          },
+          {
+            "rank": 4,
+            "title": "Glipizide and Metformin HCl Tablets, USP",
+            "chunk_id": "chunk-5ae86749044d8d983220f5ae51e97a9ab3ef01953c618395c08136e34bff30eb",
+            "section": "What is type 2 diabetes?",
+            "passage_text": "What is type 2 diabetes? People with diabetes are not able to make enough insulin and/or respond normally to the insulin their body does make. When this happens, sugar (glucose) builds up in the blood. This can lead to serious medical problems, including kidney damage, amputations, and blindness. Diabetes is also closely linked to heart disease. The main goal of treating diabetes is to lower your blood sugar to a normal level. Q3."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Diabetic Kidney Problems",
+            "chunk_id": "chunk-63cf134cf93aef1c43db9f314f4955e9d88ff7ece3bdd2d68592643fc614237e",
+            "section": null,
+            "passage_text": "If you have diabetes , your blood glucose, or blood sugar , levels are too high. Over time, this can damage your kidneys. Your kidneys clean your blood. If they are damaged, waste and fluids build up in your blood instead of leaving your body. Kidney damage from diabetes is called diabetic nephropathy. It begins long before you have symptoms. People with diabetes should get regular screenings for kidney disease. Tests include a urine test to detect protein in your urine and a blood test to show how well your kidneys are working. If the damage continues, your kidneys could fail. In fact, diabetes is the most common cause of kidney failure in the United States. People with kidney failure need either dialysis or a kidney transplant . You can slow down kidney damage or keep it from getting worse. Controlling your blood sugar and blood pressure, taking your medicines and not eating too much protein can help. NIH: National Institute of Diabetes and Digestive and Kidney Diseases"
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6e8b03f8adc80b73684d3d9cd16f2e9f8317bd4e6e020a3467e0f1b81391f62a",
+            "section": "Causes",
+            "passage_text": "Diabetes and kidney disease Kidney disease or kidney damage often occurs over time in people with diabetes . This type of kidney disease is called diabetic nephropathy. Causes Each kidney is made of hundreds of thousands of small units called nephrons. These structures filter your blood, help remove waste from the body, and regulate fluid balance. In people with diabetes , the nephrons slowly thicken and become scarred over time. The nephrons begin to leak, and protein (at first, albumin) passes into the urine. This damage can happen years before any symptoms of kidney disease begin. Some people who have type 2 diabetes that develops slowly already have kidney damage when they are first diagnosed with diabetes. Kidney damage is more likely if you: Have uncontrolled blood sugar (glucose) Are obese Have high blood pressure Have type 1 diabetes that began before you were 20 years old Have family members who also have diabetes and kidney problems Smoke Are African American, Mexican American, or Native American"
+          },
+          {
+            "rank": 3,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-1b0a1e800bc39adc6a38edf1dfbc893d34a256163e092ad6427bb5cb586bcdd0",
+            "section": null,
+            "passage_text": "Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too. Diabetes can reduce how well kidneys filter waste, leading to chronic kidney disease. CKD takes a long time to develop and usually doesn't have any signs or symptoms in the early stages. You won't know you have CKD unless your doctor checks you for it. Tips for healthy kidneys You can help keep your kidneys healthy by managing your blood sugar, blood pressure, and cholesterol levels. This is also very important for your heart and blood vessels. High blood sugar, blood pressure, and cholesterol levels are all risk factors for heart disease and stroke. Keep your blood sugar levels in your target range as much as possible. Get an A1C test at least twice a year. Ask your doctor how often is right for you. Keep your blood pressure below 140/90 mm Hg (or the target your doctor sets). Stay in your target cholesterol range. Eat foods lower in sodium. Eat more fruits and vegetables. Be physically active. Take your medicines as directed. Prediabetes and CKD If you have prediabetes, taking action to prevent type 2 diabetes is an important step in preventing CKD. CDC's National Diabetes Prevention Program can help you create the healthy lifestyle habits needed to prevent type 2 diabetes. Find a program in your community or online. May 14, 2024 Sources Print Share Facebook LinkedIn Twitter Syndicate Content Source: National Center for Chronic Disease Prevention and Health Promotion ; Diabetes"
+          },
+          {
+            "rank": 4,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-f6bf763ba105cbfb60e1cad4eb509811e117210eeb604abdfea565a9285a1af7",
+            "section": null,
+            "passage_text": "May 15, 2024 Espa\u00f1ol Chronic Kidney Disease What to know Chronic kidney disease (CKD) is common in people with diabetes. CKD often develops slowly and with few symptoms. If you have diabetes, get your kidneys checked regularly to treat CKD early. How CKD develops Chronic kidney disease often develops slowly and with few symptoms. Many people don't realize they have CKD until it's advanced. At that point, they need dialysis (a treatment that filters the blood) or a kidney transplant to survive. If you have diabetes, get your kidneys checked regularly . This is done by your doctor with simple blood and urine tests. Regular testing is your best chance for identifying CKD early if you do develop it. Early treatment is most effective and can help prevent additional health problems. Approximately 1 in 3 adults with diabetes (and 1 in 5 adults with high blood pressure) may have chronic kidney disease. CKD is common in people with diabetes. Approximately 1 in 3 adults with diabetes has CKD. Both type 1 and type 2 diabetes can cause kidney disease. How diabetes causes CKD Each kidney is made up of millions of tiny filters called nephrons. Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6ae0ce9181bd0dba4989249e3de9c9a0131798f337683f715f6ece291f233e33",
+            "section": "Support Groups / Outlook (Prognosis) / When to Contact a Medical Professional / Alternative Names / Patient Instructions",
+            "passage_text": "Support Groups Many resources can help you understand more about diabetes. You can also learn ways to manage your kidney disease. More information and support for people with diabetes and their families can be found at : American Diabetes Association -- diabetes.org National Institute of Diabetes and Digestive and Kidney Diseases -- www.niddk.nih.gov/health-information/diabetes Outlook (Prognosis) Diabetic kidney disease is a major cause of sickness and death in people with diabetes. It can lead to the need for dialysis or a kidney transplant . When to Contact a Medical Professional Contact your provider if you have diabetes and you have not had a urine test to check for protein. Alternative Names Diabetic nephropathy; Nephropathy - diabetic; Diabetic glomerulosclerosis; Kimmelstiel-Wilson disease Patient Instructions ACE inhibitors Type 2 diabetes - what to ask your doctor Images Male urinary system Pancreas and kidneys Diabetic nephropathy"
+          }
+        ]
+      },
+      "hybrid": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6e8b03f8adc80b73684d3d9cd16f2e9f8317bd4e6e020a3467e0f1b81391f62a",
+            "section": "Causes",
+            "passage_text": "Diabetes and kidney disease Kidney disease or kidney damage often occurs over time in people with diabetes . This type of kidney disease is called diabetic nephropathy. Causes Each kidney is made of hundreds of thousands of small units called nephrons. These structures filter your blood, help remove waste from the body, and regulate fluid balance. In people with diabetes , the nephrons slowly thicken and become scarred over time. The nephrons begin to leak, and protein (at first, albumin) passes into the urine. This damage can happen years before any symptoms of kidney disease begin. Some people who have type 2 diabetes that develops slowly already have kidney damage when they are first diagnosed with diabetes. Kidney damage is more likely if you: Have uncontrolled blood sugar (glucose) Are obese Have high blood pressure Have type 1 diabetes that began before you were 20 years old Have family members who also have diabetes and kidney problems Smoke Are African American, Mexican American, or Native American"
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          },
+          {
+            "rank": 3,
+            "title": "Glipizide and Metformin HCl Tablets, USP",
+            "chunk_id": "chunk-5ae86749044d8d983220f5ae51e97a9ab3ef01953c618395c08136e34bff30eb",
+            "section": "What is type 2 diabetes?",
+            "passage_text": "What is type 2 diabetes? People with diabetes are not able to make enough insulin and/or respond normally to the insulin their body does make. When this happens, sugar (glucose) builds up in the blood. This can lead to serious medical problems, including kidney damage, amputations, and blindness. Diabetes is also closely linked to heart disease. The main goal of treating diabetes is to lower your blood sugar to a normal level. Q3."
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-230356d97699e8506c956671517de8c297c647321ecfed89a15623e18ff37b3b",
+            "section": "OTHER WAYS TO PROTECT YOUR KIDNEYS",
+            "passage_text": "OTHER WAYS TO PROTECT YOUR KIDNEYS Contrast dye that is sometimes used with an MRI , CT scan , or other imaging test can cause more damage to your kidneys. Tell the provider who is ordering the test that you have diabetes. Follow instructions about drinking lots of water after the procedure to flush the dye out of your system. Avoid taking a non-steroidal anti-inflammatory drug (NSAID), such as ibuprofen or naproxen for pain. Ask your provider if there is another kind of medicine that you can take instead. NSAIDs can damage the kidneys, more so when you use them every day. Your provider may need to stop or change other medicines that can damage your kidneys. Know the signs of urinary tract infections and get them treated right away. Having a low level of vitamin D may worsen kidney disease. Ask your provider if you need to take vitamin D supplements. Do not use tobacco."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-677ce1f0c241441bf169b7a31977fffe7b260161beb52ccac07dfe52c9e3db56",
+            "section": "CONTROL YOUR BLOOD SUGAR LEVEL",
+            "passage_text": "CONTROL YOUR BLOOD SUGAR LEVEL You can also slow kidney damage by controlling your blood sugar level through: Eating healthy foods Getting regular exercise Taking oral or injectable medicines as instructed by your provider Taking some diabetes medicines that are known to prevent the progression of diabetic nephropathy better than other medicines. Talk to your provider about which medicines are best for you. Checking your blood sugar level as often as instructed and keeping a record of your blood sugar numbers so that you know how meals and activities affect your level"
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Diabetic Kidney Problems",
+            "chunk_id": "chunk-63cf134cf93aef1c43db9f314f4955e9d88ff7ece3bdd2d68592643fc614237e",
+            "section": null,
+            "passage_text": "If you have diabetes , your blood glucose, or blood sugar , levels are too high. Over time, this can damage your kidneys. Your kidneys clean your blood. If they are damaged, waste and fluids build up in your blood instead of leaving your body. Kidney damage from diabetes is called diabetic nephropathy. It begins long before you have symptoms. People with diabetes should get regular screenings for kidney disease. Tests include a urine test to detect protein in your urine and a blood test to show how well your kidneys are working. If the damage continues, your kidneys could fail. In fact, diabetes is the most common cause of kidney failure in the United States. People with kidney failure need either dialysis or a kidney transplant . You can slow down kidney damage or keep it from getting worse. Controlling your blood sugar and blood pressure, taking your medicines and not eating too much protein can help. NIH: National Institute of Diabetes and Digestive and Kidney Diseases"
+          },
+          {
+            "rank": 2,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-f6bf763ba105cbfb60e1cad4eb509811e117210eeb604abdfea565a9285a1af7",
+            "section": null,
+            "passage_text": "May 15, 2024 Espa\u00f1ol Chronic Kidney Disease What to know Chronic kidney disease (CKD) is common in people with diabetes. CKD often develops slowly and with few symptoms. If you have diabetes, get your kidneys checked regularly to treat CKD early. How CKD develops Chronic kidney disease often develops slowly and with few symptoms. Many people don't realize they have CKD until it's advanced. At that point, they need dialysis (a treatment that filters the blood) or a kidney transplant to survive. If you have diabetes, get your kidneys checked regularly . This is done by your doctor with simple blood and urine tests. Regular testing is your best chance for identifying CKD early if you do develop it. Early treatment is most effective and can help prevent additional health problems. Approximately 1 in 3 adults with diabetes (and 1 in 5 adults with high blood pressure) may have chronic kidney disease. CKD is common in people with diabetes. Approximately 1 in 3 adults with diabetes has CKD. Both type 1 and type 2 diabetes can cause kidney disease. How diabetes causes CKD Each kidney is made up of millions of tiny filters called nephrons. Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too."
+          },
+          {
+            "rank": 3,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-1b0a1e800bc39adc6a38edf1dfbc893d34a256163e092ad6427bb5cb586bcdd0",
+            "section": null,
+            "passage_text": "Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too. Diabetes can reduce how well kidneys filter waste, leading to chronic kidney disease. CKD takes a long time to develop and usually doesn't have any signs or symptoms in the early stages. You won't know you have CKD unless your doctor checks you for it. Tips for healthy kidneys You can help keep your kidneys healthy by managing your blood sugar, blood pressure, and cholesterol levels. This is also very important for your heart and blood vessels. High blood sugar, blood pressure, and cholesterol levels are all risk factors for heart disease and stroke. Keep your blood sugar levels in your target range as much as possible. Get an A1C test at least twice a year. Ask your doctor how often is right for you. Keep your blood pressure below 140/90 mm Hg (or the target your doctor sets). Stay in your target cholesterol range. Eat foods lower in sodium. Eat more fruits and vegetables. Be physically active. Take your medicines as directed. Prediabetes and CKD If you have prediabetes, taking action to prevent type 2 diabetes is an important step in preventing CKD. CDC's National Diabetes Prevention Program can help you create the healthy lifestyle habits needed to prevent type 2 diabetes. Find a program in your community or online. May 14, 2024 Sources Print Share Facebook LinkedIn Twitter Syndicate Content Source: National Center for Chronic Disease Prevention and Health Promotion ; Diabetes"
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes Complications",
+            "chunk_id": "chunk-03e5657cf2c2dfb594afe17ecb9bbf0a25b4c72f31ef7e8e3ff5bee9d5667712",
+            "section": "What health problems can diabetes cause?",
+            "passage_text": "What health problems can diabetes cause? Over time, having too much glucose in your blood can cause complications, including: Eye disease , due to changes in fluid levels, swelling in the tissues, and damage to the blood vessels in the eyes. Foot problems , caused by damage to the nerves and reduced blood flow to your feet. Gum disease and other dental problems, because a high amount of glucose in your saliva helps harmful bacteria grow in your mouth. The bacteria combine with food to form a soft, sticky film called plaque. Plaque also comes from eating foods that contain sugars or starches. Some types of plaque cause gum disease and bad breath . Other types cause tooth decay and cavities. Heart disease and stroke , caused by damage to your blood vessels and the nerves that control your heart and blood vessels. Kidney disease , due to damage to the blood vessels in your kidneys. Many people with diabetes develop high blood pressure . That can also damage your kidneys. Nerve problems (diabetic neuropathy), caused by damage to the nerves and the small blood vessels that nourish your nerves with oxygen and nutrients. Sexual and bladder problems, caused by damage to the nerves and reduced blood flow in the genitals and bladder. Skin conditions , some of which are caused by changes in the small blood vessels and reduced circulation. People with diabetes are also more likely to have infections, including skin infections ."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          }
+        ]
+      },
+      "graph_augmented": {
+        "baseline": [
+          {
+            "rank": 1,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-6e8b03f8adc80b73684d3d9cd16f2e9f8317bd4e6e020a3467e0f1b81391f62a",
+            "section": "Causes",
+            "passage_text": "Diabetes and kidney disease Kidney disease or kidney damage often occurs over time in people with diabetes . This type of kidney disease is called diabetic nephropathy. Causes Each kidney is made of hundreds of thousands of small units called nephrons. These structures filter your blood, help remove waste from the body, and regulate fluid balance. In people with diabetes , the nephrons slowly thicken and become scarred over time. The nephrons begin to leak, and protein (at first, albumin) passes into the urine. This damage can happen years before any symptoms of kidney disease begin. Some people who have type 2 diabetes that develops slowly already have kidney damage when they are first diagnosed with diabetes. Kidney damage is more likely if you: Have uncontrolled blood sugar (glucose) Are obese Have high blood pressure Have type 1 diabetes that began before you were 20 years old Have family members who also have diabetes and kidney problems Smoke Are African American, Mexican American, or Native American"
+          },
+          {
+            "rank": 2,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          },
+          {
+            "rank": 3,
+            "title": "Glipizide and Metformin HCl Tablets, USP",
+            "chunk_id": "chunk-5ae86749044d8d983220f5ae51e97a9ab3ef01953c618395c08136e34bff30eb",
+            "section": "What is type 2 diabetes?",
+            "passage_text": "What is type 2 diabetes? People with diabetes are not able to make enough insulin and/or respond normally to the insulin their body does make. When this happens, sugar (glucose) builds up in the blood. This can lead to serious medical problems, including kidney damage, amputations, and blindness. Diabetes is also closely linked to heart disease. The main goal of treating diabetes is to lower your blood sugar to a normal level. Q3."
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-230356d97699e8506c956671517de8c297c647321ecfed89a15623e18ff37b3b",
+            "section": "OTHER WAYS TO PROTECT YOUR KIDNEYS",
+            "passage_text": "OTHER WAYS TO PROTECT YOUR KIDNEYS Contrast dye that is sometimes used with an MRI , CT scan , or other imaging test can cause more damage to your kidneys. Tell the provider who is ordering the test that you have diabetes. Follow instructions about drinking lots of water after the procedure to flush the dye out of your system. Avoid taking a non-steroidal anti-inflammatory drug (NSAID), such as ibuprofen or naproxen for pain. Ask your provider if there is another kind of medicine that you can take instead. NSAIDs can damage the kidneys, more so when you use them every day. Your provider may need to stop or change other medicines that can damage your kidneys. Know the signs of urinary tract infections and get them treated right away. Having a low level of vitamin D may worsen kidney disease. Ask your provider if you need to take vitamin D supplements. Do not use tobacco."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-677ce1f0c241441bf169b7a31977fffe7b260161beb52ccac07dfe52c9e3db56",
+            "section": "CONTROL YOUR BLOOD SUGAR LEVEL",
+            "passage_text": "CONTROL YOUR BLOOD SUGAR LEVEL You can also slow kidney damage by controlling your blood sugar level through: Eating healthy foods Getting regular exercise Taking oral or injectable medicines as instructed by your provider Taking some diabetes medicines that are known to prevent the progression of diabetic nephropathy better than other medicines. Talk to your provider about which medicines are best for you. Checking your blood sugar level as often as instructed and keeping a record of your blood sugar numbers so that you know how meals and activities affect your level"
+          }
+        ],
+        "expanded": [
+          {
+            "rank": 1,
+            "title": "Diabetic Kidney Problems",
+            "chunk_id": "chunk-63cf134cf93aef1c43db9f314f4955e9d88ff7ece3bdd2d68592643fc614237e",
+            "section": null,
+            "passage_text": "If you have diabetes , your blood glucose, or blood sugar , levels are too high. Over time, this can damage your kidneys. Your kidneys clean your blood. If they are damaged, waste and fluids build up in your blood instead of leaving your body. Kidney damage from diabetes is called diabetic nephropathy. It begins long before you have symptoms. People with diabetes should get regular screenings for kidney disease. Tests include a urine test to detect protein in your urine and a blood test to show how well your kidneys are working. If the damage continues, your kidneys could fail. In fact, diabetes is the most common cause of kidney failure in the United States. People with kidney failure need either dialysis or a kidney transplant . You can slow down kidney damage or keep it from getting worse. Controlling your blood sugar and blood pressure, taking your medicines and not eating too much protein can help. NIH: National Institute of Diabetes and Digestive and Kidney Diseases"
+          },
+          {
+            "rank": 2,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-f6bf763ba105cbfb60e1cad4eb509811e117210eeb604abdfea565a9285a1af7",
+            "section": null,
+            "passage_text": "May 15, 2024 Espa\u00f1ol Chronic Kidney Disease What to know Chronic kidney disease (CKD) is common in people with diabetes. CKD often develops slowly and with few symptoms. If you have diabetes, get your kidneys checked regularly to treat CKD early. How CKD develops Chronic kidney disease often develops slowly and with few symptoms. Many people don't realize they have CKD until it's advanced. At that point, they need dialysis (a treatment that filters the blood) or a kidney transplant to survive. If you have diabetes, get your kidneys checked regularly . This is done by your doctor with simple blood and urine tests. Regular testing is your best chance for identifying CKD early if you do develop it. Early treatment is most effective and can help prevent additional health problems. Approximately 1 in 3 adults with diabetes (and 1 in 5 adults with high blood pressure) may have chronic kidney disease. CKD is common in people with diabetes. Approximately 1 in 3 adults with diabetes has CKD. Both type 1 and type 2 diabetes can cause kidney disease. How diabetes causes CKD Each kidney is made up of millions of tiny filters called nephrons. Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too."
+          },
+          {
+            "rank": 3,
+            "title": "Chronic Kidney Disease",
+            "chunk_id": "chunk-1b0a1e800bc39adc6a38edf1dfbc893d34a256163e092ad6427bb5cb586bcdd0",
+            "section": null,
+            "passage_text": "Over time, high blood sugar from diabetes can damage blood vessels in the kidneys and nephrons. Many people with diabetes also develop high blood pressure, which can damage kidneys too. Diabetes can reduce how well kidneys filter waste, leading to chronic kidney disease. CKD takes a long time to develop and usually doesn't have any signs or symptoms in the early stages. You won't know you have CKD unless your doctor checks you for it. Tips for healthy kidneys You can help keep your kidneys healthy by managing your blood sugar, blood pressure, and cholesterol levels. This is also very important for your heart and blood vessels. High blood sugar, blood pressure, and cholesterol levels are all risk factors for heart disease and stroke. Keep your blood sugar levels in your target range as much as possible. Get an A1C test at least twice a year. Ask your doctor how often is right for you. Keep your blood pressure below 140/90 mm Hg (or the target your doctor sets). Stay in your target cholesterol range. Eat foods lower in sodium. Eat more fruits and vegetables. Be physically active. Take your medicines as directed. Prediabetes and CKD If you have prediabetes, taking action to prevent type 2 diabetes is an important step in preventing CKD. CDC's National Diabetes Prevention Program can help you create the healthy lifestyle habits needed to prevent type 2 diabetes. Find a program in your community or online. May 14, 2024 Sources Print Share Facebook LinkedIn Twitter Syndicate Content Source: National Center for Chronic Disease Prevention and Health Promotion ; Diabetes"
+          },
+          {
+            "rank": 4,
+            "title": "Diabetes Complications",
+            "chunk_id": "chunk-03e5657cf2c2dfb594afe17ecb9bbf0a25b4c72f31ef7e8e3ff5bee9d5667712",
+            "section": "What health problems can diabetes cause?",
+            "passage_text": "What health problems can diabetes cause? Over time, having too much glucose in your blood can cause complications, including: Eye disease , due to changes in fluid levels, swelling in the tissues, and damage to the blood vessels in the eyes. Foot problems , caused by damage to the nerves and reduced blood flow to your feet. Gum disease and other dental problems, because a high amount of glucose in your saliva helps harmful bacteria grow in your mouth. The bacteria combine with food to form a soft, sticky film called plaque. Plaque also comes from eating foods that contain sugars or starches. Some types of plaque cause gum disease and bad breath . Other types cause tooth decay and cavities. Heart disease and stroke , caused by damage to your blood vessels and the nerves that control your heart and blood vessels. Kidney disease , due to damage to the blood vessels in your kidneys. Many people with diabetes develop high blood pressure . That can also damage your kidneys. Nerve problems (diabetic neuropathy), caused by damage to the nerves and the small blood vessels that nourish your nerves with oxygen and nutrients. Sexual and bladder problems, caused by damage to the nerves and reduced blood flow in the genitals and bladder. Skin conditions , some of which are caused by changes in the small blood vessels and reduced circulation. People with diabetes are also more likely to have infections, including skin infections ."
+          },
+          {
+            "rank": 5,
+            "title": "Diabetes and kidney disease",
+            "chunk_id": "chunk-d68ec6aebff5d67b1c974d8c01df2cf9eba55fb917cc454e3bf1bb9a5fd4da49",
+            "section": "Exams and Tests",
+            "passage_text": "Exams and Tests Your health care provider will order tests to detect signs of kidney problems. A urine test looks for a protein, called albumin, leaking into the urine. Too much albumin in the urine is often a sign of kidney damage. This test is also called a microalbuminuria test because it measures small amounts of albumin. Your provider will also check your blood pressure. High blood pressure damages your kidneys, and blood pressure is harder to regulate when you have kidney damage. A kidney biopsy may be ordered to confirm the diagnosis or look for other causes of kidney damage. If you have diabetes, your provider will also check your kidneys by using the following blood tests every year: Blood urea nitrogen ( BUN ) Serum creatinine Estimated glomerular filtration rate (eGFR)"
+          }
+        ]
+      }
+    }
+  }
+}

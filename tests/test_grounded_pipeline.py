@@ -217,14 +217,21 @@ def test_draft_evidence_gap_renders_application_message():
 @pytest.mark.parametrize("reported_gap", [False, True])
 def test_unsupported_relationship_suppresses_even_supported_tangents(reported_gap):
     context = request(
-        evidence(text="Drug X is used for Condition Z."),
-        evidence("E2", text="Test Y measures another concept."),
-    ).model_copy(update={"query": "Does Drug X affect Test Y?"})
+        evidence(text="Metformin is used to treat type 2 diabetes."),
+        evidence("E2", text="A1C measures average blood glucose."),
+    ).model_copy(update={"query": "Does metformin affect A1C?"})
     output = draft(
-        claim("Drug X is used for Condition Z."),
-        claim("Test Y measures another concept.", ids=("E2",), key="G2"),
+        claim("Metformin is used to treat type 2 diabetes."),
+        claim("A1C measures average blood glucose.", ids=("E2",), key="G2"),
     ).model_copy(update={"relationship_unestablished": reported_gap})
-    answer = finalize(context, FakeGenerator(output), supported, check)
+    calibration = Calibration(
+        development_fingerprint="a" * 64,
+        sample_count=43,
+        slope=0.505444,
+        intercept=1.278609,
+        fitted_at=datetime(2026, 11, 14, tzinfo=UTC),
+    )
+    answer = finalize(context, FakeGenerator(output), supported, check, calibration)
     assert (
         answer.answer_text
         == "The retrieved evidence does not establish the requested relationship."
@@ -232,11 +239,62 @@ def test_unsupported_relationship_suppresses_even_supported_tangents(reported_ga
     assert not answer.citations and not answer.verified_claims
     assert len(answer.removed_or_repaired_claims) == 2
     assert answer.trust_score.factual_claim_count == 2
-    assert answer.trust_score.status == "CALIBRATION_PENDING"
+    assert answer.answer_kind == "ABSTENTION_OR_EVIDENCE_GAP"
+    assert answer.trust_score.status == "NOT_APPLICABLE"
     assert answer.trust_score.score_0_10 is None
+    assert answer.initial_trust_score.score_0_10 > 8
     assert all(
-        row.raw_z > 0 and row.calibrated_score is None for row in answer.trust_score.claim_scores
+        row.raw_z > 0 and row.calibrated_score > 0 for row in answer.trust_score.claim_scores
     )
+
+    supported_answer = finalize(
+        context.model_copy(update={"query": "What is metformin used for?"}),
+        FakeGenerator(draft(claim("Metformin is used to treat type 2 diabetes."))),
+        supported,
+        check,
+        calibration,
+    )
+    assert supported_answer.answer_kind == "ANSWER_WITH_FACTUAL_CLAIMS"
+    assert supported_answer.trust_score.score_0_10 > 8
+
+
+def test_no_factual_claims_is_unscored():
+    answer = finalize(request(evidence()), FakeGenerator(draft()), supported, check)
+    assert answer.answer_kind == "NO_FACTUAL_CLAIMS"
+    assert answer.trust_score.status == "NO_FACTUAL_CLAIMS"
+    assert answer.trust_score.score_0_10 is None
+
+
+@pytest.mark.parametrize("direct_evidence", [True, False])
+def test_blood_ketone_answer_relevance_repairs_or_abstains(direct_evidence):
+    tangent = "Ketoacidosis can cause nausea and vomiting."
+    direct = "A blood ketone test is used to check for diabetic ketoacidosis."
+    context = request(evidence(text=tangent)).model_copy(
+        update={"query": "What is a blood ketone test used for?"}
+    )
+    if direct_evidence:
+        context.evidence.append(evidence("E2", text=direct))
+    original = draft(claim(tangent))
+    repair = draft(claim(direct, ids=("E2",))) if direct_evidence else original
+    generator = FakeGenerator(original, repair)
+    generator.assess_answer_relevance = Mock(
+        side_effect=[
+            "ANSWER_NOT_RELEVANT",
+            ("ANSWER_RELEVANT" if direct_evidence else "ANSWER_NOT_RELEVANT"),
+        ]
+    )
+    answer = finalize(context, generator, supported, check)
+    assert len(generator.feedback) == 2
+    assert answer.removed_or_repaired_claims
+    if direct_evidence:
+        assert answer.answer_relevance == "ANSWER_RELEVANT"
+        assert answer.answer_text == f"{direct} [E2]"
+    else:
+        assert answer.answer_relevance == "ABSTENTION"
+        assert tangent not in answer.answer_text
+        assert answer.trust_score.status == "NOT_APPLICABLE"
+        assert answer.trust_score.score_0_10 is None
+        assert answer.trust_score.claim_scores[0].raw_z > 0
 
 
 def test_supported_relationship_publishes_direct_claim():

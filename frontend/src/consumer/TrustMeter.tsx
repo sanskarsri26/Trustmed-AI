@@ -38,7 +38,7 @@ export default function TrustMeter({
       : parsed.status === "pending"
         ? "A score will be available after backend calibration."
         : parsed.status === "not_applicable"
-          ? "The backend reported no factual claims to score."
+          ? "This response did not make a factual claim that answers the question."
           : "This response does not include a TrustScore.";
 
   return (
@@ -88,7 +88,7 @@ export default function TrustMeter({
       </svg>
       <div className="consumer-trust-copy">
         <div className="consumer-trust-label">
-          TrustScore
+          Evidence TrustScore
           {illustrative && value !== null && <span>Sample value</span>}
         </div>
         <div

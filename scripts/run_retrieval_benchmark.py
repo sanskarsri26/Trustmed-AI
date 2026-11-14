@@ -2,6 +2,8 @@
 
 import argparse
 import json
+from collections import Counter
+from contextlib import ExitStack
 from pathlib import Path
 from statistics import mean
 
@@ -19,6 +21,7 @@ from trustmed.evaluation.section_metrics import section_scores
 from trustmed.jsonl import read_jsonl
 from trustmed.retrieval.bm25 import BM25Retriever
 from trustmed.retrieval.config import load_retrieval_config
+from trustmed.retrieval.fusion import fuse_rankings
 from trustmed.schemas import Chunk, Document
 
 
@@ -43,7 +46,26 @@ def validate_judgments(original, judgments):
             raise ValueError("missing section labels: " + key)
 
 
-def run(args):
+class GraphAugmented:
+    def __init__(self, bm25, dense, graph, config, chunk_ids):
+        self.chunks = dense.chunks
+        self.retrievers = {"bm25": bm25, "dense": dense, "graph": graph}
+        self.config = config
+        self.chunk_ids = chunk_ids
+
+    def search(self, query, top_k):
+        rankings = {
+            name: [
+                result
+                for result in retriever.search(query, self.config.candidate_k)
+                if result.chunk_id in self.chunk_ids
+            ]
+            for name, retriever in self.retrievers.items()
+        }
+        return fuse_rankings(query, rankings, top_k=top_k, rrf_k=self.config.rrf_k)
+
+
+def run(args, resources):
     inputs = (args.corpus, args.chunks, args.questions, args.sections, args.config)
     if any(args.output.resolve() == path.resolve() for path in inputs):
         raise ValueError("output must not overwrite an input")
@@ -74,10 +96,14 @@ def run(args):
     bm25 = BM25Retriever(chunks, config.bm25)
     retrievers = {"bm25": bm25}
     model_info = None
-    if any(name in args.systems for name in ("dense", "hybrid")):
+    if any(name in args.systems for name in ("dense", "hybrid", "graph_augmented")):
         from trustmed.retrieval.dense import DenseRetriever
 
-        dense = DenseRetriever(chunks, config.dense)
+        dense = (
+            DenseRetriever.from_artifacts(args.chunks, args.embeddings, config.dense)
+            if args.embeddings
+            else DenseRetriever(chunks, config.dense)
+        )
         dense.build_index()
         model_info = dense.model_info
         retrievers["dense"] = dense
@@ -85,23 +111,46 @@ def run(args):
             from trustmed.retrieval.hybrid import HybridRetriever
 
             retrievers["hybrid"] = HybridRetriever(bm25, dense, **config.hybrid.model_dump())
+        if "graph_augmented" in args.systems:
+            import yaml
+
+            from trustmed.db.session import session_factory
+            from trustmed.knowledge_graph.neo4j_projection import connect, database
+            from trustmed.retrieval.graph import GraphRetriever
+
+            concepts = yaml.safe_load(args.mapping.read_text(encoding="utf-8-sig"))["concepts"]
+            aliases = {(row["system"], str(row["id"])): row["aliases"] for row in concepts}
+            driver = resources.enter_context(connect())
+            session = resources.enter_context(session_factory()())
+            graph = GraphRetriever(driver, database(), session, aliases)
+            retrievers["graph_augmented"] = GraphAugmented(
+                bm25, dense, graph, config.hybrid, {chunk.chunk_id for chunk in chunks}
+            )
 
     predictions = []
     section_report = {}
+    source_breakdown = {}
+    source_by_chunk = {chunk.chunk_id: chunk.source_name for chunk in chunks}
     for name in args.systems:
         retriever = retrievers[name]
         predictions.extend(
             run_system(questions, retrieval_adapter(retriever), name, config.model_dump(), records)
         )
         rows = []
+        sources = Counter()
         for judgment in judgments:
+            results = retriever.search(judgment["question"], top_k=len(chunks))
+            sources.update(
+                source_by_chunk[result.chunk_id] for result in results[: max(config.evaluation.ks)]
+            )
             scores = section_scores(
-                retriever.search(judgment["question"], top_k=len(chunks)),
+                results,
                 judgment,
                 config.evaluation.ks,
             )
             rows.append({"question_id": judgment["id"], "metrics": scores})
         eligible = [row["metrics"] for row in rows if row["metrics"] is not None]
+        source_breakdown[name] = dict(sources)
         section_report[name] = {
             "judged": len(eligible),
             "total": len(rows),
@@ -116,6 +165,23 @@ def run(args):
         tuple(config.evaluation.ks), args.seed, args.bootstrap_samples
     ).evaluate(questions, predictions, records)
     report["sections"] = section_report
+    report["corpus"] = {
+        "documents_by_source": dict(Counter(doc.source_name for doc in corpus)),
+        "topics": dict(
+            Counter(topic for doc in corpus for topic in doc.metadata.get("topics", []))
+        ),
+        "documents": len(corpus),
+        "chunks": len(chunks),
+        "documents_bytes": args.corpus.stat().st_size,
+        "chunks_bytes": args.chunks.stat().st_size,
+        "embedding_bytes": {
+            name: (args.embeddings / name).stat().st_size
+            for name in ("vectors.npy", "metadata.jsonl", "manifest.json")
+        }
+        if args.embeddings
+        else None,
+        "top_k_sources": source_breakdown,
+    }
     report["paired_deltas"] = paired_retrieval_deltas(
         questions,
         report,
@@ -159,8 +225,13 @@ def main():
     )
     parser.add_argument("--config", type=Path, default=Path("configs/retrieval.yaml"))
     parser.add_argument(
-        "--systems", nargs="+", choices=("bm25", "dense", "hybrid"), default=["bm25"]
+        "--systems",
+        nargs="+",
+        choices=("bm25", "dense", "hybrid", "graph_augmented"),
+        default=["bm25"],
     )
+    parser.add_argument("--embeddings", type=Path)
+    parser.add_argument("--mapping", type=Path, default=Path("configs/terminology_demo.yaml"))
     parser.add_argument("--seed", type=int, default=573)
     parser.add_argument("--bootstrap-samples", type=int, default=1000)
     parser.add_argument("--output", type=Path, required=True)
@@ -168,7 +239,8 @@ def main():
     if len(set(args.systems)) != len(args.systems):
         parser.error("system names must be unique")
     try:
-        run(args)
+        with ExitStack() as resources:
+            run(args, resources)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.error(str(exc))
 

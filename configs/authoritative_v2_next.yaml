@@ -1,0 +1,39 @@
+timeout: 15
+delay: 1
+entries:
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/about/diabetic-ketoacidosis.html', domain: clinical, topics: [ketoacidosis]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/about/gestational-diabetes.html', domain: clinical, topics: [gestational]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/about/insulin-resistance-type-2-diabetes.html', domain: clinical, topics: [insulin-resistance]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/diabetes-complications/diabetes-and-chronic-kidney-disease.html', domain: clinical, topics: [kidney-complications]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/diabetes-complications/diabetes-and-your-heart.html', domain: clinical, topics: [cardiovascular]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/diabetes-complications/preventing-diabetes-related-amputations.html', domain: clinical, topics: [foot-complications]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/diabetes-testing/monitoring-blood-sugar.html', domain: clinical, topics: [blood-glucose]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/diabetes-testing/prediabetes-a1c-test.html', domain: clinical, topics: [a1c]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/diabetes-testing/screening-type-1-diabetes.html', domain: clinical, topics: [type-1]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/healthy-eating/carb-counting-manage-blood-sugar.html', domain: clinical, topics: [nutrition]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/healthy-eating/diabetes-and-kidney-disease-food.html', domain: clinical, topics: [kidney-complications]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/healthy-eating/diabetes-meal-planning.html', domain: clinical, topics: [nutrition]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/healthy-eating/fiber-helps-diabetes.html', domain: clinical, topics: [nutrition]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/living-with/index.html', domain: clinical, topics: [monitoring]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/living-with/mental-health.html', domain: clinical, topics: [diabetes-distress]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/living-with/physical-activity.html', domain: clinical, topics: [exercise]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/prevention-type-2/prediabetes-prevent-type-2.html', domain: clinical, topics: [prediabetes]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/risk-factors/index.html', domain: clinical, topics: [risk-factors]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/treatment/your-diabetes-care-schedule.html', domain: clinical, topics: [monitoring]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/bloodsugar.html', domain: clinical, topics: [blood-glucose]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/hypoglycemia.html', domain: clinical, topics: [hypoglycemia]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/hyperglycemia.html', domain: clinical, topics: [hyperglycemia]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabeticneuropathy.html', domain: clinical, topics: [neuropathy]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabeticnervedamage.html', domain: clinical, topics: [neuropathy]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabeticretinopathy.html', domain: clinical, topics: [retinopathy]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabetestype1.html', domain: clinical, topics: [type-1]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/ketones-in-blood/', domain: lab, topics: [ketones]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/insulin-in-blood/', domain: lab, topics: [insulin]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/glucose-tolerance-test/', domain: lab, topics: [gestational]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/glomerular-filtration-rate-gfr-test/', domain: lab, topics: [kidney-testing]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/creatinine-test/', domain: lab, topics: [kidney-testing]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/cholesterol-levels/', domain: lab, topics: [cardiovascular]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/diabetic-retinopathy-screening/', domain: lab, topics: [retinopathy]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/electrolyte-panel/', domain: lab, topics: [kidney-testing]}
+  - {source: dailymed, method: spl_xml, set_id: 4419ca50-539c-47e8-ab00-dbb45c7c1814, domain: drug, topics: [glimepiride]}
+  - {source: dailymed, method: spl_xml, set_id: 372af566-d6ec-446f-88db-0b4cc83b577f, domain: drug, topics: [glyburide-metformin]}

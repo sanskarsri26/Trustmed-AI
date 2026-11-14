@@ -1,0 +1,35 @@
+timeout: 15
+delay: 1
+entries:
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/prediabetes.html', domain: clinical, topics: [prediabetes]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabeticnervedamage.html', domain: clinical, topics: [neuropathy]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabeticeyeproblems.html', domain: clinical, topics: [retinopathy]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabetickidneyproblems.html', domain: clinical, topics: [kidney-complications]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabeticfoot.html', domain: clinical, topics: [foot-complications]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabetescomplications.html', domain: clinical, topics: [complications]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lowbloodsugar.html', domain: clinical, topics: [hypoglycemia]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabetesmedicines.html', domain: drug, topics: [medications]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabeticdiet.html', domain: clinical, topics: [nutrition]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/diabetesandpregnancy.html', domain: clinical, topics: [gestational]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/blood-glucose-test/', domain: lab, topics: [blood-glucose]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/ketones-in-urine/', domain: lab, topics: [ketones]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/c-peptide-test/', domain: lab, topics: [c-peptide]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/glucose-in-urine-test/', domain: lab, topics: [blood-glucose]}
+  - {source: medlineplus, method: html, url: 'https://medlineplus.gov/lab-tests/diabetic-foot-exam/', domain: lab, topics: [foot-complications]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/about/about-gestational-diabetes.html', domain: clinical, topics: [gestational]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/about/about-type-1-diabetes.html', domain: clinical, topics: [type-1]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/about/about-type-2-diabetes.html', domain: clinical, topics: [type-2]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/about/about-prediabetes.html', domain: clinical, topics: [prediabetes]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/signs-symptoms/index.html', domain: clinical, topics: [symptoms]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/causes/index.html', domain: clinical, topics: [overview]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/prevention/index.html', domain: clinical, topics: [prevention]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/treatment/index.html', domain: clinical, topics: [treatment]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/healthy-eating/index.html', domain: clinical, topics: [nutrition]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/physical-activity/index.html', domain: clinical, topics: [exercise]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/diabetes-complications/index.html', domain: clinical, topics: [complications]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/diabetes-complications/diabetes-and-kidney-disease.html', domain: clinical, topics: [kidney-complications]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/diabetes-complications/diabetes-and-nerve-damage.html', domain: clinical, topics: [neuropathy]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/diabetes-complications/diabetes-and-vision-loss.html', domain: clinical, topics: [retinopathy]}
+  - {source: cdc, method: html, url: 'https://www.cdc.gov/diabetes/diabetes-complications/diabetes-and-your-feet.html', domain: clinical, topics: [foot-complications]}
+  - {source: dailymed, method: spl_xml, set_id: d5e07a0c-7e14-4756-9152-9fea485d654a, domain: drug, topics: [insulin-glargine]}
+  - {source: dailymed, method: spl_xml, set_id: ac018f64-fd9d-4b3c-b0ac-ca305b8df635, domain: drug, topics: [glipizide-metformin]}

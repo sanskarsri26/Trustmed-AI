@@ -19,7 +19,7 @@ export function displayTrustScore(raw: unknown): DisplayTrustScore {
   const score = raw as Record<string, unknown>;
   if (score.status === "CALIBRATION_PENDING")
     return { value: null, status: "pending" };
-  if (score.status === "NO_FACTUAL_CLAIMS")
+  if (score.status === "NO_FACTUAL_CLAIMS" || score.status === "NOT_APPLICABLE")
     return { value: null, status: "not_applicable" };
   if (score.status === "CALIBRATED" && inRange(score.score_0_10, 10)) {
     return { value: score.score_0_10, status: "available" };

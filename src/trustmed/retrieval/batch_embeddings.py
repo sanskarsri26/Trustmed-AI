@@ -39,6 +39,8 @@ def write_embeddings(
     device="cpu",
     normalize=True,
     software=None,
+    reuse=None,
+    dimension=None,
 ):
     """Encode in input order. Publish artifacts only after a complete successful run."""
     if batch_size < 1 or not model or not revision:
@@ -53,6 +55,7 @@ def write_embeddings(
             raise ValueError(f"Duplicate chunk ID: {chunk.chunk_id}")
         ids.add(chunk.chunk_id)
     count = len(ids)
+    removed = len(reuse.keys() - ids) if reuse is not None else 0
     del ids
     if count == 0:
         raise ValueError("Empty chunk input")
@@ -62,23 +65,42 @@ def write_embeddings(
         stage.mkdir()
         matrix = None
         offset = 0
+        reused = 0
         records = chunks_from(chunks)
         try:
             with (stage / "metadata.jsonl").open("w", encoding="utf-8") as handle:
                 while batch := list(islice(records, batch_size)):
-                    vectors = np.asarray(encode([c.text for c in batch]), dtype=np.float32)
+                    cached = [reuse.get(c.chunk_id) if reuse is not None else None for c in batch]
+                    missing = [
+                        i
+                        for i, chunk in enumerate(batch)
+                        if cached[i] is None or cached[i][0] != (chunk.document_id, chunk.text)
+                    ]
+                    fresh = (
+                        np.asarray(encode([batch[i].text for i in missing]), dtype=np.float32)
+                        if missing
+                        else np.empty((0, dimension), dtype=np.float32)
+                    )
                     if (
-                        vectors.ndim != 2
-                        or vectors.shape[0] != len(batch)
-                        or not vectors.shape[1]
-                        or not np.isfinite(vectors).all()
+                        fresh.ndim != 2
+                        or fresh.shape[0] != len(missing)
+                        or not fresh.shape[1]
+                        or (dimension is not None and fresh.shape[1] != dimension)
+                        or not np.isfinite(fresh).all()
                     ):
                         raise ValueError("Invalid embedding shape or non-finite values")
-                    norms = np.linalg.norm(vectors.astype(np.float64), axis=1)
+                    norms = np.linalg.norm(fresh.astype(np.float64), axis=1)
                     if (norms == 0).any():
                         raise ValueError("Zero embedding vector")
                     if normalize:
-                        vectors = (vectors / norms[:, None]).astype(np.float32)
+                        fresh = (fresh / norms[:, None]).astype(np.float32)
+                    vectors = np.empty((len(batch), fresh.shape[1]), dtype=np.float32)
+                    vectors[missing] = fresh
+                    missing_indices = set(missing)
+                    for index, record in enumerate(cached):
+                        if index not in missing_indices:
+                            vectors[index] = record[1]
+                            reused += 1
                     if matrix is None:
                         matrix = np.lib.format.open_memmap(
                             stage / "vectors.npy",
@@ -125,6 +147,12 @@ def write_embeddings(
             },
             "files": {name: file_hash(stage / name) for name in ("vectors.npy", "metadata.jsonl")},
         }
+        if reuse is not None:
+            manifest["incremental"] = {
+                "reused": reused,
+                "computed": count - reused,
+                "removed": removed,
+            }
         (stage / "manifest.json").write_text(
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
         )
