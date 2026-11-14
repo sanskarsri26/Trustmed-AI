@@ -509,3 +509,11 @@ python -m scripts.run_query_pipeline --query "What does A1C measure?" --chunks d
 ```
 
 Use `--new-conversation` to start a demo conversation and reuse its ID with `--conversation-id` on a follow-up. The Evidence TrustScore ranges from 0 to 10 when reviewed calibration is available. Run `python -m pytest` for local tests. See [demo and evaluation notes](docs/final_system_evaluation.md) and [Voyager setup](docs/voyager_qwen_inference.md).
+
+### Comprehensive final evaluation
+
+See [the comprehensive evaluation guide](docs/comprehensive_evaluation.md) for
+matched full-system, baseline RAG and base LLM runs; complete failure grids;
+reviewed claim/citation/answer metrics; TrustScore diagnostics; and the historical
+13-versus-59-document passage comparison. Independent review remains separate
+from model verification and internal development judgments.
