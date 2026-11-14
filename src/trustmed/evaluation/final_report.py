@@ -132,3 +132,27 @@ def aggregate_metrics(rows, key):
     return {
         name: {"n": len(values), "mean": mean(values)} for name, values in sorted(groups.items())
     }
+
+
+def failure_summary(rows):
+    from collections import Counter
+
+    counts = Counter()
+    for row in rows:
+        if row.get("error"):
+            code = row.get("error_code") or row["error"]
+            # Only class/code-shaped values can enter shareable summaries.
+            import re
+
+            safe = (
+                code
+                if isinstance(code, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", code)
+                else "UnclassifiedError"
+            )
+            counts[safe] += 1
+    return {
+        "n": len(rows),
+        "failed": sum(counts.values()),
+        "counts": dict(sorted(counts.items())),
+        "failure_rate": m.ratio(sum(counts.values()), len(rows)),
+    }

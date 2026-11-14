@@ -55,3 +55,9 @@ def test_aggregation_coverage():
     )
     assert result["rate"] == {"n": 1, "mean": 1}
     assert result["nested.score"] == {"n": 2, "mean": 0.75}
+
+
+def test_failure_summary():
+    result = r.failure_summary([{"error": "secret exception body"}, {"error": "Timeout"}, {}])
+    assert result["counts"] == {"Timeout": 1, "UnclassifiedError": 1}
+    assert result["failure_rate"] == pytest.approx(2 / 3)
