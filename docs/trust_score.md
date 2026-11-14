@@ -7,7 +7,7 @@ z = clip(
     0.20R + 0.20Q + 0.15A + 0.10T + 0.10L + 0.15C + 0.10E - 0.20F,
     0, 1
 )
-Answer TrustScore = 100 × mean(g(z_i))
+Answer TrustScore = 10 × mean(g(z_i))
 ```
 
 The score measures the strength of the supplied evidence for generated claims. It does not estimate medical correctness, patient risk, or model confidence.
@@ -28,5 +28,7 @@ R through E use zero when supporting evidence is absent. The rubric and weights 
 The logistic mapping uses development records with a unique claim ID, raw score, and reviewed binary support label. The fit uses a regularized slope and an unpenalized intercept, persists its fingerprint and sample count, and rejects artifacts fitted against another rubric. Validation and test records are rejected by the input contract.
 
 Run `python -m scripts.fit_trustscore_calibration --input development_claims.jsonl --output calibration.json` with reviewed rows containing `claim_id`, `raw_z`, `support_label`, and `split`.
+
+Use `split: "development"` for reviewed claims from the evaluation release's `dev` split. Include `query_id` when claim IDs repeat across queries. The fitting command emits development-only Brier score, log loss, support rates and calibration bins. Freeze the numeric artifact before applying it to held-out records. The final response exposes the calibrated answer score as `score_0_10`. For example, a mean calibrated support of 0.82 yields an Evidence TrustScore of 8.2/10. It describes evidence support under the fitted model.
 
 Calibration is pending reviewed development labels. The system returns raw claim scores with a null answer score until a fitted artifact is supplied. An empty claim set returns `NO_FACTUAL_CLAIMS`. Unsupported claims remain in the denominator for each scored draft. When repair produces a new draft, its entire claim set is scored again and the initial breakdown remains in the audit output.

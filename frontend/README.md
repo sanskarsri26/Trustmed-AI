@@ -92,8 +92,8 @@ this is not a score calculated from their answers.
 
 Live scores come only from an optional `trust_score` field in the final `done`
 event. The frontend accepts a numeric value from 0 through 10, or the grounded
-pipeline's explicit object with `status: "CALIBRATED"` and `score_0_100` from 0
-through 100. That defined 0-100 value is divided by ten for display.
+pipeline's explicit object with `status: "CALIBRATED"` and `score_0_10` from 0
+through 10.
 
 `CALIBRATION_PENDING` shows **Awaiting calibration**; `NO_FACTUAL_CLAIMS` shows
 **Not applicable**. Missing, malformed or out-of-range values show **Not provided**

@@ -156,7 +156,7 @@ function SourceList({
 export default function ConsumerApp() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
-  const [mode, setMode] = useState<Mode>("sample");
+  const [mode, setMode] = useState<Mode>("live");
   const [health, setHealth] = useState<"checking" | "online" | "offline">(
     "offline",
   );
@@ -306,7 +306,7 @@ export default function ConsumerApp() {
         Object.assign(next, {
           status: "unavailable",
           answer:
-            "This sample preview has three guided conversations. It cannot generate an answer to this question. Try a question below, or switch to the local backend to ask your own.",
+            "This sample preview has three guided conversations. It cannot generate an answer to this question. Try a question below, or switch to Live Voyager to ask your own.",
         });
     }
     pendingRevealRef.current = { id, first: turns.length === 0 };
@@ -634,7 +634,7 @@ export default function ConsumerApp() {
                 onChange={(event) => startOver(event.target.value as Mode)}
               >
                 <option value="sample">Sample mode</option>
-                <option value="live">Local backend</option>
+                <option value="live">Live Voyager</option>
               </select>
               <ChevronDown size={12} aria-hidden="true" />
             </label>

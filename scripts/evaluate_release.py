@@ -14,7 +14,7 @@ from trustmed.evaluation.releases import (
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("freeze", "verify", "preflight", "score"))
+    parser.add_argument("command", choices=("freeze", "verify", "preflight", "score", "audit"))
     parser.add_argument("--release", type=Path, default=Path("data/eval/releases/v1"))
     parser.add_argument("--version", default="v1")
     parser.add_argument("--review-of", type=Path, help="Prior frozen release for review-only edits")
@@ -24,6 +24,23 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
+        if args.command == "audit":
+            from trustmed.evaluation.benchmark_agent import fingerprint, read_records
+            from trustmed.evaluation.system_audit import summarize_audits
+
+            if not args.predictions or not args.output:
+                parser.error("audit requires --predictions and a fresh --output")
+            records = read_records(args.predictions)
+            report = {
+                "scope": "engineering observations; verification decisions are not human labels",
+                "audit_fingerprint": fingerprint(records),
+                **summarize_audits(records),
+            }
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            with args.output.open("x", encoding="utf-8") as handle:
+                json.dump(report, handle, indent=2, allow_nan=False)
+                handle.write("\n")
+            return
         if args.command == "freeze":
             print(
                 json.dumps(

@@ -75,7 +75,8 @@ def build_grounding_request(state, *, max_items=8, max_evidence_tokens=2200, max
         documents[document] = documents.get(document, 0) + 1
         budget -= cost
     limitations = [
-        message for response in state.specialist_responses for message in response.limitations
+        *getattr(state, "warnings", []),
+        *[message for response in state.specialist_responses for message in response.limitations],
     ]
     omitted = len({row.chunk_id for row in candidates} - seen)
     if omitted:

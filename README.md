@@ -499,3 +499,13 @@ See the [knowledge graph workflow](docs/knowledge_graph.md) for extraction, term
 ## Local query pipeline
 
 See the [query pipeline guide](docs/query_pipeline.md) for intent routing, optional graph retrieval, and rank fusion.
+# Verified pipeline demo
+
+Start local services with `docker compose up -d`, load your local database and Voyager settings from the variables in `.env.example`, and run `python -m alembic upgrade head`. Import the authoritative corpus before running grounded queries.
+
+```text
+python -m scripts.run_query_pipeline --health --chunks data/chunks/expanded_chunks.jsonl --embeddings data/embeddings/expanded-psavjani-841469 --with-graph
+python -m scripts.run_query_pipeline --query "What does A1C measure?" --chunks data/chunks/expanded_chunks.jsonl --embeddings data/embeddings/expanded-psavjani-841469 --mode fused --with-graph --generate
+```
+
+Use `--new-conversation` to start a demo conversation and reuse its ID with `--conversation-id` on a follow-up. The Evidence TrustScore ranges from 0 to 10 when reviewed calibration is available. Run `python -m pytest` for local tests. See [demo and evaluation notes](docs/final_system_evaluation.md) and [Voyager setup](docs/voyager_qwen_inference.md).

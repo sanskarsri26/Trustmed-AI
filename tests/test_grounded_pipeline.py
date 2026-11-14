@@ -1,6 +1,7 @@
 import json
 import os
 from datetime import UTC, date, datetime
+from math import exp
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -97,6 +98,13 @@ def test_calibration_development_only(tmp_path):
     fit.save(path)
     assert Calibration.load(path) == fit
     assert fit.apply(0.9) > fit.apply(0.1)
+    assert fit.apply(0.9) == pytest.approx(Calibration.fit(reversed(rows)).apply(0.9))
+    assert (fit.positive_count, fit.negative_count) == (1, 1)
+    assert fit.apply(0.4) == pytest.approx(1 / (1 + exp(-(fit.slope * 0.4 + fit.intercept))))
+    with pytest.raises(ValidationError):
+        Calibration.model_validate(fit.model_dump() | {"formula_version": "wrong"})
+    with pytest.raises(ValidationError):
+        Calibration.model_validate(fit.model_dump() | {"config_hash": "wrong"})
     with pytest.raises(ValidationError):
         Calibration.fit([rows[0], rows[1] | {"split": "test"}])
 
@@ -115,6 +123,25 @@ def test_support_and_scoring_deduplicate_families():
     assert factors.L == factors.C == 1
     assert score.claim_scores[1].raw_z == 0
     assert score_claims(context, []).status == "NO_FACTUAL_CLAIMS"
+
+
+def test_calibrated_score_uses_ten_point_scale_and_all_claims():
+    fit = Calibration.fit(
+        [
+            dict(claim_id="negative", raw_z=0, support_label=0, split="development"),
+            dict(claim_id="positive", raw_z=1, support_label=1, split="development"),
+        ]
+    )
+    context = request(evidence())
+    rows = verify_draft(
+        context, draft(claim(), claim(ids=("E999",), key="G2")), supported, check, "fake"
+    )
+    score = score_claims(context, rows, fit)
+    assert score.status == "CALIBRATED"
+    assert score.score_0_10 == pytest.approx(
+        5 * (fit.apply(score.claim_scores[0].raw_z) + fit.apply(0))
+    )
+    assert score_claims(context, [], fit).score_0_10 is None
 
 
 @pytest.mark.parametrize(
@@ -206,7 +233,7 @@ def test_unsupported_relationship_suppresses_even_supported_tangents(reported_ga
     assert len(answer.removed_or_repaired_claims) == 2
     assert answer.trust_score.factual_claim_count == 2
     assert answer.trust_score.status == "CALIBRATION_PENDING"
-    assert answer.trust_score.score_0_100 is None
+    assert answer.trust_score.score_0_10 is None
     assert all(
         row.raw_z > 0 and row.calibrated_score is None for row in answer.trust_score.claim_scores
     )

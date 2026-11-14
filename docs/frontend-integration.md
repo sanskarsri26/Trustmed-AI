@@ -1,5 +1,15 @@
 # Frontend integration
 
+## Live Voyager demo
+
+Start `python -m scripts.serve_voyager_chat --chunks PATH --embeddings PATH` with the
+existing PostgreSQL and Voyager environment variables loaded in the server shell.
+Start Vite from `frontend` and open `/consumer.html`. Live Voyager is the consumer
+page default. The adapter runs the existing grounded pipeline with BM25 and Dense,
+returns verified E citations, and shows the current calibration status. It accepts
+the latest user question only. Persistent conversations remain available via the CLI.
+The Ollama server described below is the legacy prototype.
+
 The browser interface connects to the local chat service. Separate retrieval and
 knowledge-graph workflows are described below so that the interface can distinguish
 current behavior from the full proposed system.
@@ -14,7 +24,7 @@ current behavior from the full proposed system.
 | Retrieval orchestration | `orchestration/pipeline.py` runs understanding, routing, retrieval, aggregation and specialist evidence analysis through LangGraph. | Specialist responses and execution traces belong to this separate query CLI, not the chat endpoint. |
 | Knowledge graph | `knowledge_graph/` and `retrieval/graph.py` support exact-span claims, PostgreSQL provenance and one-hop Neo4j retrieval. | A future graph viewer can expose supported relations; the chat API currently does not return graph results. |
 | Persistence | PostgreSQL repositories preserve immutable corpus/evaluation snapshots and external vector registrations. | This is research-data persistence, not saved user conversations or patient records. |
-| TrustScore | The grounded pipeline returns `trust_score` with `score_0_100` and a calibration status. The loopback chat endpoint does not emit it. | The end-user meter can display a direct 0-10 score or convert the explicit calibrated 0-100 field; absent and pending scores stay unscored. |
+| TrustScore | The grounded pipeline returns `trust_score` with `score_0_10` and a calibration status. The loopback chat endpoint does not emit it. | The end-user meter can display a calibrated 0–10 score. Absent and pending scores stay unscored. |
 | Specialist evidence analysis | Drug, Clinical and Lab specialists select shared evidence and return source quotations or stored relationship observations in the separate query pipeline. | The specialists are not connected to `/chat`; their observations do not independently validate medical claims. |
 | Grounded generation and verification | The separate grounded pipeline generates, verifies and optionally repairs claims, then scores evidence support. | This path is not connected to the loopback chat service. Citation presence in that service does not establish verified claim support. |
 

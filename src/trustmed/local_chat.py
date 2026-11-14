@@ -190,6 +190,11 @@ def handler_for(chat):
 
         def do_GET(self):
             if self.path == "/health":
+                health = getattr(chat, "health", None)
+                if health is not None:
+                    available = health()
+                    self.json_response(200 if available else 503, {"ok": available})
+                    return
                 try:
                     with urlopen(chat.backend + "/api/tags", timeout=5) as response:
                         available = any(

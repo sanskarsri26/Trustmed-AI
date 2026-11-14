@@ -123,11 +123,22 @@ def build_pipeline(
         depth = max(candidate_k, state.top_k + 1) if state.mode == "fused" else state.top_k
         hybrid = retrievers.get("hybrid")
         results = {}
+        warnings = list(state.warnings)
         for name in state.retrieval_plan:
             limit = depth
             if state.mode == "fused" and hybrid is not None and name in ("bm25", "dense"):
                 limit = min(depth, len(hybrid.chunks))
-            rows = retrievers[name].search(state.resolved_query, top_k=limit) if limit else []
+            try:
+                rows = retrievers[name].search(state.resolved_query, top_k=limit) if limit else []
+            except Exception as exc:
+                if name != "graph" or state.mode != "fused":
+                    raise
+                from neo4j.exceptions import ServiceUnavailable, SessionExpired
+
+                if not isinstance(exc, (ServiceUnavailable, SessionExpired)):
+                    raise
+                rows = []
+                warnings.append("Graph unavailable. Fused retrieval used BM25 and Dense.")
             results[name] = [
                 row
                 for row in rows
@@ -137,6 +148,7 @@ def build_pipeline(
         return {
             "retrieval_results": results,
             "retrieval_trace": {name: len(rows) for name, rows in results.items()},
+            "warnings": warnings,
         }
 
     def evidence_aggregation(state):

@@ -5,6 +5,8 @@ import json
 import os
 from contextlib import ExitStack
 from pathlib import Path
+from time import perf_counter
+from uuid import uuid4
 
 from trustmed.orchestration.pipeline import PipelineState, build_pipeline
 from trustmed.retrieval.bm25 import BM25Retriever
@@ -32,8 +34,71 @@ def smoke_audit(result):
     }
 
 
+def startup_health(args):
+    """Probe configuration and dependencies without sending inference requests."""
+    from sqlalchemy import text
+
+    from trustmed.db.session import database_engine
+    from trustmed.orchestration.voyager import VoyagerGroundedGenerator
+    from trustmed.retrieval.batch_embeddings import load_corpus_embeddings
+
+    status = {}
+
+    def probe(name, check):
+        try:
+            check()
+        except Exception:
+            status[name] = "UNAVAILABLE"
+        else:
+            status[name] = "HEALTHY"
+
+    def postgres():
+        engine = database_engine()
+        try:
+            with engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+        finally:
+            engine.dispose()
+
+    def graph():
+        from trustmed.knowledge_graph.neo4j_projection import connect
+
+        with connect() as driver:
+            driver.verify_connectivity()
+
+    def embeddings():
+        config = load_retrieval_config(args.config)
+        load_corpus_embeddings(
+            args.chunks,
+            args.embeddings,
+            model=config.dense.model_name,
+            revision=config.dense.revision,
+            normalize=config.dense.normalize_embeddings,
+        )
+
+    probe("postgresql", postgres)
+    probe("embedding_artifact", embeddings)
+    probe("voyager", VoyagerGroundedGenerator)
+    if args.with_graph:
+        probe("neo4j", graph)
+    else:
+        status["neo4j"] = "DISABLED"
+    core = ("postgresql", "embedding_artifact", "voyager")
+    unavailable = any(status[key] == "UNAVAILABLE" for key in core)
+    status["pipeline"] = (
+        "UNAVAILABLE"
+        if unavailable
+        else "DEGRADED"
+        if status["neo4j"] == "UNAVAILABLE"
+        else "HEALTHY"
+    )
+    print(json.dumps(status, indent=2))
+    return int(unavailable)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--health", action="store_true")
     parser.add_argument("--query")
     parser.add_argument("--chunks", type=Path)
     parser.add_argument("--embeddings", type=Path)
@@ -61,6 +126,12 @@ def main():
     parser.add_argument("--write-grounding-request", type=Path)
     parser.add_argument("--write-smoke-audit", type=Path)
     args = parser.parse_args()
+    if args.health:
+        if not args.chunks or not args.embeddings:
+            parser.error("--health requires --chunks and --embeddings")
+        raise SystemExit(startup_health(args))
+    trace_id = args.request_id or uuid4().hex
+    started = perf_counter()
     generate = args.generate or bool(args.sol_endpoint)
     store = None
     conversation_id = args.conversation_id
@@ -115,7 +186,22 @@ def main():
         artifacts = (args.experience_chunks, args.experience_embeddings)
     config = load_retrieval_config(args.config)
     terminology = CuratedTerminology(args.mapping)
-    dense = DenseRetriever.from_artifacts(args.chunks, args.embeddings, config.dense)
+    try:
+        dense = DenseRetriever.from_artifacts(args.chunks, args.embeddings, config.dense)
+    except (OSError, ValueError):
+        if args.mode != "bm25":
+            fail(
+                "EMBEDDINGS_UNAVAILABLE",
+                "Saved embeddings unavailable. Select --mode bm25.",
+                trace_id,
+            )
+        from trustmed.jsonl import read_jsonl
+        from trustmed.schemas import Chunk
+
+        try:
+            dense = DenseRetriever(list(read_jsonl(args.chunks, Chunk)), config.dense)
+        except (OSError, ValueError):
+            fail("CORPUS_UNAVAILABLE", "The authoritative corpus could not be loaded.", trace_id)
     from trustmed.schemas.common import SourceType
 
     if any(chunk.source_type != SourceType.AUTHORITATIVE_MEDICAL for chunk in dense.chunks):
@@ -147,18 +233,39 @@ def main():
             experience = ExperienceSearch()
         session = None
         if generate or args.with_graph or args.mode == "graph":
+            from sqlalchemy import text
+            from sqlalchemy.exc import SQLAlchemyError
+
             from trustmed.db.session import session_factory
 
-            session = stack.enter_context(session_factory()())
+            try:
+                session = stack.enter_context(session_factory()())
+                session.execute(text("SELECT 1"))
+            except (SQLAlchemyError, ValueError):
+                fail(
+                    "POSTGRESQL_UNAVAILABLE", "Canonical PostgreSQL is unavailable.", trace_id, True
+                )
         if args.with_graph or args.mode == "graph":
+            from neo4j.exceptions import ServiceUnavailable, SessionExpired
+
             from trustmed.knowledge_graph.neo4j_projection import connect, database
             from trustmed.retrieval.graph import GraphRetriever
 
             aliases = {}
             for (_, alias), (system, candidate) in terminology.concepts.items():
                 aliases.setdefault((system, str(candidate["id"])), []).append(alias)
-            driver = stack.enter_context(connect())
-            retrievers["graph"] = GraphRetriever(driver, database(), session, aliases)
+            try:
+                driver = stack.enter_context(connect())
+                driver.verify_connectivity()
+            except (ServiceUnavailable, SessionExpired, ValueError):
+                if args.mode == "graph":
+                    fail("GRAPH_UNAVAILABLE", "Neo4j is unavailable.", trace_id, True)
+                graph_warning = "Neo4j unavailable. The query ran without graph retrieval."
+            else:
+                retrievers["graph"] = GraphRetriever(driver, database(), session, aliases)
+                graph_warning = None
+        else:
+            graph_warning = None
         if generate:
             from trustmed.orchestration.grounding import GenerationError
             from trustmed.trustscore.scoring import Calibration
@@ -174,7 +281,7 @@ def main():
 
                     generator = VoyagerGroundedGenerator()
             except GenerationError as exc:
-                parser.error(str(exc))
+                fail("GENERATION_UNAVAILABLE", str(exc), trace_id, "authentication" not in str(exc))
             generation = {
                 "generator": generator,
                 "verifier": generator.verify,
@@ -189,17 +296,30 @@ def main():
             **config.hybrid.model_dump(),
             **generation,
         )
-        result = pipeline.invoke(
-            {
-                "user_query": args.query,
-                "mode": args.mode,
-                "top_k": args.top_k,
-                "request_id": args.request_id,
-                "conversation_id": store.create_conversation()
-                if args.new_conversation
-                else conversation_id,
-            }
-        )
+        try:
+            result = pipeline.invoke(
+                {
+                    "user_query": args.query,
+                    "mode": args.mode,
+                    "top_k": args.top_k,
+                    "request_id": trace_id,
+                    "conversation_id": store.create_conversation()
+                    if args.new_conversation
+                    else conversation_id,
+                }
+            )
+        except Exception as exc:
+            from sqlalchemy.exc import SQLAlchemyError
+
+            if isinstance(exc, SQLAlchemyError):
+                fail(
+                    "POSTGRESQL_UNAVAILABLE", "Canonical PostgreSQL is unavailable.", trace_id, True
+                )
+            raise
+        if graph_warning:
+            result["warnings"] = [*result["warnings"], graph_warning]
+            if result.get("grounded_answer"):
+                result["grounded_answer"]["limitations"].append(graph_warning)
         if args.write_grounding_request and result.get("understanding"):
             from trustmed.orchestration.grounding import build_grounding_request
 
@@ -212,6 +332,20 @@ def main():
             from trustmed.orchestration.finalization import FinalAnswer
 
             answer = result.get("grounded_answer")
+            if (
+                answer
+                and not answer["verified_claims"]
+                and any(
+                    message.startswith("Generation or verification could not complete")
+                    for message in answer["limitations"]
+                )
+            ):
+                fail(
+                    "GENERATION_UNAVAILABLE",
+                    "Grounded generation could not complete.",
+                    trace_id,
+                    True,
+                )
             if args.write_smoke_audit and answer is not None:
                 with args.write_smoke_audit.open("a", encoding="utf-8") as handle:
                     handle.write(json.dumps(smoke_audit(result), ensure_ascii=False) + "\n")
@@ -234,6 +368,39 @@ def main():
                 )
         else:
             print(PipelineState.model_validate(result).model_dump_json(indent=2, exclude_none=True))
+
+    if os.getenv("TRUSTMED_LOG_QUERY_STATUS") == "1":
+        import sys
+
+        print(
+            json.dumps(
+                {
+                    "trace_id": trace_id,
+                    "stage": "query",
+                    "status": "complete",
+                    "latency_seconds": perf_counter() - started,
+                    "retrieval_counts": result["retrieval_trace"],
+                }
+            ),
+            file=sys.stderr,
+        )
+
+
+def fail(code, message, trace_id, retryable=False):
+    import sys
+
+    print(
+        json.dumps(
+            {
+                "error_code": code,
+                "message": message,
+                "retryable": retryable,
+                "trace_id": trace_id,
+            }
+        ),
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
 
 
 if __name__ == "__main__":

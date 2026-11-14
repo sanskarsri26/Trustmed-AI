@@ -112,7 +112,7 @@ def test_discovery_generation_verification_and_audit(mock_gateway):
     final = finalize(grounding_request(), generator, generator.verify, lambda _: True)
     assert final.answer_text == "Test X measures Y. [E1]"
     assert final.trust_score.status == "CALIBRATION_PENDING"
-    assert final.trust_score.score_0_100 is None
+    assert final.trust_score.score_0_10 is None
     assert final.trust_score.claim_scores[0].calibrated_score is None
     assert calls[0] == ("GET", BASE_URL + "/models", None, 240)
     for method, url, payload, timeout in calls[1:]:
