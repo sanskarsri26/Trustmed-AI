@@ -197,3 +197,9 @@ def test_abstention_metrics():
     assert m.abstention_metrics([])["accuracy"] is None
     with pytest.raises(ValueError):
         m.abstention_metrics([(1, True)])
+
+
+def test_answer_quality():
+    result = m.answer_quality([(True, False), (False, True), (True, True)])
+    assert result["cells"]["supported_tangential"] == 1
+    assert result["supported_and_relevant_rate"] == pytest.approx(1 / 3)

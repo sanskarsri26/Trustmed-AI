@@ -331,3 +331,25 @@ def abstention_metrics(pairs):
         "accuracy": ratio(tp + tn, len(pairs)),
         "answer_coverage": ratio(tn + fn, len(pairs)),
     }
+
+
+def answer_quality(rows):
+    """Rows contain independent binary support and relevance judgments."""
+    cells = {
+        "supported_relevant": 0,
+        "supported_tangential": 0,
+        "unsupported_relevant": 0,
+        "unsupported_tangential": 0,
+    }
+    for supported, relevant in rows:
+        if type(supported) is not bool or type(relevant) is not bool:
+            raise ValueError("binary support and relevance labels required")
+        key = ("supported" if supported else "unsupported") + (
+            "_relevant" if relevant else "_tangential"
+        )
+        cells[key] += 1
+    return {
+        "n": len(rows),
+        "cells": cells,
+        "supported_and_relevant_rate": ratio(cells["supported_relevant"], len(rows)),
+    }
