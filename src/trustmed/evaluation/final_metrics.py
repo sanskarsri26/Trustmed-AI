@@ -153,3 +153,20 @@ def pool_coverage(rankings, judgments, k=5):
         "missing": sorted(expected - observed),
         "extra": sorted(observed - expected),
     }
+
+
+def matched_deltas(baseline, expanded):
+    if set(baseline) != set(expanded):
+        raise ValueError("comparisons require identical query IDs")
+    deltas = {
+        key: finite(expanded[key], low=-math.inf) - finite(baseline[key], low=-math.inf)
+        for key in sorted(baseline)
+    }
+    return {
+        "n": len(deltas),
+        "mean_delta": mean(deltas.values()) if deltas else None,
+        "wins": sum(d > 0 for d in deltas.values()),
+        "ties": sum(d == 0 for d in deltas.values()),
+        "losses": sum(d < 0 for d in deltas.values()),
+        "per_query": deltas,
+    }

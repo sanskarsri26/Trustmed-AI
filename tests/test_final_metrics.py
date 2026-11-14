@@ -94,3 +94,11 @@ def test_judgment_pool():
     result = m.pool_coverage([{"question_id": "q", "ranked": ["a", "b"]}], {("q", "a"): 2})
     assert result["coverage"] == 0.5
     assert result["missing"] == [("q", "b")]
+
+
+def test_matched_deltas():
+    result = m.matched_deltas({"a": 0.5, "b": 1}, {"b": 0.5, "a": 1})
+    assert result["mean_delta"] == 0
+    assert result["wins"] == result["losses"] == 1
+    with pytest.raises(ValueError):
+        m.matched_deltas({"a": 1}, {"b": 1})
