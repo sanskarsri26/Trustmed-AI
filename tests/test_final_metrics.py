@@ -274,3 +274,9 @@ def test_token_usage():
     )
     with pytest.raises(ValueError):
         m.token_usage([{"usage": {"total_tokens": True}}])
+
+
+def test_demo_budget():
+    result = m.demo_budget([dict(latency_ms=100), dict(latency_ms=500, error="Timeout")], 300)
+    assert result["over_budget_rate"] == result["failure_rate"] == 0.5
+    assert m.demo_budget([], 300)["failure_rate"] is None

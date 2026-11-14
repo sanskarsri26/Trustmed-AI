@@ -480,3 +480,16 @@ def token_usage(calls):
         "totals": totals,
         "usage_coverage": ratio(observed, len(calls)),
     }
+
+
+def demo_budget(rows, budget_ms):
+    budget_ms = finite(budget_ms)
+    over = sum(finite(row["latency_ms"]) > budget_ms for row in rows)
+    failed = sum(bool(row.get("error")) for row in rows)
+    return {
+        "n": len(rows),
+        "budget_ms": budget_ms,
+        "over_budget": over,
+        "over_budget_rate": ratio(over, len(rows)),
+        "failure_rate": ratio(failed, len(rows)),
+    }
