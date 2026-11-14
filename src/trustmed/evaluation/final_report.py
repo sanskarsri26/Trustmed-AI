@@ -1,7 +1,6 @@
 """Annotation-aware final report over frozen prediction records."""
 
 
-
 def validate_inputs(questions, predictions, systems):
     ids = [q["id"] for q in questions]
     if not ids or len(set(ids)) != len(ids) or not all(isinstance(i, str) and i for i in ids):
@@ -26,3 +25,17 @@ def validate_inputs(questions, predictions, systems):
             }:
                 raise ValueError("reviewer and explicit review method required")
     return keys
+
+
+def prediction_grid(questions, predictions, systems):
+    validate_inputs(questions, predictions, systems)
+    by_key = {(row["system"], row["question_id"]): row for row in predictions}
+    return [
+        {
+            **by_key.get((system, q["id"]), {"error": "MissingPrediction"}),
+            "system": system,
+            "question_id": q["id"],
+        }
+        for system in systems
+        for q in questions
+    ]
