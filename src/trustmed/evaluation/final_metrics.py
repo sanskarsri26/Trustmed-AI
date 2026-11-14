@@ -462,9 +462,10 @@ def latency_summary(values):
 def token_usage(calls):
     totals = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
     observed = 0
+    field_counts = {key: 0 for key in totals}
     for call in calls:
         usage = call.get("usage")
-        if usage is None:
+        if usage is None or not any(key in usage for key in totals):
             continue
         observed += 1
         for key in totals:
@@ -480,9 +481,11 @@ def token_usage(calls):
                 if type(value) is not int:
                     raise ValueError("token counts must be integers")
                 totals[key] += value
+                field_counts[key] += 1
     return {
         "calls": len(calls),
         "calls_with_usage": observed,
+        "calls_with_field": field_counts,
         "totals": totals,
         "usage_coverage": ratio(observed, len(calls)),
     }

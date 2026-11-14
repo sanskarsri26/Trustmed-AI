@@ -300,3 +300,10 @@ def test_citation_integrity_rejects_malformed_ids_even_when_supplied():
     )
     assert result["valid_id_rate"] == 0.25
     assert len(result["invalid_links"]) == 3
+
+
+def test_empty_and_partial_usage_do_not_claim_complete_token_measurement():
+    result = m.token_usage([{"usage": {}}, {"usage": {"total_tokens": 10}}, {}])
+    assert result["calls_with_usage"] == 1
+    assert result["calls_with_field"] == dict(prompt_tokens=0, completion_tokens=0, total_tokens=1)
+    assert result["usage_coverage"] == pytest.approx(1 / 3)
