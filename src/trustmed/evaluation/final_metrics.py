@@ -222,3 +222,15 @@ def citation_mapping(published, evidence):
         "incorrect": invalid,
         "accuracy": ratio(len(published) - len(invalid), len(published)),
     }
+
+
+def citation_support(claims, labels):
+    links = {(claim["id"], key) for claim in claims for key in claim.get("citation_ids", [])}
+    if set(labels) != links or any(type(value) is not bool for value in labels.values()):
+        raise ValueError("boolean review required for exactly the emitted citation links")
+    supported = {claim for (claim, _), value in labels.items() if value}
+    return {
+        "links": len(links),
+        "precision": ratio(sum(labels.values()), len(links)),
+        "claim_completeness": ratio(len(supported), len(claims)),
+    }

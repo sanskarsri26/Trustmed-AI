@@ -140,3 +140,11 @@ def test_citation_mapping():
     assert (
         m.citation_mapping([{**original, "passage_text": "Changed"}], [original])["accuracy"] == 0
     )
+
+
+def test_citation_support():
+    claims = [{"id": "a", "citation_ids": ["E1", "E2"]}, {"id": "b", "citation_ids": []}]
+    result = m.citation_support(claims, {("a", "E1"): True, ("a", "E2"): False})
+    assert result["precision"] == result["claim_completeness"] == 0.5
+    with pytest.raises(ValueError):
+        m.citation_support(claims, {})
