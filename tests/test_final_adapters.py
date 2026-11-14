@@ -76,3 +76,19 @@ def test_pipeline_normalization_uses_route_enum_values():
 
     result = pipeline_prediction({"specialist_plan": [AgentType.DRUG, AgentType.LAB]})
     assert result["selected_agents"] == ["drug", "lab"]
+
+
+def test_malformed_baseline_preserves_billed_usage():
+    from unittest.mock import Mock
+
+    from trustmed.evaluation.final_adapters import GenerationBaseline
+
+    generator = Mock()
+    generator.metadata = dict(model="qwen3-30b-a3b", temperature=0, max_tokens=640)
+    generator._request.return_value = (
+        {"choices": [{"finish_reason": "length"}], "usage": {"total_tokens": 123}},
+        {},
+    )
+    result = GenerationBaseline(generator)({"question": "Query?"})
+    assert result["error"] == "MalformedBaselineResponse"
+    assert result["model_calls"][0]["usage"]["total_tokens"] == 123

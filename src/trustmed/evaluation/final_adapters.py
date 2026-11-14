@@ -75,7 +75,6 @@ class GenerationBaseline:
         import json
         from time import perf_counter
 
-        from trustmed.orchestration.grounding import GenerationError
         from trustmed.orchestration.voyager import TARGET
         from trustmed.schemas.grounding import GroundedDraft
 
@@ -90,8 +89,10 @@ class GenerationBaseline:
                         }
                     )
         instructions = (
-            "Return JSON with answer, claims (claim_id, text, evidence_ids), limitations, "
-            "and relationship_unestablished (boolean). Give general medical information; "
+            "Return JSON only, no markdown, with answer, "
+            "claims (claim_id, text, evidence_ids), limitations, "
+            "and relationship_unestablished (boolean). Use at most three short factual claims. "
+            "Give general medical information; "
             "preserve uncertainty. If you cannot answer, use no claims and explain the gap. "
         )
         instructions += (
@@ -128,7 +129,17 @@ class GenerationBaseline:
                 raise ValueError("incomplete baseline output")
             draft = GroundedDraft.model_validate_json(choice["message"]["content"])
         except (KeyError, IndexError, TypeError, ValueError, AttributeError):
-            raise GenerationError("Malformed baseline response") from None
+            return {
+                "error": "MalformedBaselineResponse",
+                "evidence": evidence,
+                "model_calls": [
+                    {
+                        "operation": "baseline_generation",
+                        "usage": body.get("usage") if isinstance(body, dict) else None,
+                        "latency_seconds": perf_counter() - started,
+                    }
+                ],
+            }
         cited = {key for c in draft.claims for key in c.evidence_ids}
         return {
             "answer_text": draft.answer,
