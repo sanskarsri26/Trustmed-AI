@@ -210,7 +210,7 @@ class ClaimTrustScore(Contract):
 
 class AnswerTrustScore(Contract):
     score_0_10: float | None = Field(ge=0, le=10)
-    status: Literal["NO_FACTUAL_CLAIMS", "CALIBRATION_PENDING", "CALIBRATED"]
+    status: Literal["NO_FACTUAL_CLAIMS", "NOT_APPLICABLE", "CALIBRATION_PENDING", "CALIBRATED"]
     factual_claim_count: int
     unsupported_claim_count: int
     claim_scores: list[ClaimTrustScore]

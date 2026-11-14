@@ -2,6 +2,7 @@
 
 import re
 from time import perf_counter
+from typing import Literal
 
 from pydantic import Field, ValidationError
 
@@ -55,6 +56,12 @@ class Citation(Contract):
 
 class FinalAnswer(Contract):
     answer_text: str
+    answer_kind: Literal[
+        "ANSWER_WITH_FACTUAL_CLAIMS", "ABSTENTION_OR_EVIDENCE_GAP", "NO_FACTUAL_CLAIMS"
+    ] = "ANSWER_WITH_FACTUAL_CLAIMS"
+    answer_relevance: (
+        Literal["ANSWER_RELEVANT", "PARTIALLY_RELEVANT", "ANSWER_NOT_RELEVANT", "ABSTENTION"] | None
+    ) = None
     citations: list[Citation]
     trust_score: AnswerTrustScore
     verified_claims: list[VerifiedClaim]
@@ -183,29 +190,55 @@ def finalize(request, generator, verifier, provenance, calibration=None):
             message = str(exc) if isinstance(exc, GenerationError) else type(exc).__name__
             limitations.append(f"Generation or verification could not complete ({message}).")
 
-    passages = {row.evidence_id: row.passage for row in request.evidence}
     relationship_terms = _relationship_terms(request)
-    on_topic = {
-        row.claim.claim_id
-        for row in current
-        if all(term.search(row.claim.text) for term in relationship_terms)
-        and (
-            not request.user_asserted_relationship
-            or re.search(r"\b(?:causes?|caused|causing|causal)\b", row.claim.text, re.I)
-        )
-    }
-    if relationship_terms and not any(
-        row.state == "SUPPORTED" and row.claim.claim_id in on_topic for row in current
-    ):
-        relationship_unestablished = True
+
+    def publishable(rows):
+        return [
+            row
+            for row in rows
+            if row.state == "SUPPORTED"
+            and not UNSAFE.search(row.claim.text)
+            and all(term.search(row.claim.text) for term in relationship_terms)
+            and (
+                not request.user_asserted_relationship
+                or re.search(r"\b(?:causes?|caused|causing|causal)\b", row.claim.text, re.I)
+            )
+        ]
+
+    approved = publishable(current)
+    relationship_unestablished |= bool(relationship_terms and not approved)
+    assess = getattr(generator, "assess_answer_relevance", None)
+    relevance = "ABSTENTION" if relationship_unestablished or not approved else None
+    if approved and not relationship_unestablished and assess is not None:
+        try:
+            relevance = assess(request.query, [row.claim.text for row in approved])
+            if relevance == "ANSWER_NOT_RELEVANT" and not attempts:
+                attempts = 1
+                repaired, repaired_gap, repaired_relationship = run(
+                    (
+                        {
+                            "state": "ANSWER_NOT_RELEVANT",
+                            "reason": "Answer the precise question using direct passages.",
+                        },
+                    )
+                )
+                candidate = publishable(repaired)
+                if candidate and not repaired_relationship:
+                    relevance = assess(request.query, [row.claim.text for row in candidate])
+                    if relevance != "ANSWER_NOT_RELEVANT":
+                        archived.extend(row for row in current if row not in repaired)
+                        current, approved, evidence_gap = repaired, candidate, repaired_gap
+                        scored = score_claims(request, current, calibration)
+                else:
+                    archived.extend(repaired)
+        except (GenerationError, ValidationError, ValueError):
+            relevance = "ANSWER_NOT_RELEVANT"
+            limitations.append("Answer relevance could not be verified.")
+    relevance_gap = relevance == "ANSWER_NOT_RELEVANT"
+    passages = {row.evidence_id: row.passage for row in request.evidence}
     citations, lines, published = {}, [], []
     for row in current:
-        if (
-            relationship_unestablished
-            or row.claim.claim_id not in on_topic
-            or row.state != "SUPPORTED"
-            or UNSAFE.search(row.claim.text)
-        ):
+        if relationship_unestablished or relevance_gap or row not in approved:
             archived.append(row)
             continue
         for key in row.verified_evidence_ids:
@@ -224,7 +257,7 @@ def finalize(request, generator, verifier, provenance, calibration=None):
         lines.append(RELATIONSHIP_UNESTABLISHED)
     elif (
         not lines
-        or len(published) != len(on_topic)
+        or len(published) != len(current)
         or evidence_gap
         or (initial.unsupported_claim_count and len(current) < initial.factual_claim_count)
     ):
@@ -243,8 +276,23 @@ def finalize(request, generator, verifier, provenance, calibration=None):
                 EXPERIENCE_DISCLAIMER,
             ]
         )
+    answer_kind = "ANSWER_WITH_FACTUAL_CLAIMS"
+    if not published:
+        if (
+            relationship_unestablished
+            or relevance_gap
+            or evidence_gap
+            or not request.evidence
+            or current
+        ):
+            answer_kind = "ABSTENTION_OR_EVIDENCE_GAP"
+            scored = scored.model_copy(update={"status": "NOT_APPLICABLE", "score_0_10": None})
+        else:
+            answer_kind = "NO_FACTUAL_CLAIMS"
     return FinalAnswer(
         answer_text="\n\n".join(lines),
+        answer_kind=answer_kind,
+        answer_relevance="ABSTENTION" if not published else relevance,
         citations=list(citations.values()),
         trust_score=scored,
         verified_claims=published,
@@ -256,6 +304,7 @@ def finalize(request, generator, verifier, provenance, calibration=None):
             "model": model,
             "version": "cited-passage-v1",
             "repair_attempts": attempts,
+            "relevance_judgment": relevance,
         },
         pipeline_trace_id=request.request_id,
         pipeline_version=request.pipeline_version,

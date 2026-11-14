@@ -5,7 +5,13 @@ from trustmed.evaluation.retrieval_metrics import normalize_title
 
 
 def convert_dev_questions(questions, documents):
+    questions = list(questions)
     titles = {}
+    judged = {
+        normalize_title(title)
+        for q in questions
+        for title in (q.model_dump() if hasattr(q, "model_dump") else q)["relevant_document_titles"]
+    }
     ids = set()
     for document in documents:
         key = document.document_id
@@ -15,7 +21,7 @@ def convert_dev_questions(questions, documents):
         if not document.title:
             raise ValueError("Missing document title: " + key)
         title = normalize_title(document.title)
-        if title in titles:
+        if title in titles and title in judged:
             raise ValueError("Ambiguous document title: " + document.title)
         titles[title] = key
     converted = []

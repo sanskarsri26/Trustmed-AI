@@ -53,6 +53,12 @@ describe("TrustScore display", () => {
     expect(absent).toContain("Not provided");
     expect(absent).not.toContain("<meter");
     expect(absent).not.toContain("consumer-trust-needle");
+    const gap = renderToStaticMarkup(
+      <TrustMeter score={{ status: "NOT_APPLICABLE", score_0_10: null }} />,
+    );
+    expect(gap).toContain("Evidence TrustScore");
+    expect(gap).toContain("Not applicable");
+    expect(gap).not.toContain("<meter");
   });
   it("labels sample values as illustrative and hides premature scores", () => {
     const sample = renderToStaticMarkup(

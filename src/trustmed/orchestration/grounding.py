@@ -1,14 +1,16 @@
 """Build bounded grounding requests and call a private Sol vLLM endpoint."""
 
 import json
+import re
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import Literal, Protocol
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 import requests
 from pydantic import ValidationError
 
+from trustmed.schemas.common import Contract
 from trustmed.schemas.grounding import (
     ExperienceDraft,
     GroundedDraft,
@@ -38,6 +40,13 @@ class GroundedGenerator(Protocol):
     def generate(self, request: GroundingRequest, *, feedback=()) -> GroundedDraft: ...
 
 
+MEASUREMENT_QUESTION = re.compile(r"^what does (.+?) measure\??$", re.I)
+PURPOSE_QUESTION = re.compile(r"^what is (.+?) used for\??$", re.I)
+MEASUREMENT_CLAIM = re.compile(
+    r"\b(?:measures?|quantif\w*|averag\w*|percent(?:age)?|amount|levels?|concentration)\b", re.I
+)
+
+
 def build_grounding_request(state, *, max_items=8, max_evidence_tokens=2200, max_per_document=2):
     selected = {
         item.evidence_id for response in state.specialist_responses for item in response.evidence
@@ -50,6 +59,26 @@ def build_grounding_request(state, *, max_items=8, max_evidence_tokens=2200, max
             row.rank,
         ),
     )
+    query = getattr(state, "resolved_query", None) or state.user_query
+    focus = MEASUREMENT_QUESTION.fullmatch(query) or PURPOSE_QUESTION.fullmatch(query)
+    if focus and getattr(state, "retrieval_results", None):
+        subjects = set(re.findall(r"[a-z0-9]+", focus[1].lower())) - {"a", "an", "the", "test"}
+        subjects = {"a1c" if term == "hba1c" else term for term in subjects}
+        focused = []
+        for name in ("dense", "bm25"):
+            for row in state.retrieval_results.get(name, []):
+                if not row.evidence:
+                    continue
+                title = (row.evidence.title or "").lower().replace("hba1c", "a1c")
+                section = (row.evidence.metadata.get("section_title") or "").lower()
+                terms = set(re.findall(r"[a-z0-9]+", title))
+                if (
+                    subjects
+                    and subjects <= terms
+                    and ("measure" in section or "used for" in section)
+                ):
+                    focused.append(row)
+        candidates = [*focused[:4], *candidates]
     first, remaining = [], []
     families = set()
     for row in candidates:
@@ -58,7 +87,11 @@ def build_grounding_request(state, *, max_items=8, max_evidence_tokens=2200, max
         families.add(family)
     evidence, seen, documents = [], set(), {}
     budget = max_evidence_tokens
-    for row in [*first, *remaining]:
+    for row in [
+        *(focused[:2] if focus and getattr(state, "retrieval_results", None) else []),
+        *first,
+        *remaining,
+    ]:
         passage = row.evidence
         document = passage.document_id
         if row.chunk_id in seen or documents.get(document, 0) >= max_per_document:
@@ -91,7 +124,7 @@ def build_grounding_request(state, *, max_items=8, max_evidence_tokens=2200, max
         )
     return GroundingRequest(
         request_id=state.request_id or uuid4().hex,
-        query=getattr(state, "resolved_query", None) or state.user_query,
+        query=query,
         user_asserted_relationship=relationship,
         as_of=datetime.now(UTC).date(),
         entities=[entity.canonical_name for entity in state.understanding.resolved_entities],
@@ -124,7 +157,31 @@ def prompt_passage(item):
     return {"evidence_id": item.evidence_id, "passage": item.passage.passage_text}
 
 
+class AnswerRelevanceJudgment(Contract):
+    state: Literal["ANSWER_RELEVANT", "PARTIALLY_RELEVANT", "ANSWER_NOT_RELEVANT"]
+
+
 class QwenGrounding:
+    def assess_answer_relevance(self, query, claims):
+        if MEASUREMENT_QUESTION.fullmatch(query) and not any(
+            MEASUREMENT_CLAIM.search(claim) for claim in claims
+        ):
+            return "ANSWER_NOT_RELEVANT"
+        return self._complete(
+            "Assess whether these factual claims directly answer the question. Assume the "
+            "claims are supported; judge only responsiveness. ANSWER_RELEVANT means the "
+            "claims answer the requested purpose, measurement, symptoms, prevention, or "
+            "other information. PARTIALLY_RELEVANT means they directly answer a meaningful "
+            "part of the question but leave another part unanswered. ANSWER_NOT_RELEVANT "
+            "means they supply background or related facts without directly answering. "
+            "For a test-purpose question, symptoms of the disease alone are background. "
+            "For a measurement question, what the test is used to monitor is insufficient "
+            "unless the answer states what the test measures.",
+            {"question": query, "factual_claims": claims},
+            AnswerRelevanceJudgment,
+            max_tokens=80,
+        ).state
+
     def verify_experience(self, observation, evidence):
         return self._complete(
             "Judge only whether the observation accurately describes this individual account. "

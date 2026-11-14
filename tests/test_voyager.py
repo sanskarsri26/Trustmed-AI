@@ -106,11 +106,13 @@ def test_discovery_generation_verification_and_audit(mock_gateway):
             response({"data": [CATALOG]}),
             completion(draft()),
             completion('{"state":"SUPPORTED","rationale":"Directly stated."}'),
+            completion('{"state":"ANSWER_RELEVANT"}'),
         ]
     )
     generator = VoyagerGroundedGenerator()
     final = finalize(grounding_request(), generator, generator.verify, lambda _: True)
     assert final.answer_text == "Test X measures Y. [E1]"
+    assert final.answer_relevance == "ANSWER_RELEVANT"
     assert final.trust_score.status == "CALIBRATION_PENDING"
     assert final.trust_score.score_0_10 is None
     assert final.trust_score.claim_scores[0].calibrated_score is None
@@ -122,6 +124,10 @@ def test_discovery_generation_verification_and_audit(mock_gateway):
         assert payload["response_format"]["type"] == "json_schema"
     assert "https://example.test" not in str(calls[1][2])
     assert set(json.loads(calls[2][2]["messages"][1]["content"])) == {"claim", "evidence"}
+    assert set(json.loads(calls[3][2]["messages"][1]["content"])) == {
+        "question",
+        "factual_claims",
+    }
     assert final.model_metadata["provider"] == "ASU_VOYAGER"
     assert final.model_metadata["requests"][0]["request_id"] == "fixture-request"
     assert final.model_metadata["requests"][1]["usage"]["total_tokens"] == 30
