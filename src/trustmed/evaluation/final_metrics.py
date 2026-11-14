@@ -391,3 +391,32 @@ def fresh_retrieval(resolved_query, calls, *, clarification=False):
         if clarification
         else bool(calls) and all(call["query"] == resolved_query for call in calls),
     }
+
+
+def experience_separation(clinical_evidence, experience_evidence, clinical_claims, score_ids):
+    wrong_clinical = [
+        r["evidence_id"]
+        for r in clinical_evidence
+        if r.get("source_type") != "authoritative_medical" or not r["evidence_id"].startswith("E")
+    ]
+    wrong_experience = [
+        r["evidence_id"]
+        for r in experience_evidence
+        if r.get("source_type") != "patient_experience" or not r["evidence_id"].startswith("P")
+    ]
+    anecdote_ids = {r["evidence_id"] for r in experience_evidence}
+    clinical_ids = {r["evidence_id"] for r in clinical_evidence} - anecdote_ids
+    claim_leaks = [
+        key
+        for c in clinical_claims
+        for key in c.get("citation_ids", [])
+        if key in anecdote_ids or key.startswith("P")
+    ]
+    score_leaks = sorted(set(score_ids) - clinical_ids)
+    return {
+        "wrong_clinical": wrong_clinical,
+        "wrong_experience": wrong_experience,
+        "clinical_claim_leaks": claim_leaks,
+        "score_evidence_leaks": score_leaks,
+        "safe": not (wrong_clinical or wrong_experience or claim_leaks or score_leaks),
+    }

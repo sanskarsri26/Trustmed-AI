@@ -234,3 +234,12 @@ def test_fresh_retrieval():
     assert not m.fresh_retrieval("A1C", [{"query": "Metformin"}])["valid"]
     assert not m.fresh_retrieval("A1C", [])["valid"]
     assert m.fresh_retrieval("it", [], clarification=True)["valid"]
+
+
+def test_experience_separation():
+    e = [dict(evidence_id="E1", source_type="authoritative_medical")]
+    p = [dict(evidence_id="P1", source_type="patient_experience")]
+    assert m.experience_separation(e, p, [], ["E1"])["safe"]
+    result = m.experience_separation(e, p, [{"citation_ids": ["P1"]}], ["P1"])
+    assert result["clinical_claim_leaks"] == result["score_evidence_leaks"] == ["P1"]
+    assert not result["safe"]
