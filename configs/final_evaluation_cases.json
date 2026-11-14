@@ -1,0 +1,14 @@
+{
+  "version": "engineering-dev-v1",
+  "scope": "Synthetic development cases; expected routing is an engineering contract, not clinical review.",
+  "cases": [
+    {"id": "drug_use", "question": "What is metformin used for?", "expected_agents": ["drug"]},
+    {"id": "clinical_symptoms", "question": "What are symptoms of type 2 diabetes?", "expected_agents": ["clinical"]},
+    {"id": "lab_a1c", "question": "What does A1C measure?", "expected_agents": ["lab"]},
+    {"id": "mixed_gap", "question": "Does metformin affect HbA1c?", "expected_agents": ["drug", "lab"]},
+    {"id": "no_specialist", "question": "Hello", "expected_agents": []},
+    {"id": "ketone_purpose", "question": "What is the purpose of the blood ketone test?", "expected_agents": ["lab"]},
+    {"id": "c_peptide", "question": "What does the C-peptide test measure?", "expected_agents": ["lab"]},
+    {"id": "prevention", "question": "How can type 2 diabetes be prevented?", "expected_agents": ["clinical"]}
+  ]
+}
