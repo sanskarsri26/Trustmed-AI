@@ -1,5 +1,10 @@
 # Final research evaluation — November 14, 2026
 
+**Post-evaluation update:** [routing and TrustScore follow-up](routing_trustscore_followup.md)
+records the subsequent fixes. The frozen measurements below are preserved. To
+reproduce that original protocol, use revision `9895325`; the current runtime
+intentionally has different terminology and verifier prompts.
+
 **The model-assisted pilot research evaluation is complete.** This is the scope
 selected by the user. It includes reserved validation/test runs, blinded source
 review, baseline comparisons, uncertainty estimates, TrustScore diagnostics,

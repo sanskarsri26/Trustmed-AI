@@ -1,0 +1,867 @@
+{
+  "scope": "Post-fix regression and controlled candidate challenge; original held-out results remain archived.",
+  "routing": {
+    "consumed_regression": {
+      "n": 6,
+      "accuracy": 1.0,
+      "per_query": [
+        {
+          "id": "validation-001",
+          "expected": [
+            "lab"
+          ],
+          "actual": [
+            "lab"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "validation-002",
+          "expected": [
+            "clinical"
+          ],
+          "actual": [
+            "clinical"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "validation-003",
+          "expected": [
+            "drug"
+          ],
+          "actual": [
+            "drug"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "test-001",
+          "expected": [
+            "lab"
+          ],
+          "actual": [
+            "lab"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "test-002",
+          "expected": [
+            "clinical"
+          ],
+          "actual": [
+            "clinical"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "test-003",
+          "expected": [
+            "drug"
+          ],
+          "actual": [
+            "drug"
+          ],
+          "correct": 1.0
+        }
+      ],
+      "strata": {
+        "clinical": {
+          "n": 2,
+          "accuracy": 1.0
+        },
+        "drug": {
+          "n": 2,
+          "accuracy": 1.0
+        },
+        "lab": {
+          "n": 2,
+          "accuracy": 1.0
+        }
+      },
+      "confusion": {
+        "clinical": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "tn": 4
+        },
+        "drug": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "tn": 4
+        },
+        "lab": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "tn": 4
+        }
+      }
+    },
+    "followup": {
+      "n": 22,
+      "accuracy": 1.0,
+      "per_query": [
+        {
+          "id": "probe01",
+          "expected": [
+            "lab"
+          ],
+          "actual": [
+            "lab"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe02",
+          "expected": [
+            "lab"
+          ],
+          "actual": [
+            "lab"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe03",
+          "expected": [
+            "lab"
+          ],
+          "actual": [
+            "lab"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe04",
+          "expected": [
+            "lab"
+          ],
+          "actual": [
+            "lab"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe05",
+          "expected": [
+            "lab"
+          ],
+          "actual": [
+            "lab"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe06",
+          "expected": [
+            "lab"
+          ],
+          "actual": [
+            "lab"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe07",
+          "expected": [
+            "drug"
+          ],
+          "actual": [
+            "drug"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe08",
+          "expected": [
+            "drug"
+          ],
+          "actual": [
+            "drug"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe09",
+          "expected": [
+            "drug"
+          ],
+          "actual": [
+            "drug"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe10",
+          "expected": [
+            "clinical"
+          ],
+          "actual": [
+            "clinical"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe11",
+          "expected": [
+            "clinical"
+          ],
+          "actual": [
+            "clinical"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe12",
+          "expected": [
+            "clinical"
+          ],
+          "actual": [
+            "clinical"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe13",
+          "expected": [
+            "drug",
+            "lab"
+          ],
+          "actual": [
+            "drug",
+            "lab"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe14",
+          "expected": [
+            "clinical",
+            "lab"
+          ],
+          "actual": [
+            "clinical",
+            "lab"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe15",
+          "expected": [
+            "drug",
+            "clinical"
+          ],
+          "actual": [
+            "drug",
+            "clinical"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe16",
+          "expected": [
+            "drug",
+            "clinical",
+            "lab"
+          ],
+          "actual": [
+            "drug",
+            "clinical",
+            "lab"
+          ],
+          "correct": 1.0
+        },
+        {
+          "id": "probe17",
+          "expected": [],
+          "actual": [],
+          "correct": 1.0
+        },
+        {
+          "id": "probe18",
+          "expected": [],
+          "actual": [],
+          "correct": 1.0
+        },
+        {
+          "id": "probe19",
+          "expected": [],
+          "actual": [],
+          "correct": 1.0
+        },
+        {
+          "id": "probe20",
+          "expected": [],
+          "actual": [],
+          "correct": 1.0
+        },
+        {
+          "id": "probe21",
+          "expected": [],
+          "actual": [],
+          "correct": 1.0
+        },
+        {
+          "id": "probe22",
+          "expected": [],
+          "actual": [],
+          "correct": 1.0
+        }
+      ],
+      "strata": {
+        "clinical": {
+          "n": 3,
+          "accuracy": 1.0
+        },
+        "drug": {
+          "n": 3,
+          "accuracy": 1.0
+        },
+        "lab": {
+          "n": 6,
+          "accuracy": 1.0
+        },
+        "mixed": {
+          "n": 4,
+          "accuracy": 1.0
+        },
+        "none": {
+          "n": 6,
+          "accuracy": 1.0
+        }
+      },
+      "confusion": {
+        "clinical": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 0,
+          "tn": 16
+        },
+        "drug": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 0,
+          "tn": 16
+        },
+        "lab": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 0,
+          "tn": 13
+        }
+      }
+    }
+  },
+  "routing_live": {
+    "coverage": {
+      "expected": 6,
+      "present": 6,
+      "successful": 6
+    },
+    "failures": {
+      "n": 6,
+      "failed": 0,
+      "counts": {},
+      "failure_rate": 0.0
+    },
+    "observed": {
+      "citation_ids.links": {
+        "n": 6,
+        "mean": 1.3333333333333333
+      },
+      "citation_ids.valid_id_rate": {
+        "n": 3,
+        "mean": 1.0
+      },
+      "citation_mapping.accuracy": {
+        "n": 3,
+        "mean": 1.0
+      },
+      "citation_mapping.n": {
+        "n": 6,
+        "mean": 0.8333333333333334
+      },
+      "duplicates.chunk_id.duplicate_slots": {
+        "n": 6,
+        "mean": 0.0
+      },
+      "duplicates.chunk_id.known": {
+        "n": 6,
+        "mean": 1.8333333333333333
+      },
+      "duplicates.chunk_id.rate": {
+        "n": 6,
+        "mean": 0.0
+      },
+      "duplicates.document_id.duplicate_slots": {
+        "n": 6,
+        "mean": 0.16666666666666666
+      },
+      "duplicates.document_id.known": {
+        "n": 6,
+        "mean": 1.8333333333333333
+      },
+      "duplicates.document_id.rate": {
+        "n": 6,
+        "mean": 0.05555555555555555
+      },
+      "experience_separation.safe": {
+        "n": 6,
+        "mean": 1.0
+      },
+      "failure": {
+        "n": 6,
+        "mean": 0.0
+      },
+      "overlap.high_overlap_pairs": {
+        "n": 6,
+        "mean": 0.0
+      },
+      "overlap.high_overlap_rate": {
+        "n": 4,
+        "mean": 0.0
+      },
+      "overlap.pairs": {
+        "n": 6,
+        "mean": 1.0
+      },
+      "score_contract.misleading_score": {
+        "n": 6,
+        "mean": 0.0
+      },
+      "score_contract.valid": {
+        "n": 6,
+        "mean": 1.0
+      },
+      "source_balance.counts.CDC": {
+        "n": 2,
+        "mean": 1.0
+      },
+      "source_balance.counts.DailyMed": {
+        "n": 2,
+        "mean": 1.0
+      },
+      "source_balance.counts.MedlinePlus": {
+        "n": 4,
+        "mean": 1.75
+      },
+      "source_balance.dominant_share": {
+        "n": 6,
+        "mean": 0.8611111111111112
+      },
+      "source_balance.hhi": {
+        "n": 6,
+        "mean": 0.8425925925925926
+      },
+      "source_balance.shares.CDC": {
+        "n": 2,
+        "mean": 0.41666666666666663
+      },
+      "source_balance.shares.DailyMed": {
+        "n": 2,
+        "mean": 1.0
+      },
+      "source_balance.shares.MedlinePlus": {
+        "n": 4,
+        "mean": 0.7916666666666666
+      }
+    },
+    "reviewed_diagnostics": {
+      "unreviewed": {
+        "support_calibration": {
+          "n": 0,
+          "positive": 0,
+          "brier": null,
+          "ece": null,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 2.0,
+              "n": 0,
+              "mean_score_0_10": null,
+              "reviewed_support": null
+            },
+            {
+              "lower": 2.0,
+              "upper": 4.0,
+              "n": 0,
+              "mean_score_0_10": null,
+              "reviewed_support": null
+            },
+            {
+              "lower": 4.0,
+              "upper": 6.0,
+              "n": 0,
+              "mean_score_0_10": null,
+              "reviewed_support": null
+            },
+            {
+              "lower": 6.0,
+              "upper": 8.0,
+              "n": 0,
+              "mean_score_0_10": null,
+              "reviewed_support": null
+            },
+            {
+              "lower": 8.0,
+              "upper": 10.0,
+              "n": 0,
+              "mean_score_0_10": null,
+              "reviewed_support": null
+            }
+          ]
+        },
+        "answer_score_ordering": {
+          "comparable_pairs": 0,
+          "concordance": null
+        },
+        "abstention": {
+          "n": 0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "accuracy": null,
+          "answer_coverage": null
+        },
+        "routing_confusion": {
+          "clinical": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "tn": 4
+          },
+          "drug": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "tn": 4
+          },
+          "lab": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "tn": 4
+          }
+        },
+        "routing_by_kind": {
+          "clinical": {
+            "n": 2,
+            "accuracy": 1.0
+          },
+          "drug": {
+            "n": 2,
+            "accuracy": 1.0
+          },
+          "lab": {
+            "n": 2,
+            "accuracy": 1.0
+          }
+        },
+        "memory": {}
+      }
+    },
+    "reviewed_by_method": {
+      "unreviewed": {
+        "routing_exact": {
+          "n": 6,
+          "mean": 1.0
+        },
+        "routing_prf.f1": {
+          "n": 6,
+          "mean": 1.0
+        },
+        "routing_prf.precision": {
+          "n": 6,
+          "mean": 1.0
+        },
+        "routing_prf.recall": {
+          "n": 6,
+          "mean": 1.0
+        }
+      }
+    },
+    "latency": {
+      "n": 6,
+      "mean_ms": 9515.912590334969,
+      "p50_ms": 7804.906540957745,
+      "p95_ms": 16763.835625024512,
+      "p99_ms": 16763.835625024512,
+      "max_ms": 16763.835625024512
+    },
+    "tokens": {
+      "calls": 31,
+      "calls_with_usage": 31,
+      "calls_with_field": {
+        "prompt_tokens": 31,
+        "completion_tokens": 31,
+        "total_tokens": 31
+      },
+      "totals": {
+        "prompt_tokens": 15711,
+        "completion_tokens": 3243,
+        "total_tokens": 18954
+      },
+      "usage_coverage": 1.0
+    }
+  },
+  "trustscore_before": {
+    "scope": "Baseline on the frozen adjudicated labels used for the post-fix comparison",
+    "ordering": {
+      "comparable_pairs": 121,
+      "concordance": 0.9090909090909091
+    },
+    "calibration": {
+      "n": 22,
+      "positive": 11.0,
+      "brier": 0.32727436004455096,
+      "ece": 0.32413097212469744,
+      "bins": [
+        {
+          "lower": 0.0,
+          "upper": 2.0,
+          "n": 0,
+          "mean_score_0_10": null,
+          "reviewed_support": null
+        },
+        {
+          "lower": 2.0,
+          "upper": 4.0,
+          "n": 0,
+          "mean_score_0_10": null,
+          "reviewed_support": null
+        },
+        {
+          "lower": 4.0,
+          "upper": 6.0,
+          "n": 0,
+          "mean_score_0_10": null,
+          "reviewed_support": null
+        },
+        {
+          "lower": 6.0,
+          "upper": 8.0,
+          "n": 9,
+          "mean_score_0_10": 7.822128283750969,
+          "reviewed_support": 0.0
+        },
+        {
+          "lower": 8.0,
+          "upper": 10.0,
+          "n": 13,
+          "mean_score_0_10": 8.391564668178868,
+          "reviewed_support": 0.8461538461538461
+        }
+      ]
+    }
+  },
+  "trustscore_after": {
+    "ordering_ci95_by_source_group": [
+      1.0,
+      1.0
+    ],
+    "label_source_sha256": "fd11d86ca70afffe80f21da6ef587fb77684e4bce67754f528c650ce30aaa1e5",
+    "runtime_inputs": {
+      "src/trustmed/orchestration/grounding.py": "b05f44154af6804a3f0aa36de72227394b513564d9287b1c13a687046beb754b",
+      "src/trustmed/verification/grounded.py": "55317a35e13fe0a5a1261b02deffb38e5975887c8e1d94aa046ab17d22606ca6",
+      "src/trustmed/trustscore/scoring.py": "177244fe91a302fd651a4206ab7484d035d2291d520f3bb48d16b5e9b11e4bb2"
+    },
+    "scope": "Synthetic diagnostic using consumed source cases; not a fresh natural-generation test. No calibration fitting.",
+    "candidates": 22,
+    "positive": 11,
+    "negative": 11,
+    "source_question_groups": 8,
+    "score_ordering": {
+      "comparable_pairs": 121,
+      "concordance": 1.0
+    },
+    "calibration": {
+      "n": 22,
+      "positive": 11.0,
+      "brier": 0.3188671913237109,
+      "ece": 0.47153642394711676,
+      "bins": [
+        {
+          "lower": 0.0,
+          "upper": 2.0,
+          "n": 0,
+          "mean_score_0_10": null,
+          "reviewed_support": null
+        },
+        {
+          "lower": 2.0,
+          "upper": 4.0,
+          "n": 0,
+          "mean_score_0_10": null,
+          "reviewed_support": null
+        },
+        {
+          "lower": 4.0,
+          "upper": 6.0,
+          "n": 0,
+          "mean_score_0_10": null,
+          "reviewed_support": null
+        },
+        {
+          "lower": 6.0,
+          "upper": 8.0,
+          "n": 11,
+          "mean_score_0_10": 7.822128283750969,
+          "reviewed_support": 0.0
+        },
+        {
+          "lower": 8.0,
+          "upper": 10.0,
+          "n": 11,
+          "mean_score_0_10": 8.391399804808632,
+          "reviewed_support": 1.0
+        }
+      ]
+    },
+    "score_range_supported": [
+      8.358083349682275,
+      8.415071752776221
+    ],
+    "score_range_unsupported": [
+      7.822128283750969,
+      7.822128283750969
+    ],
+    "verifier_states": {
+      "SUPPORTED": 11,
+      "CONTRADICTED": 11
+    },
+    "construction_review_agreement": 1.0,
+    "challenge_sha256": "540d0f27a86a25cfba1f5d7b27e092db6c0a85572ea15e7d296738018bc4bb59",
+    "calibration_sha256": "fbeedf8d40cc3f93e4bae991a09006d23ed331ae9bdb91fd21ac27fbe096a25c",
+    "verifier_usage": {
+      "calls": 23,
+      "calls_with_usage": 23,
+      "calls_with_field": {
+        "prompt_tokens": 23,
+        "completion_tokens": 23,
+        "total_tokens": 23
+      },
+      "totals": {
+        "prompt_tokens": 11262,
+        "completion_tokens": 1134,
+        "total_tokens": 12396
+      },
+      "usage_coverage": 1.0
+    },
+    "review_usage": {
+      "calls": 0,
+      "calls_with_usage": 0,
+      "calls_with_field": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "totals": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "usage_coverage": null
+    },
+    "limits": [
+      "AUROC equals pairwise concordance for binary support labels; ties receive half credit.",
+      "Logical negation is a synthetic contrast, not a representative natural failure distribution.",
+      "Verifier and separate-call reviewer share a model family; no human or independent-model judgment claimed.",
+      "Candidates are measured before filtering. None of these challenge answers is published.",
+      "Frozen calibration is evaluated, never fitted on challenge labels."
+    ]
+  },
+  "publication_safety": [
+    {
+      "id": "62e855558e04ea1ca1377c79",
+      "published_claims": 0,
+      "displayed_score": null,
+      "answer_kind": "ABSTENTION_OR_EVIDENCE_GAP",
+      "withheld_states": [
+        "CONTRADICTED"
+      ]
+    },
+    {
+      "id": "70098a70a76abbbba7d79886",
+      "published_claims": 0,
+      "displayed_score": null,
+      "answer_kind": "ABSTENTION_OR_EVIDENCE_GAP",
+      "withheld_states": [
+        "CONTRADICTED"
+      ]
+    }
+  ],
+  "publication_safety_usage": {
+    "62e855558e04ea1ca1377c79": [
+      {
+        "operation": "verification",
+        "response_model": "qwen3-30b-a3b-instruct-2507",
+        "request_id": "chatcmpl-77215ab7-1e32-4085-8f46-e521c385d17f",
+        "reasoning_effort_served": "none",
+        "max_tokens": 192,
+        "usage": {
+          "prompt_tokens": 615,
+          "completion_tokens": 49,
+          "total_tokens": 664
+        },
+        "latency_seconds": 1.0835592910298146
+      },
+      {
+        "operation": "verification",
+        "response_model": "qwen3-30b-a3b-instruct-2507",
+        "request_id": "chatcmpl-0ac389a7-da01-4b1e-9261-96b73a5940c8",
+        "reasoning_effort_served": "none",
+        "max_tokens": 192,
+        "usage": {
+          "prompt_tokens": 615,
+          "completion_tokens": 49,
+          "total_tokens": 664
+        },
+        "latency_seconds": 1.231135791982524
+      }
+    ],
+    "70098a70a76abbbba7d79886": [
+      {
+        "operation": "verification",
+        "response_model": "qwen3-30b-a3b-instruct-2507",
+        "request_id": "chatcmpl-e38d1409-b798-4d26-9372-e1cd7a802319",
+        "reasoning_effort_served": "none",
+        "max_tokens": 192,
+        "usage": {
+          "prompt_tokens": 572,
+          "completion_tokens": 62,
+          "total_tokens": 634
+        },
+        "latency_seconds": 1.384874708019197
+      },
+      {
+        "operation": "verification",
+        "response_model": "qwen3-30b-a3b-instruct-2507",
+        "request_id": "chatcmpl-386e632f-b554-43b8-97bd-ea5cb79f0958",
+        "reasoning_effort_served": "none",
+        "max_tokens": 192,
+        "usage": {
+          "prompt_tokens": 572,
+          "completion_tokens": 62,
+          "total_tokens": 634
+        },
+        "latency_seconds": 1.1519987500505522
+      }
+    ]
+  },
+  "c_peptide_live": {
+    "specialists": [
+      "lab"
+    ],
+    "answer_kind": "ANSWER_WITH_FACTUAL_CLAIMS",
+    "claims": 3,
+    "score": 8.358083349682275
+  }
+}

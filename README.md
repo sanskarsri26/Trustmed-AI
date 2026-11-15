@@ -522,3 +522,7 @@ The [final model-assisted research evaluation](docs/final_research_evaluation.md
 now includes the reserved validation/test pilot, blinded source judgments,
 paired intervals and calibration diagnostics. Its [metric export](docs/research/final_metrics_2026_11_14.json)
 preserves both the positive support findings and the routing/coverage limitations.
+
+The [routing and TrustScore follow-up](docs/routing_trustscore_followup.md) records
+the repaired specialist coverage and a balanced candidate-stage discrimination
+challenge, with the original research results preserved.
