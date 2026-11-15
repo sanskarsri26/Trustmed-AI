@@ -1,75 +1,194 @@
-version: diabetes-demo-v2
+# Exact local concepts; bare insulin remains ambiguous and excluded.
+version: diabetes-demo-v3
 external_lookup_exclusions:
-  - insulin  # The bare term may refer to the hormone or a medication.
+- insulin
 concepts:
-  - type: TreatmentOrIntervention
-    aliases: [metformin]
-    system: RxNorm
-    id: "6809"
-    concept_release: diabetes-demo-v1
-    name: Metformin
-    source_url: https://pubchem.ncbi.nlm.nih.gov/compound/Metformin
-  - type: MedicalCondition
-    aliases: [type 2 diabetes]
-    system: MeSH
-    id: D003924
-    concept_release: diabetes-demo-v1
-    name: Diabetes Mellitus, Type 2
-    source_url: https://meshb.nlm.nih.gov/record/ui?ui=D003924
-  - type: LaboratoryTest
-    aliases: [A1C, HbA1c]
-    system: TrustMedAI
-    id: hba1c-test
-    concept_release: diabetes-demo-v1
-    name: HbA1c test
-    source_url: https://loinc.org/4548-4
-    source_note: LOINC reference only. Generic mentions lack measurement details for code assignment.
-  - type: MedicalCondition
-    aliases: [type 1 diabetes]
-    system: TrustMedAI
-    id: type-1-diabetes
-    name: Type 1 diabetes
-    source_url: https://medlineplus.gov/diabetestype1.html
-    source_note: Local exact alias.
-  - type: MedicalCondition
-    aliases: [chronic kidney disease]
-    system: TrustMedAI
-    id: chronic-kidney-disease
-    name: Chronic kidney disease
-    source_url: https://medlineplus.gov/chronickidneydisease.html
-    source_note: Local exact alias. Generic kidney disease is excluded.
-  - type: ClinicalFinding
-    aliases: [fatigue]
-    system: TrustMedAI
-    id: fatigue
-    name: Fatigue
-    source_url: https://medlineplus.gov/fatigue.html
-    source_note: Local exact alias. The mention does not establish a cause.
-  - type: ClinicalFinding
-    aliases: [excessive thirst]
-    system: TrustMedAI
-    id: excessive-thirst
-    name: Excessive thirst
-    source_url: https://medlineplus.gov/ency/article/003085.htm
-    source_note: Local exact alias.
-  - type: ClinicalFinding
-    aliases: [frequent urination]
-    system: TrustMedAI
-    id: frequent-urination
-    name: Frequent urination
-    source_url: https://medlineplus.gov/ency/article/003140.htm
-    source_note: Local exact alias.
-  - type: LaboratoryTest
-    aliases: [blood glucose test]
-    system: TrustMedAI
-    id: blood-glucose-test
-    name: Blood glucose test
-    source_url: https://medlineplus.gov/lab-tests/blood-glucose-test/
-    source_note: Generic local lab concept without a specimen or protocol code.
-  - type: LaboratoryTest
-    aliases: [BUN]
-    system: TrustMedAI
-    id: blood-urea-nitrogen-test
-    name: Blood urea nitrogen test
-    source_url: https://medlineplus.gov/lab-tests/bun-blood-urea-nitrogen/
-    source_note: Local alias in the lab lexicon.
+- type: TreatmentOrIntervention
+  aliases:
+  - metformin
+  system: RxNorm
+  id: '6809'
+  concept_release: diabetes-demo-v1
+  name: Metformin
+  source_url: https://pubchem.ncbi.nlm.nih.gov/compound/Metformin
+- type: MedicalCondition
+  aliases:
+  - type 2 diabetes
+  system: MeSH
+  id: D003924
+  concept_release: diabetes-demo-v1
+  name: Diabetes Mellitus, Type 2
+  source_url: https://meshb.nlm.nih.gov/record/ui?ui=D003924
+- type: LaboratoryTest
+  aliases:
+  - A1C
+  - HbA1c
+  system: TrustMedAI
+  id: hba1c-test
+  concept_release: diabetes-demo-v1
+  name: HbA1c test
+  source_url: https://loinc.org/4548-4
+  source_note: LOINC reference only. Generic mentions lack measurement details for code assignment.
+- type: MedicalCondition
+  aliases:
+  - type 1 diabetes
+  system: TrustMedAI
+  id: type-1-diabetes
+  name: Type 1 diabetes
+  source_url: https://medlineplus.gov/diabetestype1.html
+  source_note: Local exact alias.
+  concept_release: diabetes-demo-v2
+- type: MedicalCondition
+  aliases:
+  - chronic kidney disease
+  system: TrustMedAI
+  id: chronic-kidney-disease
+  name: Chronic kidney disease
+  source_url: https://medlineplus.gov/chronickidneydisease.html
+  source_note: Local exact alias. Generic kidney disease is excluded.
+  concept_release: diabetes-demo-v2
+- type: ClinicalFinding
+  aliases:
+  - fatigue
+  system: TrustMedAI
+  id: fatigue
+  name: Fatigue
+  source_url: https://medlineplus.gov/fatigue.html
+  source_note: Local exact alias. The mention does not establish a cause.
+  concept_release: diabetes-demo-v2
+- type: ClinicalFinding
+  aliases:
+  - excessive thirst
+  system: TrustMedAI
+  id: excessive-thirst
+  name: Excessive thirst
+  source_url: https://medlineplus.gov/ency/article/003085.htm
+  source_note: Local exact alias.
+  concept_release: diabetes-demo-v2
+- type: ClinicalFinding
+  aliases:
+  - frequent urination
+  system: TrustMedAI
+  id: frequent-urination
+  name: Frequent urination
+  source_url: https://medlineplus.gov/ency/article/003140.htm
+  source_note: Local exact alias.
+  concept_release: diabetes-demo-v2
+- type: LaboratoryTest
+  aliases:
+  - blood glucose test
+  system: TrustMedAI
+  id: blood-glucose-test
+  name: Blood glucose test
+  source_url: https://medlineplus.gov/lab-tests/blood-glucose-test/
+  source_note: Generic local lab concept without a specimen or protocol code.
+  concept_release: diabetes-demo-v2
+- type: LaboratoryTest
+  aliases:
+  - BUN
+  system: TrustMedAI
+  id: blood-urea-nitrogen-test
+  name: Blood urea nitrogen test
+  source_url: https://medlineplus.gov/lab-tests/bun-blood-urea-nitrogen/
+  source_note: Local alias in the lab lexicon.
+  concept_release: diabetes-demo-v2
+- type: TreatmentOrIntervention
+  aliases:
+  - insulin glargine
+  - glargine
+  - Lantus
+  system: TrustMedAI
+  id: insulin-glargine
+  name: Insulin glargine
+  source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d5e07a0c-7e14-4756-9152-9fea485d654a
+  source_note: Local routing concept grounded in the bundled source; no external terminology code
+    asserted.
+- type: TreatmentOrIntervention
+  aliases:
+  - glipizide
+  system: TrustMedAI
+  id: glipizide
+  name: Glipizide
+  source_url: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ac018f64-fd9d-4b3c-b0ac-ca305b8df635
+  source_note: Local routing concept grounded in the bundled source; no external terminology code
+    asserted.
+- type: MedicalCondition
+  aliases:
+  - prediabetes
+  - pre-diabetes
+  system: TrustMedAI
+  id: prediabetes
+  name: Prediabetes
+  source_url: https://medlineplus.gov/prediabetes.html
+  source_note: Local routing concept grounded in the bundled source; no external terminology code
+    asserted.
+- type: MedicalCondition
+  aliases:
+  - hypoglycemia
+  - hypoglycaemia
+  - low blood sugar
+  - low blood glucose
+  system: TrustMedAI
+  id: hypoglycemia
+  name: Hypoglycemia
+  source_url: https://www.cdc.gov/diabetes/about/low-blood-sugar-hypoglycemia.html
+  source_note: Local routing concept grounded in the bundled source; no external terminology code
+    asserted.
+- type: LaboratoryTest
+  aliases:
+  - fasting plasma glucose
+  - fasting blood glucose
+  - FPG
+  system: TrustMedAI
+  id: fasting-glucose-test
+  name: Fasting plasma glucose test
+  source_url: https://medlineplus.gov/lab-tests/diabetes-tests/
+  source_note: Local routing concept grounded in the bundled source; no external terminology code
+    asserted.
+- type: LaboratoryTest
+  aliases:
+  - oral glucose tolerance
+  - OGTT
+  system: TrustMedAI
+  id: oral-glucose-tolerance-test
+  name: Oral glucose tolerance test
+  source_url: https://medlineplus.gov/lab-tests/diabetes-tests/
+  source_note: Local routing concept grounded in the bundled source; no external terminology code
+    asserted.
+- type: LaboratoryTest
+  aliases:
+  - urine albumin
+  - urinary albumin
+  - albumin to creatinine
+  - albumin-to-creatinine
+  - albumin/creatinine
+  - microalbumin creatinine ratio
+  - UACR
+  system: TrustMedAI
+  id: urine-albumin-creatinine-testing
+  name: Urine albumin and creatinine testing
+  source_url: https://medlineplus.gov/lab-tests/microalbumin-creatinine-ratio/
+  source_note: Local routing concept grounded in the bundled source; no external terminology code
+    asserted.
+- type: LaboratoryTest
+  aliases:
+  - blood ketone
+  - blood ketones
+  - ketones in blood
+  system: TrustMedAI
+  id: blood-ketone-test
+  name: Blood ketone test
+  source_url: https://medlineplus.gov/lab-tests/ketones-in-blood/
+  source_note: Local routing concept grounded in the bundled source; no external terminology code
+    asserted.
+- type: LaboratoryTest
+  aliases:
+  - C-peptide
+  - C peptide
+  - C‑peptide
+  system: TrustMedAI
+  id: c-peptide-test
+  name: C-peptide test
+  source_url: https://medlineplus.gov/lab-tests/c-peptide-test/
+  source_note: Local routing concept grounded in the bundled source; no external terminology code
+    asserted.

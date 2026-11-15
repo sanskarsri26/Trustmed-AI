@@ -1,0 +1,28 @@
+{
+  "version": "routing-followup-v1",
+  "scope": "Post-fix probes covering the expanded vocabulary and controls; not an untouched held-out clinical test.",
+  "cases": [
+    {"id":"probe01","question":"Explain what OGTT testing involves","expected_agents":["lab"]},
+    {"id":"probe02","question":"What is a fasting blood glucose test?","expected_agents":["lab"]},
+    {"id":"probe03","question":"Why request UACR?","expected_agents":["lab"]},
+    {"id":"probe04","question":"How is urinary albumin checked?","expected_agents":["lab"]},
+    {"id":"probe05","question":"What can C peptide testing show?","expected_agents":["lab"]},
+    {"id":"probe06","question":"What does checking ketones in blood involve?","expected_agents":["lab"]},
+    {"id":"probe07","question":"Which precautions appear in the Lantus label?","expected_agents":["drug"]},
+    {"id":"probe08","question":"Tell me about glargine medication","expected_agents":["drug"]},
+    {"id":"probe09","question":"Explain glipizide side effects","expected_agents":["drug"]},
+    {"id":"probe10","question":"How is pre-diabetes discussed in prevention?","expected_agents":["clinical"]},
+    {"id":"probe11","question":"What are symptoms of hypoglycaemia?","expected_agents":["clinical"]},
+    {"id":"probe12","question":"What can low blood glucose feel like?","expected_agents":["clinical"]},
+    {"id":"probe13","question":"Compare metformin information and FPG testing","expected_agents":["drug","lab"]},
+    {"id":"probe14","question":"Discuss blood ketones in prediabetes","expected_agents":["clinical","lab"]},
+    {"id":"probe15","question":"Discuss insulin glargine and hypoglycemia","expected_agents":["drug","clinical"]},
+    {"id":"probe16","question":"Compare glipizide, prediabetes and UACR","expected_agents":["drug","clinical","lab"]},
+    {"id":"probe17","question":"Hello there","expected_agents":[]},
+    {"id":"probe18","question":"insulin","expected_agents":[]},
+    {"id":"probe19","question":"Tell me about insulation","expected_agents":[]},
+    {"id":"probe20","question":"What does it mean?","expected_agents":[]},
+    {"id":"probe21","question":"medication","expected_agents":[]},
+    {"id":"probe22","question":"My peptide necklace","expected_agents":[]}
+  ]
+}

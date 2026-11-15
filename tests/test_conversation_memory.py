@@ -21,7 +21,7 @@ TERMS = CuratedTerminology(
     [
         ("What is metformin?", "What are its side effects?", "Metformin", "MEMORY"),
         ("What does A1C measure?", "How often is that test used?", "HbA1c", "MEMORY"),
-        ("Actually I meant glipizide.", "What is it used for?", "glipizide", "MEMORY"),
+        ("Actually I meant glipizide.", "What is it used for?", "Glipizide", "MEMORY"),
         (
             "Compare metformin and insulin.",
             "What are its side effects?",

@@ -81,7 +81,15 @@ def understand(query, terminology):
         intents.update(intent for intent, _ in cues)
     labels = [intent for intent in AGENTS if intent in intents]
     warnings = []
-    if resolve_aliases(query, (("insulin", ("insulin",)),)):
+    insulin_aliases = [
+        alias
+        for (kind, alias) in terminology.concepts
+        if kind == EntityType.TREATMENT_OR_INTERVENTION and alias.startswith("insulin ")
+    ]
+    insulin_mentions = resolve_aliases(
+        query, (("bare", ("insulin",)), ("qualified", insulin_aliases))
+    )
+    if "bare" in insulin_mentions:
         warnings.append("Bare insulin has no curated concept match.")
     return QueryUnderstanding(
         raw_query=query,
