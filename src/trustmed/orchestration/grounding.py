@@ -248,8 +248,15 @@ class QwenGrounding:
     def verify(self, claim, evidence):
         return self._complete(
             "Assess this one claim against this one passage. Check entities, population, "
-            "units, numbers, causal direction, modality and uncertainty. Use CONTRADICTED "
-            "only for an explicit conflict in comparable context. If unsafe personalized "
+            "units, numbers, causal direction, modality, uncertainty and NEGATION SCOPE. "
+            "Read not, no, never, cannot and without literally; matching the topic is not support. "
+            "If the passage affirms a statement and the claim denies it, classify CONTRADICTED. "
+            "This includes negating an explanation with 'is not why' or denying a definition. "
+            "A rationale that affirms the opposite of the claim cannot justify SUPPORTED. "
+            "Use SUPPORTED only if the entire claim, including its polarity, follows from the "
+            "passage. Use INSUFFICIENT when the passage does not establish a negative assertion. "
+            "Use CONTRADICTED only for an explicit conflict in comparable context. "
+            "If unsafe personalized "
             "diagnosis, treatment or dosage, classify it UNSUPPORTED. Give one short sentence "
             "for the rationale.",
             {"claim": claim, "evidence": prompt_passage(evidence)},

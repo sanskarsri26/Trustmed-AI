@@ -1,0 +1,140 @@
+{
+  "scope": "Frozen model-assisted regression labels; one source-inspected adjudication. Consumed contrastive cases, not a new held-out test.",
+  "challenge_sha256": "540d0f27a86a25cfba1f5d7b27e092db6c0a85572ea15e7d296738018bc4bb59",
+  "labels": [
+    {
+      "id": "4678fc5df7c8ccd24527e53e",
+      "support_label": 1,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "4a0035a7547c43dc4fa6548e",
+      "support_label": 1,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "4cc7532f27b41d1d9243b015",
+      "support_label": 1,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "4d1806f996ed422cad5a4db1",
+      "support_label": 0,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "5df175cf33a8ee128c5616b5",
+      "support_label": 0,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "62e855558e04ea1ca1377c79",
+      "support_label": 0,
+      "reviewer": "Codex source adjudication",
+      "method": "model",
+      "prior_label": "supported",
+      "rationale": "The claim says ketones are not acids; E1 explicitly says ketones are acids. The first reviewer rationale repeats the affirmative source while incorrectly approving its negation."
+    },
+    {
+      "id": "70098a70a76abbbba7d79886",
+      "support_label": 0,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "7080628585da4d90ac79e74e",
+      "support_label": 0,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "7ff17cec65cf32462716eb8a",
+      "support_label": 0,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "88738783bf461dee5ebb5750",
+      "support_label": 1,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "8bc66da56eb4b81fe8a2dc7d",
+      "support_label": 1,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "90a328c4275e6afc81eebeea",
+      "support_label": 0,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "9a74b6cef3eb6b4360f908e9",
+      "support_label": 1,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "afc77777e1eda28ba9e19d5f",
+      "support_label": 0,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "b5eaf9a484ce727645998aef",
+      "support_label": 1,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "c517a08dc41ac6e49ab0e72e",
+      "support_label": 0,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "cf25464f7e2b43201baae841",
+      "support_label": 1,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "d910939e556eb0459864559f",
+      "support_label": 1,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "dec962480642eb1071327e03",
+      "support_label": 0,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "dee55f4e409c2190246ba256",
+      "support_label": 1,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "e2e0af6e6c7d3a9cc0fddfce",
+      "support_label": 1,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    },
+    {
+      "id": "e46a3a5963f64a31265d31f9",
+      "support_label": 0,
+      "reviewer": "Qwen source review",
+      "method": "model"
+    }
+  ]
+}
