@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from trustmed.orchestration.memory import MemoryRetriever
+from trustmed.orchestration.memory import MemoryRetriever, additional_answer_context
 from trustmed.orchestration.pipeline import build_pipeline
 from trustmed.orchestration.understanding import understand
 from trustmed.schemas.grounding import GroundedDraft, GroundingRequest
@@ -14,6 +14,77 @@ from trustmed.verification.grounded import verify_draft
 TERMS = CuratedTerminology(
     Path(__file__).resolve().parents[1] / "configs" / "terminology_demo.yaml"
 )
+
+
+@pytest.mark.parametrize(
+    "followup",
+    [
+        "What else does it measure?",
+        "What else does it measures?",
+        "Does it measure anything else?",
+        "What else?",
+        "Anything else?",
+        "And what else?",
+        "Tell me more.",
+        "What other things does it measure?",
+    ],
+)
+def test_additional_questions_keep_a1c_context(followup):
+    memory = MemoryRetriever(Mock(), TERMS)
+    first = "What does A1C measure?"
+    context = memory.extract(first, understand(first, TERMS), "EXPLICIT")
+    history = [
+        {"role": "USER", "content": first},
+        {"role": "ASSISTANT", "message_id": "a", "content": "Average blood glucose. [E1]"},
+    ]
+    resolved, _ = memory.resolve(followup, context)
+    query, prior = additional_answer_context(followup, resolved, history, context, TERMS)
+    assert "a1c" in query.lower()
+    assert prior.assistant_message_id == "a"
+    assert prior.text == "Average blood glucose."
+
+
+def test_additional_question_keeps_side_effect_intent_and_respects_topic_switch():
+    memory = MemoryRetriever(Mock(), TERMS)
+    first = "What are metformin side effects?"
+    context = memory.extract(first, understand(first, TERMS), "EXPLICIT")
+    history = [
+        {"role": "USER", "content": first},
+        {"role": "ASSISTANT", "message_id": "a", "content": "Metformin answer"},
+    ]
+    query, prior = additional_answer_context(
+        "Anything else?", "Anything else?", history, context, TERMS
+    )
+    assert first in query and prior.text == "Metformin answer"
+    history += [
+        {"role": "USER", "content": "What does A1C measure?"},
+        {"role": "ASSISTANT", "message_id": "b", "content": "A1C answer"},
+        {"role": "USER", "content": "What else?"},
+        {"role": "ASSISTANT", "message_id": "c", "content": "A1C follow-up answer"},
+        {"role": "USER", "content": "Now tell me about C-peptide."},
+        {"role": "ASSISTANT", "message_id": "d", "content": "C-peptide answer"},
+    ]
+    switch = history[-2]["content"]
+    context = memory.extract(switch, understand(switch, TERMS), "INDEPENDENT")
+    followup = "What else does it measure?"
+    resolved, status = memory.resolve(followup, context)
+    query, prior = additional_answer_context(followup, resolved, history, context, TERMS)
+    assert status == "MEMORY"
+    assert query == "What else does C-peptide test measure?"
+    assert prior.text == "C-peptide answer"
+
+
+def test_asserted_kidney_damage_stays_a_user_premise():
+    memory = MemoryRetriever(Mock(), TERMS)
+    first = "Metformin definitely damages the kidneys."
+    context = memory.extract(first, understand(first, TERMS), "EXPLICIT")
+    query, resolution, bindings = memory.resolve_object_followup(
+        "Why does it do that?",
+        [{"role": "USER", "content": first, "message_id": "user"}],
+        context,
+    )
+    assert (query, resolution) == ("Why does Metformin damage the kidneys?", "MEMORY")
+    assert bindings["source"] == "USER_STATEMENT"
 
 
 @pytest.mark.parametrize(

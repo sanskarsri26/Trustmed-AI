@@ -397,7 +397,7 @@ export default function ConsumerApp() {
       </a>
       <header className="consumer-topbar">
         <a
-          href="/consumer.html"
+          href="/"
           className="consumer-brand"
           aria-label="TrustMedAI home"
         >
@@ -407,15 +407,6 @@ export default function ConsumerApp() {
           </span>
         </a>
         <div className="consumer-topbar-actions">
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="consumer-research-link"
-          >
-            Research workspace
-            <ExternalLink size={13} aria-hidden="true" />
-          </a>
           <button
             className="consumer-new-chat"
             aria-label="New chat"
@@ -444,11 +435,18 @@ export default function ConsumerApp() {
             className={`consumer-welcome ${turns.length ? "is-compact" : ""}`}
             aria-labelledby="consumer-title"
           >
-            <div className="consumer-welcome-symbol">
-              <Mark />
+            <div className="consumer-welcome-copy">
+              <h1 id="consumer-title">
+                {turns.length ? (
+                  "Conversation"
+                ) : (
+                  <>Medical answers<br />with sources<span>.</span></>
+                )}
+              </h1>
+              {!turns.length && (
+                <p>Ask about diabetes, medications, or lab tests.</p>
+              )}
             </div>
-            <h1 id="consumer-title">Welcome to TrustMedAI</h1>
-            <p>Medical information, with sources you can open.</p>
             {!turns.length && (
               <div className="consumer-starters">
                 <h2>What would you like to understand?</h2>

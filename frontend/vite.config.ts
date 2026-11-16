@@ -19,7 +19,7 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       input: {
-        workspace: fileURLToPath(new URL("./index.html", import.meta.url)),
+        chat: fileURLToPath(new URL("./index.html", import.meta.url)),
         consumer: fileURLToPath(new URL("./consumer.html", import.meta.url)),
       },
     },
