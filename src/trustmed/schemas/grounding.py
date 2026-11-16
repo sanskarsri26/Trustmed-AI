@@ -37,6 +37,12 @@ class ExperienceEvidence(Contract):
         return self
 
 
+class PriorAnswerContext(Contract):
+    assistant_message_id: Identifier
+    text: str = Field(min_length=1, max_length=1500)
+    role: Literal["CONVERSATIONAL_CONTEXT_ONLY"] = "CONVERSATIONAL_CONTEXT_ONLY"
+
+
 class GroundingRequest(Contract):
     request_id: Identifier
     query: Identifier
@@ -53,6 +59,7 @@ class GroundingRequest(Contract):
     pipeline_version: str = "grounded-v1"
     generation_constraints: str = "Use supplied passages only. Preserve scope and uncertainty."
     user_asserted_relationship: tuple[Identifier, Identifier] | None = None
+    prior_answer_context: PriorAnswerContext | None = None
 
     @model_validator(mode="after")
     def unique_evidence(self):

@@ -10,7 +10,7 @@ from trustmed.retrieval.fusion import fuse_rankings
 from trustmed.schemas import RetrievalResult, TrustMedState
 from trustmed.schemas.agent import AgentResponse
 from trustmed.schemas.common import AgentType, SourceType
-from trustmed.schemas.grounding import ExperienceEvidence, GroundingRequest
+from trustmed.schemas.grounding import ExperienceEvidence, GroundingRequest, PriorAnswerContext
 
 Mode = Literal["auto", "bm25", "dense", "hybrid", "graph", "fused"]
 
@@ -28,6 +28,7 @@ class PipelineState(TrustMedState):
     specialist_responses: list[AgentResponse] = Field(default_factory=list)
     specialist_trace: dict[str, str] = Field(default_factory=dict)
     grounding_request: GroundingRequest | None = None
+    prior_answer_context: PriorAnswerContext | None = None
     grounded_answer: dict | None = None
     patient_experience_evidence: list[ExperienceEvidence] = Field(default_factory=list)
     experience_query_reason: str = "not_configured"
@@ -51,7 +52,7 @@ def build_pipeline(
     if conversation_store is not None:
         from sqlalchemy.exc import SQLAlchemyError
 
-        from trustmed.orchestration.memory import MemoryRetriever
+        from trustmed.orchestration.memory import MemoryRetriever, additional_answer_context
 
         memory = MemoryRetriever(conversation_store, terminology)
 
@@ -69,8 +70,14 @@ def build_pipeline(
             bindings = {}
         else:
             query, resolution, bindings = object_resolution
+        prior_answer = None
+        if generator is not None:
+            query, prior_answer = additional_answer_context(
+                state.user_query, query, history, context, terminology
+            )
         return {
             "resolved_query": query,
+            "prior_answer_context": prior_answer,
             "reference_resolution": resolution,
             "memory_status": status,
             "memory_trace": {

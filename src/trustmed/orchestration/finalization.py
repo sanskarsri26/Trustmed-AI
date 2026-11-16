@@ -20,6 +20,7 @@ from trustmed.trustscore.scoring import AnswerTrustScore, score_claims
 from trustmed.verification.grounded import UNSAFE, verify_draft
 
 INSUFFICIENT = "The retrieved sources do not provide enough evidence to answer that part."
+NO_ADDITIONAL = "The retrieved evidence does not support any additional facts for this follow-up."
 RELATIONSHIP_UNESTABLISHED = "The retrieved evidence does not establish the requested relationship."
 EFFECT = re.compile(
     r"^(?:does|do|did|can|could|will|would|might|may) "
@@ -208,23 +209,35 @@ def finalize(request, generator, verifier, provenance, calibration=None):
     approved = publishable(current)
     relationship_unestablished |= bool(relationship_terms and not approved)
     assess = getattr(generator, "assess_answer_relevance", None)
+    prior = request.prior_answer_context
+
+    def assess_rows(rows):
+        claims = [row.claim.text for row in rows]
+        if prior is not None:
+            return assess(request.query, claims, prior_answer=prior)
+        return assess(request.query, claims)
+
     relevance = "ABSTENTION" if relationship_unestablished or not approved else None
     if approved and not relationship_unestablished and assess is not None:
         try:
-            relevance = assess(request.query, [row.claim.text for row in approved])
+            relevance = assess_rows(approved)
             if relevance == "ANSWER_NOT_RELEVANT" and not attempts:
                 attempts = 1
                 repaired, repaired_gap, repaired_relationship = run(
                     (
                         {
                             "state": "ANSWER_NOT_RELEVANT",
-                            "reason": "Answer the precise question using direct passages.",
+                            "reason": (
+                                "Find additional responsive facts in the current evidence."
+                                if prior
+                                else "Answer the precise question using direct passages."
+                            ),
                         },
                     )
                 )
                 candidate = publishable(repaired)
                 if candidate and not repaired_relationship:
-                    relevance = assess(request.query, [row.claim.text for row in candidate])
+                    relevance = assess_rows(candidate)
                     if relevance != "ANSWER_NOT_RELEVANT":
                         archived.extend(row for row in current if row not in repaired)
                         current, approved, evidence_gap = repaired, candidate, repaired_gap
@@ -255,6 +268,8 @@ def finalize(request, generator, verifier, provenance, calibration=None):
         published.append(row)
     if relationship_unestablished:
         lines.append(RELATIONSHIP_UNESTABLISHED)
+    elif prior is not None and not published:
+        lines.append(NO_ADDITIONAL)
     elif (
         not lines
         or len(published) != len(current)
@@ -280,6 +295,7 @@ def finalize(request, generator, verifier, provenance, calibration=None):
     if not published:
         if (
             relationship_unestablished
+            or prior is not None
             or relevance_gap
             or evidence_gap
             or not request.evidence

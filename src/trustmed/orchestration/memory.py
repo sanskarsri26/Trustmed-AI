@@ -3,6 +3,7 @@
 import re
 
 from trustmed.orchestration.understanding import understand
+from trustmed.schemas.grounding import PriorAnswerContext
 
 REFERENCE = re.compile(
     r"\b(?:that test|that medication|that drug|the other one|it|its|them)\b", re.I
@@ -12,15 +13,63 @@ COMPARISON = re.compile(r"\b(?:compare|versus|vs\.?|difference between)\b", re.I
 REPORTED = re.compile(r"\b(?:i think|i suspect|causes?|causing)\b", re.I)
 OTHER_TOPIC = re.compile(r"\b(?:what (?:is|are|does)|tell me about|i am asking about)\b", re.I)
 OBJECT_FOLLOWUP = re.compile(
-    r"^why does (?P<entity>it|[a-z][a-z0-9 -]{0,48}) cause (?P<object>them|that)\??$", re.I
+    r"^why does (?P<entity>it|[a-z][a-z0-9 -]{0,48}) "
+    r"(?:cause|do) (?P<object>them|that)\??$",
+    re.I,
 )
 ASSERTION = re.compile(
     r"(?P<subject>[a-z][a-z0-9 -]{0,48}?) "
-    r"(?:(?:definitely|can|may|might) )?(?:causes?|involves?) "
+    r"(?:(?:definitely|can|may|might) )?(?P<verb>causes?|involves?|damages?) "
     r"(?P<object>[a-z][a-z0-9 ,/-]{0,64})[.!]?",
     re.I,
 )
 MULTIPLE = re.compile(r"[,/]|\b(?:and|or)\b", re.I)
+ADDITIONAL = re.compile(
+    r"\b(?:what else|anything else|tell me more|more about|another|besides that|"
+    r"other things|what other)\b",
+    re.I,
+)
+ELLIPTICAL = re.compile(
+    r"^(?:and\s+)?(?:what else|anything else|tell me more|more about that|besides that)"
+    r"[?.!]*$",
+    re.I,
+)
+EXPLICIT_TOPIC = re.compile(
+    r"^(?:now\s+)?tell me about (?P<topic>[a-z][a-z0-9-]{0,47})[?.!]*$", re.I
+)
+
+
+def additional_answer_context(raw_query, resolved_query, history, context, terminology):
+    """Carry just the last answer on the same topic for an explicit request for more."""
+    active = context.get("ACTIVE_ENTITY", [])
+    if not ADDITIONAL.search(raw_query) or len(active) != 1 or context.get("AMBIGUOUS_TOPIC"):
+        return resolved_query, None
+    explicit = understand(raw_query, terminology).resolved_entities
+    if explicit and {entity.entity_id for entity in explicit} != {active[0]["entity_id"]}:
+        return resolved_query, None
+    prior = next((row for row in reversed(history) if row["role"] == "ASSISTANT"), None)
+    if prior is None:
+        return resolved_query, None
+    answer = re.sub(r"\[[EP][1-9][0-9]*\]", "", prior["content"]).strip()[:1500].strip()
+    if not answer:
+        return resolved_query, None
+    if ELLIPTICAL.fullmatch(raw_query.strip()):
+        earlier = next(
+            (
+                row["content"]
+                for row in reversed(history)
+                if row["role"] == "USER"
+                and any(
+                    item.entity_id == active[0]["entity_id"]
+                    for item in understand(row["content"], terminology).resolved_entities
+                )
+            ),
+            active[0]["canonical_name"],
+        )
+        resolved_query = f"{raw_query.rstrip('?.!')} about: {earlier}"
+    return resolved_query, PriorAnswerContext(
+        assistant_message_id=str(prior["message_id"]), text=answer
+    )
 
 
 class MemoryRetriever:
@@ -39,7 +88,7 @@ class MemoryRetriever:
         prior = ASSERTION.fullmatch(previous["content"].strip()) if previous else None
         if not prior:
             return query, "UNRESOLVED_REFERENCE", {}
-        subject, obj = (part.strip() for part in prior.groups())
+        subject, obj = (prior[name].strip() for name in ("subject", "object"))
         if MULTIPLE.search(subject) or MULTIPLE.search(obj) or context.get("AMBIGUOUS_TOPIC"):
             return query, "AMBIGUOUS_REFERENCE", {}
         explicit = followup["entity"]
@@ -51,8 +100,9 @@ class MemoryRetriever:
         name = mentioned[0].canonical_name if mentioned else subject
         if explicit.casefold() not in {"it", subject.casefold(), name.casefold()}:
             return query, "UNRESOLVED_REFERENCE", {}
+        verb = "damage" if prior["verb"].lower().startswith("damage") else "cause"
         return (
-            f"Why does {name} cause {obj}?",
+            f"Why does {name} {verb} {obj}?",
             "MEMORY",
             {
                 "entity_bindings": {explicit: name},
@@ -97,6 +147,7 @@ class MemoryRetriever:
         values = {}
         entities = [entity.model_dump(mode="json") for entity in explicit.resolved_entities]
         correction = CORRECTION.fullmatch(query.strip())
+        topic = EXPLICIT_TOPIC.fullmatch(query.strip())
         unresolved_alternative = bool(
             entities
             and MULTIPLE.search(query)
@@ -108,6 +159,8 @@ class MemoryRetriever:
         if correction and not entities:
             # Preserve an explicitly corrected surface label without claiming normalization.
             entities = [{"canonical_name": correction[1].strip(), "entity_id": None}]
+        elif topic and not entities and not REFERENCE.search(topic["topic"]):
+            entities = [{"canonical_name": topic["topic"], "entity_id": None}]
         if (
             entities
             or correction

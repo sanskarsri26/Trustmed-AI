@@ -23,6 +23,7 @@ from trustmed.schemas.grounding import (
     GroundedDraft,
     GroundingEvidence,
     GroundingRequest,
+    PriorAnswerContext,
     SupportJudgment,
 )
 from trustmed.terminology.curated import CuratedTerminology
@@ -263,6 +264,32 @@ def test_no_factual_claims_is_unscored():
     assert answer.answer_kind == "NO_FACTUAL_CLAIMS"
     assert answer.trust_score.status == "NO_FACTUAL_CLAIMS"
     assert answer.trust_score.score_0_10 is None
+
+
+def test_prior_answer_is_used_for_novelty_only():
+    repeated = "A1C measures average blood glucose."
+    context = request(evidence(text=repeated)).model_copy(
+        update={"query": "What else does HbA1c test measure?"}
+    )
+    prior = PriorAnswerContext(assistant_message_id="previous", text=repeated)
+    with_context = context.model_copy(update={"prior_answer_context": prior})
+    output = draft(claim(repeated))
+    verifier = Mock(side_effect=supported)
+    generator = FakeGenerator(output, output)
+    generator.assess_answer_relevance = Mock(return_value="ANSWER_NOT_RELEVANT")
+    answer = finalize(with_context, generator, verifier, check)
+    generator.assess_answer_relevance.assert_called_with(
+        context.query, [repeated], prior_answer=prior
+    )
+    assert len(generator.feedback) == 2
+    assert answer.answer_relevance == "ABSTENTION"
+    assert "does not support any additional facts" in answer.answer_text
+    assert not answer.citations and not answer.verified_claims
+    assert answer.trust_score.status == "NOT_APPLICABLE"
+    assert answer.trust_score.score_0_10 is None
+    assert all(call.args[1] == context.evidence[0] for call in verifier.call_args_list)
+    normal = finalize(context, FakeGenerator(output), supported, check)
+    assert answer.trust_score.claim_scores == normal.trust_score.claim_scores
 
 
 @pytest.mark.parametrize("direct_evidence", [True, False])
