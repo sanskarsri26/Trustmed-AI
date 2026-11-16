@@ -218,7 +218,11 @@ def test_live_migration_backfill_parity_and_downgrade(snapshot):
             assert context == {"ACTIVE_TOPIC": ["A1C"]}
             assert store.load(second) == ([], {})
             store.clear_memory(first)
-            assert store.load(first) == (history, {})
+            assert store.load(first) == ([], {})
+            store.save_turn(first, "After reset", "New context", {"ACTIVE_TOPIC": ["Metformin"]})
+            post_reset, context = store.load(first)
+            assert [row["sequence"] for row in post_reset] == [5, 6]
+            assert context == {"ACTIVE_TOPIC": ["Metformin"]}
             store.delete_conversation(first)
             assert store.get_conversation(first) is None
             with Session(connection, join_transaction_mode="create_savepoint") as session:

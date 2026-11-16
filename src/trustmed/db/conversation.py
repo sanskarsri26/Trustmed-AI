@@ -8,6 +8,8 @@ from sqlalchemy.dialects.postgresql import insert
 
 from trustmed.db.base import JSON_META, Base
 
+CONTEXT_BOUNDARY = "CONTEXT_BOUNDARY"
+
 conversations = Table(
     "conversations",
     Base.metadata,
@@ -81,9 +83,18 @@ class PostgresConversationStore:
             ).scalar_one_or_none()
             if active is None:
                 raise LookupError("Conversation not found")
+            if datetime.now(UTC) - active > self.retention:
+                return [], {}
+            context = {
+                row.kind: row.value
+                for row in session.execute(
+                    select(memories).where(memories.c.conversation_id == key)
+                )
+            }
+            boundary = context.pop(CONTEXT_BOUNDARY, 0)
             rows = session.execute(
                 select(messages)
-                .where(messages.c.conversation_id == key)
+                .where(messages.c.conversation_id == key, messages.c.sequence > boundary)
                 .order_by(messages.c.sequence.desc())
                 .limit(self.max_messages)
             ).mappings()
@@ -93,17 +104,26 @@ class PostgresConversationStore:
                     break
                 history.append(dict(row))
                 remaining -= len(row["content"])
-            context = (
-                {
-                    row.kind: row.value
-                    for row in session.execute(
-                        select(memories).where(memories.c.conversation_id == key)
-                    )
-                }
-                if datetime.now(UTC) - active <= self.retention
-                else {}
-            )
             return list(reversed(history)), context
+
+    @staticmethod
+    def _reset_context(session, key):
+        session.execute(delete(memories).where(memories.c.conversation_id == key))
+        boundary = session.execute(
+            select(messages.c.sequence, messages.c.message_id)
+            .where(messages.c.conversation_id == key)
+            .order_by(messages.c.sequence.desc())
+            .limit(1)
+        ).one_or_none()
+        if boundary is not None:
+            session.execute(
+                memories.insert().values(
+                    conversation_id=key,
+                    kind=CONTEXT_BOUNDARY,
+                    value=boundary.sequence,
+                    source_message_id=boundary.message_id,
+                )
+            )
 
     def save_turn(self, key, query, answer, context):
         with self.factory.begin() as session:
@@ -125,7 +145,7 @@ class PostgresConversationStore:
             )
             now = datetime.now(UTC)
             if now - previous > self.retention:
-                session.execute(delete(memories).where(memories.c.conversation_id == key))
+                self._reset_context(session, key)
             source = str(uuid4())
             for offset, (role, content) in enumerate((("USER", query), ("ASSISTANT", answer)), 1):
                 session.execute(
@@ -168,7 +188,7 @@ class PostgresConversationStore:
                 .where(conversations.c.conversation_id == key)
                 .with_for_update()
             ).scalar_one()
-            session.execute(delete(memories).where(memories.c.conversation_id == key))
+            self._reset_context(session, key)
 
     def delete_conversation(self, key):
         with self.factory.begin() as session:
