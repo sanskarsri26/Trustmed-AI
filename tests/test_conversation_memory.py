@@ -267,10 +267,28 @@ def test_browser_reuses_conversation_for_followups_and_topic_switch():
     chat.generator, chat.calibration = generator, None
     conversation_id = None
     cases = [
+        (
+            "What is type 2 diabetes?",
+            "What is type 2 diabetes?",
+            "Diabetes Mellitus, Type 2",
+            "clinical",
+        ),
+        (
+            "What are some symptoms?",
+            "What are the symptoms of type 2 diabetes?",
+            "Diabetes Mellitus, Type 2",
+            "clinical",
+        ),
         ("What is metformin used for?", "What is metformin used for?", "Metformin", "drug"),
         ("Does it have side effects?", "Does Metformin have side effects?", "Metformin", "drug"),
         ("What about A1C?", "What about A1C?", "HbA1c test", "lab"),
         ("What does it measure?", "What does HbA1c test measure?", "HbA1c test", "lab"),
+        (
+            "Going back to type 2 diabetes, how is it diagnosed?",
+            "How is type 2 diabetes diagnosed?",
+            "Diabetes Mellitus, Type 2",
+            "clinical",
+        ),
     ]
     for raw, resolved, topic, role in cases:
         trace = []
@@ -288,9 +306,40 @@ def test_browser_reuses_conversation_for_followups_and_topic_switch():
         assert [agent.value for agent in trace[0]["specialist_plan"]] == [role]
         assert context["ACTIVE_TOPIC"] == [topic]
         assert not trace[0]["grounding_request"].evidence
+        assert not done["evidence"]
+        assert "enough evidence" in done["answer"]
         assert all(call.args[0] == resolved for call in clinical.search.call_args_list)
         assert clinical.search.called
     store.create_conversation.assert_called_once()
+
+
+def test_implicit_followup_requires_a_clear_compatible_topic():
+    memory = MemoryRetriever(Mock(), TERMS)
+    followup = "What are some symptoms?"
+    assert memory.resolve(followup, {}) == (followup, "UNRESOLVED_REFERENCE")
+    mixed = "Compare type 1 diabetes and type 2 diabetes."
+    context = memory.extract(mixed, understand(mixed, TERMS), "EXPLICIT")
+    assert len(context["ACTIVE_ENTITY"]) == 2
+    assert memory.resolve(mixed, context) == (mixed, "EXPLICIT")
+    assert memory.resolve(followup, context) == (followup, "AMBIGUOUS_REFERENCE")
+    independent = "What are some good books?"
+    assert memory.resolve(independent, context) == (independent, "INDEPENDENT")
+
+
+def test_return_names_the_focus_without_discarding_other_entities():
+    memory = MemoryRetriever(Mock(), TERMS)
+    question = "Going back to type 2 diabetes, how does metformin affect type 2 diabetes?"
+    scoped, status = memory.resolve(question, {})
+    assert scoped == question
+    current = understand(scoped, TERMS)
+    assert len(current.resolved_entities) == 2
+    assert memory.extract(question, current, status)["ACTIVE_TOPIC"] == [
+        "Diabetes Mellitus, Type 2"
+    ]
+    assert memory.resolve("Going back to diabetes, how is it diagnosed?", {}) == (
+        "How is diabetes diagnosed?",
+        "EXPLICIT",
+    )
 
 
 def test_unresolved_drug_in_explicit_list_is_ambiguous():

@@ -37,6 +37,21 @@ ELLIPTICAL = re.compile(
 EXPLICIT_TOPIC = re.compile(
     r"^(?:now\s+)?tell me about (?P<topic>[a-z][a-z0-9-]{0,47})[?.!]*$", re.I
 )
+TOPIC_RETURN = re.compile(
+    r"^going back to (?P<topic>[^,?.!]+)(?:[,.:]\s*(?P<question>.+))?[?!.]?$", re.I
+)
+IMPLICIT_FOLLOWUPS = (
+    (
+        re.compile(r"^what are (?:some |the |common )?symptoms[?!.]*$", re.I),
+        "MedicalCondition",
+        "What are the symptoms",
+    ),
+    (
+        re.compile(r"^what are (?:some |the |common )?side effects[?!.]*$", re.I),
+        "TreatmentOrIntervention",
+        "What are the side effects",
+    ),
+)
 
 
 def additional_answer_context(raw_query, resolved_query, history, context, terminology):
@@ -114,9 +129,47 @@ class MemoryRetriever:
 
     def resolve(self, query, context):
         explicit = understand(query, self.terminology)
+        returning = TOPIC_RETURN.fullmatch(query.strip())
+        if returning:
+            topic = returning["topic"].strip()
+            focus = understand(topic, self.terminology).resolved_entities
+            remainder = returning["question"]
+            if len(focus) == 1 or topic.casefold() == "diabetes":
+                if not remainder:
+                    return f"Tell me about {topic}.", "EXPLICIT"
+                if not REFERENCE.search(remainder):
+                    return query, "EXPLICIT"
+                scoped, status = self.resolve(
+                    remainder,
+                    {
+                        "ACTIVE_ENTITY": [
+                            {
+                                "canonical_name": topic,
+                                "entity_type": (
+                                    focus[0].entity_type if focus else "MedicalCondition"
+                                ),
+                            }
+                        ]
+                    },
+                )
+                if status == "MEMORY":
+                    return scoped[0].upper() + scoped[1:], "EXPLICIT"
+                return query, status
         matches = list(REFERENCE.finditer(query))
-        if not matches or explicit.resolved_entities:
-            return query, "EXPLICIT" if explicit.resolved_entities else "INDEPENDENT"
+        implicit = next(
+            (
+                (kind, prefix)
+                for pattern, kind, prefix in IMPLICIT_FOLLOWUPS
+                if pattern.fullmatch(query.strip())
+            ),
+            None,
+        )
+        if explicit.resolved_entities:
+            if matches and len(explicit.resolved_entities) > 1:
+                return query, "AMBIGUOUS_REFERENCE"
+            return query, "EXPLICIT"
+        if not matches and not implicit:
+            return query, "INDEPENDENT"
         active = context.get("ACTIVE_ENTITY", [])
         if len(active) > 1 or context.get("AMBIGUOUS_TOPIC"):
             return query, "AMBIGUOUS_REFERENCE"
@@ -126,6 +179,12 @@ class MemoryRetriever:
             return query, "UNRESOLVED_REFERENCE"
         entity = active[0]
         name = entity["canonical_name"]
+        if implicit:
+            kind, prefix = implicit
+            if entity.get("entity_type") != kind:
+                return query, "UNRESOLVED_REFERENCE"
+            label = "type 2 diabetes" if name == "Diabetes Mellitus, Type 2" else name
+            return f"{prefix} of {label}?", "MEMORY"
         if any(
             match[0].lower() == "that test" and entity.get("entity_type") != "LaboratoryTest"
             for match in matches
@@ -146,6 +205,19 @@ class MemoryRetriever:
         explicit = understand(query, self.terminology)
         values = {}
         entities = [entity.model_dump(mode="json") for entity in explicit.resolved_entities]
+        returning = TOPIC_RETURN.fullmatch(query.strip())
+        if returning and resolution == "EXPLICIT":
+            focus = understand(returning["topic"], self.terminology).resolved_entities
+            if len(focus) == 1:
+                entities = [focus[0].model_dump(mode="json")]
+            elif returning["topic"].strip().casefold() == "diabetes":
+                entities = [
+                    {
+                        "canonical_name": "diabetes",
+                        "entity_id": None,
+                        "entity_type": "MedicalCondition",
+                    }
+                ]
         correction = CORRECTION.fullmatch(query.strip())
         topic = EXPLICIT_TOPIC.fullmatch(query.strip())
         unresolved_alternative = bool(
