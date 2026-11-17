@@ -28,12 +28,12 @@ sudo install -d -o root -g trustmed -m 0750 /etc/trustmed
 sudo python3.12 -m venv /opt/trustmed/venv
 ```
 
-Use an existing account if it has already been created. Install CPU-only PyTorch before installing the release's Python dependencies; the instance has no GPU. Install the project with its `database`, `orchestration` and `embeddings` extras from a reviewed staging checkout. For example, replace `/path/to/staged-source` with the directory containing `pyproject.toml`:
+Use an existing account if it has already been created. Install CPU-only PyTorch before installing the release's Python dependencies; the instance has no GPU. Install the project with its `database`, `orchestration`, `embeddings` and `graph` extras from a reviewed staging checkout. The browser server imports the Neo4j client even when a graph service is not configured. For example, replace `/path/to/staged-source` with the directory containing `pyproject.toml`:
 
 ```bash
 sudo /opt/trustmed/venv/bin/python -m pip install --upgrade pip
 sudo /opt/trustmed/venv/bin/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-sudo /opt/trustmed/venv/bin/python -m pip install '/path/to/staged-source[database,orchestration,embeddings]'
+sudo /opt/trustmed/venv/bin/python -m pip install '/path/to/staged-source[database,orchestration,embeddings,graph]'
 sudo /opt/trustmed/venv/bin/python -m pip check
 ```
 
