@@ -31,15 +31,17 @@ export default function TrustMeter({
           ? "Not provided"
           : `${value.toFixed(1)} / 10`;
   const needle = value === null ? null : point(180 - value * 18, 43);
-  const description = illustrative
-    ? "Illustrative sample value; not calculated from this answer."
-    : value !== null
-      ? "Evidence strength supplied by the backend; not medical risk or certainty."
-      : parsed.status === "pending"
-        ? "A score will be available after backend calibration."
-        : parsed.status === "not_applicable"
-          ? "This response did not make a factual claim that answers the question."
-          : "This response does not include a TrustScore.";
+  const description = pending
+    ? "No score is available while the answer is being prepared."
+    : illustrative
+      ? "Illustrative sample value; not calculated from this answer."
+      : value !== null
+        ? "Evidence strength supplied by the backend; not medical risk or certainty."
+        : parsed.status === "pending"
+          ? "A score will be available after backend calibration."
+          : parsed.status === "not_applicable"
+            ? "No factual answer was verified, so a numeric score is not shown."
+            : "This response does not include a TrustScore.";
 
   return (
     <section
