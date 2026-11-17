@@ -59,6 +59,25 @@ grounding and verification provider or clarification that the intended excerpt
 processing and display are permitted. Keep the original E/P and TrustScore
 boundaries during that validation.
 
+## Validate the approved minimized snapshot
+
+The project owner reviewed the 42 minimized reviews. Keep the private
+provenance mapping and the approval record with the protected release. The
+validator does not need the mapping or any credentials beyond the existing
+PostgreSQL connection.
+
+```text
+python -m scripts.serve_voyager_chat --experience-release experience_druglib_v1_minimized --experience-chunks PRIVATE_SNAPSHOT/chunks.jsonl --experience-embeddings PRIVATE_EMBEDDINGS --check-experience-release --experience-check-query "What do patients report about taking metformin?"
+```
+
+The check validates the schema, database document hashes, chunk records,
+artifact checksums and row alignment, and finite normalized 768-dimensional
+vectors. It reports counts and candidate IDs without serving a page or invoking
+Voyager. Explicit release selection fails if artifacts are missing or mismatch.
+The server blocks hosted processing and browser display for this release while
+permission is unresolved. The default browser release is independent of this
+check. Synthetic fixtures remain available pending real-data browser validation.
+
 Source citation: Kallumadi, S. & Grer, F. (2018). *Drug Reviews
 (Druglib.com)* [Dataset]. UCI Machine Learning Repository.
 [DOI 10.24432/C55G6J](https://doi.org/10.24432/C55G6J)

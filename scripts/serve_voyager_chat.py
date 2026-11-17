@@ -1,6 +1,7 @@
 """Serve verified Voyager answers through the existing loopback chat protocol."""
 
 import argparse
+import json
 import logging
 from contextlib import ExitStack
 from pathlib import Path
@@ -22,6 +23,7 @@ from trustmed.retrieval.bm25 import BM25Retriever
 from trustmed.retrieval.config import load_retrieval_config
 from trustmed.retrieval.dense import DenseRetriever
 from trustmed.retrieval.experience import PatientExperienceRetriever
+from trustmed.retrieval.experience_release import MINIMIZED_SCHEMA, load_minimized_experiences
 from trustmed.retrieval.graph import GraphRetriever
 from trustmed.retrieval.hybrid import HybridRetriever
 from trustmed.schemas.common import SourceType
@@ -198,11 +200,14 @@ class VoyagerChat:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--chunks", required=True, type=Path)
-    parser.add_argument("--embeddings", required=True, type=Path)
+    parser.add_argument("--chunks", type=Path)
+    parser.add_argument("--embeddings", type=Path)
     parser.add_argument("--calibration", type=Path)
     parser.add_argument("--experience-chunks", type=Path)
     parser.add_argument("--experience-embeddings", type=Path)
+    parser.add_argument("--experience-release", choices=[MINIMIZED_SCHEMA])
+    parser.add_argument("--check-experience-release", action="store_true")
+    parser.add_argument("--experience-check-query")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     if bool(args.experience_chunks) != bool(args.experience_embeddings):
@@ -210,6 +215,37 @@ def main():
     artifacts = (
         (args.experience_chunks, args.experience_embeddings) if args.experience_chunks else None
     )
+    if args.experience_check_query and not args.check_experience_release:
+        parser.error("--experience-check-query requires --check-experience-release")
+    if args.experience_release:
+        if artifacts is None:
+            parser.error("An explicit experience release requires both experience artifact paths")
+        try:
+            config = load_retrieval_config(Path("configs/retrieval.yaml"))
+            retriever, summary = load_minimized_experiences(config, *artifacts)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if not args.check_experience_release:
+            parser.error("Hosted processing and browser display are disabled for this release")
+        if args.experience_check_query:
+            query = args.experience_check_query
+            summary["retrieval"] = {
+                "bm25_candidates": len(retriever.bm25.search(query, top_k=summary["chunks"])),
+                "dense_candidates": len(retriever.dense.search(query, top_k=summary["chunks"])),
+                "fused": [
+                    {
+                        "citation": row.evidence_id,
+                        "methods": row.passage.metadata["retrieval_methods"],
+                    }
+                    for row in retriever.search(query)
+                ],
+            }
+        print(json.dumps(summary))
+        return
+    if args.check_experience_release:
+        parser.error("--check-experience-release requires --experience-release")
+    if args.chunks is None or args.embeddings is None:
+        parser.error("Supply both authoritative artifact paths")
     logging.basicConfig(level=logging.INFO)
     chat = VoyagerChat(
         args.chunks, args.embeddings, args.calibration, experience_artifacts=artifacts
