@@ -105,7 +105,7 @@ def test_discovery_generation_verification_and_audit(mock_gateway):
         [
             response({"data": [CATALOG]}),
             completion(draft()),
-            completion('{"state":"SUPPORTED","rationale":"Directly stated."}'),
+            completion('{"state":"SUPPORTED","scope":"PRESERVED","rationale":"Directly stated."}'),
             completion('{"state":"ANSWER_RELEVANT"}'),
         ]
     )
@@ -124,6 +124,7 @@ def test_discovery_generation_verification_and_audit(mock_gateway):
         assert payload["response_format"]["type"] == "json_schema"
     assert "https://example.test" not in str(calls[1][2])
     assert set(json.loads(calls[2][2]["messages"][1]["content"])) == {"claim", "evidence"}
+    assert "scope" in calls[2][2]["response_format"]["json_schema"]["schema"]["required"]
     assert set(json.loads(calls[3][2]["messages"][1]["content"])) == {
         "question",
         "factual_claims",

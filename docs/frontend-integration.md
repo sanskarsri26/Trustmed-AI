@@ -5,8 +5,20 @@
 Start `python -m scripts.serve_voyager_chat --chunks PATH --embeddings PATH` with the
 existing PostgreSQL and Voyager environment variables loaded in the server shell.
 Start Vite from `frontend` and open `/consumer.html`. Live Voyager is the consumer
-page default. The adapter runs the existing grounded pipeline with BM25 and Dense,
-returns verified E citations, and shows the current calibration status. It accepts
+page default. The adapter runs BM25 and Dense, and adds the existing Neo4j graph
+retriever to fused plans when Neo4j is configured. Graph passages are checked
+against PostgreSQL. Known Neo4j connection failures leave BM25 and Dense
+available. The server logs candidate counts and branch status separately, so a
+completed graph search with zero hits is distinguishable from an outage.
+
+Experiential questions can search the separate PostgreSQL experience tables using
+BM25. Supply both `--experience-chunks` and `--experience-embeddings` to add
+experience Dense and RRF. An unreadable or mismatched snapshot falls back to
+experience BM25. The browser displays verified anecdotes as P citations alongside
+their own source passages. Clinical claims use E citations and only the clinical
+claims contribute to TrustScore.
+
+The adapter shows the current calibration status and accepts
 the latest user question and an optional conversation ID. The browser reuses the ID
 returned with each live answer. PostgreSQL stores the conversation using migration
 `0004_conversation`. New chat starts a separate session.
@@ -16,7 +28,7 @@ The browser interface connects to the local chat service. Separate retrieval and
 knowledge-graph workflows are described below so that the interface can distinguish
 current behavior from the full proposed system.
 
-## What the frontend can use
+## Legacy Ollama prototype
 
 | Capability | Current implementation | Frontend implication |
 | --- | --- | --- |
@@ -33,8 +45,7 @@ current behavior from the full proposed system.
 The curated demonstration vocabulary centers on diabetes, metformin, A1C and
 related findings/labs. Bare insulin intentionally remains unresolved because it
 can refer to a hormone or medication. The sources configured for ingestion are
-MedlinePlus, CDC and DailyMed. A separate patient-experience pipeline now exists,
-but its evidence channel is not returned by the loopback chat API.
+MedlinePlus, CDC and DailyMed.
 
 ## Chat API contract
 

@@ -38,7 +38,9 @@ export function SourcePassage({
       {source.section_title && (
         <p className="source-section">{source.section_title}</p>
       )}
-      <div className="quote-label">Source passage</div>
+      <div className="quote-label">
+        {source.citation.startsWith("P") ? "Patient experience (anecdotal)" : "Source passage"}
+      </div>
       <blockquote>{source.text}</blockquote>
       <p className="passage-caution">
         <Info size={14} aria-hidden="true" />A retrieved passage is evidence to

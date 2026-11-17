@@ -1,21 +1,30 @@
 """Serve verified Voyager answers through the existing loopback chat protocol."""
 
 import argparse
+import json
+import logging
+from contextlib import ExitStack
 from pathlib import Path
 from threading import Lock
 from time import perf_counter
 
+from neo4j.exceptions import ConfigurationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from trustmed.db.conversation import PostgresConversationStore
+from trustmed.db.experience import ExperienceRepository
 from trustmed.db.session import session_factory
+from trustmed.knowledge_graph.neo4j_projection import connect, database
 from trustmed.local_chat import LocalChatServer, handler_for
 from trustmed.orchestration.pipeline import build_pipeline
 from trustmed.orchestration.voyager import VoyagerGroundedGenerator
 from trustmed.retrieval.bm25 import BM25Retriever
 from trustmed.retrieval.config import load_retrieval_config
 from trustmed.retrieval.dense import DenseRetriever
+from trustmed.retrieval.experience import PatientExperienceRetriever
+from trustmed.retrieval.experience_release import MINIMIZED_SCHEMA, load_minimized_experiences
+from trustmed.retrieval.graph import GraphRetriever
 from trustmed.retrieval.hybrid import HybridRetriever
 from trustmed.schemas.common import SourceType
 from trustmed.terminology.curated import CuratedTerminology
@@ -24,7 +33,16 @@ from trustmed.verification.grounded import postgres_provenance
 
 
 class VoyagerChat:
-    def __init__(self, chunks, embeddings, calibration=None):
+    def __init__(
+        self,
+        chunks,
+        embeddings,
+        calibration=None,
+        *,
+        experience_artifacts=None,
+        selected_experience=None,
+        experience_release_summary=None,
+    ):
         config = load_retrieval_config(Path("configs/retrieval.yaml"))
         dense = DenseRetriever.from_artifacts(chunks, embeddings, config.dense)
         if any(chunk.source_type != SourceType.AUTHORITATIVE_MEDICAL for chunk in dense.chunks):
@@ -37,12 +55,39 @@ class VoyagerChat:
         }
         self.config = config
         self.terms = CuratedTerminology(Path("configs/terminology_demo.yaml"))
+        self.aliases = {}
+        for (_, alias), (system, candidate) in self.terms.concepts.items():
+            self.aliases.setdefault((system, str(candidate["id"])), []).append(alias)
         self.sessions = session_factory()
+        self.experience_artifacts = experience_artifacts
+        self.selected_experience = selected_experience
         self.conversations = PostgresConversationStore(self.sessions)
         self.generator = VoyagerGroundedGenerator()
         self.calibration = Calibration.load(calibration) if calibration else None
         self.lock = Lock()
         self.info = {"provider": "ASU_VOYAGER", "model": self.generator.metadata["model"]}
+        if experience_release_summary is not None:
+            self.info["experience_release"] = experience_release_summary
+
+    def search(self, query, *, scope=()):
+        """Load the independent experience lane only for an eligible question."""
+        selected = getattr(self, "selected_experience", None)
+        if selected is not None:
+            return selected.search(query, scope=scope)
+        try:
+            with self.sessions() as session:
+                chunks = ExperienceRepository(session).list_chunks()
+        except SQLAlchemyError:
+            raise RuntimeError("Experience storage unavailable") from None
+        if self.experience_artifacts:
+            try:
+                retriever = PatientExperienceRetriever(
+                    chunks, self.config, artifacts=self.experience_artifacts
+                )
+                return retriever.search(query, scope=scope)
+            except (OSError, ValueError, RuntimeError, KeyError, TypeError, ImportError, EOFError):
+                logging.warning("experience_retrieval status=dense_unavailable fallback=bm25")
+        return PatientExperienceRetriever(chunks, self.config).search(query, scope=scope)
 
     def health(self):
         try:
@@ -61,15 +106,25 @@ class VoyagerChat:
         yield {"type": "evidence", "evidence": [], "retrieval_s": 0}
         start = perf_counter()
         try:
-            with self.lock, self.sessions() as session:
+            with self.lock, self.sessions() as session, ExitStack() as resources:
                 key = str(request.conversation_id) if request.conversation_id else None
                 if key is not None and self.conversations.get_conversation(key) is None:
                     yield {"type": "error", "error": "Conversation not found. Start a new chat."}
                     return
                 key = key or self.conversations.create_conversation()
+                retrievers = dict(self.retrievers)
+                try:
+                    driver = resources.enter_context(connect())
+                except (ConfigurationError, ValueError):
+                    graph_configured = False
+                else:
+                    graph_configured = True
+                    retrievers["graph"] = GraphRetriever(driver, database(), session, self.aliases)
                 pipeline = build_pipeline(
                     self.terms,
-                    self.retrievers,
+                    retrievers,
+                    graph_configured=graph_configured,
+                    experience_retriever=self,
                     **self.config.hybrid.model_dump(),
                     generator=self.generator,
                     verifier=self.generator.verify,
@@ -82,6 +137,13 @@ class VoyagerChat:
                         "user_query": request.messages[-1].content,
                         "conversation_id": key,
                     }
+                )
+                logging.info(
+                    "retrieval mode=%s candidates=%s status=%s experience=%s",
+                    result.get("mode", "not_run"),
+                    result.get("retrieval_trace", {}),
+                    result.get("retrieval_status", {}),
+                    result.get("experience_query_reason", "not_run"),
                 )
                 if trace is not None:
                     trace(result)
@@ -103,7 +165,14 @@ class VoyagerChat:
             yield {"type": "error", "error": "Voyager could not complete the answer. Try again."}
             return
         grounding = result.get("grounding_request")
-        passages = {row.evidence_id: row.passage for row in grounding.evidence} if grounding else {}
+        passages = (
+            {
+                row.evidence_id: row.passage
+                for row in (*grounding.evidence, *grounding.patient_experience_evidence)
+            }
+            if grounding
+            else {}
+        )
         sources = [
             {
                 "citation": row["evidence_id"],
@@ -113,7 +182,7 @@ class VoyagerChat:
                 "url": row["url"],
                 "text": passages[row["evidence_id"]].passage_text,
             }
-            for row in answer["citations"]
+            for row in (*answer["citations"], *answer.get("patient_experience_citations", []))
         ]
         calls = answer["model_metadata"].get("requests", [])
         totals = {}
@@ -146,12 +215,73 @@ class VoyagerChat:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--chunks", required=True, type=Path)
-    parser.add_argument("--embeddings", required=True, type=Path)
+    parser.add_argument("--chunks", type=Path)
+    parser.add_argument("--embeddings", type=Path)
     parser.add_argument("--calibration", type=Path)
+    parser.add_argument("--experience-chunks", type=Path)
+    parser.add_argument("--experience-embeddings", type=Path)
+    parser.add_argument("--experience-release", choices=[MINIMIZED_SCHEMA])
+    parser.add_argument("--check-experience-release", action="store_true")
+    parser.add_argument("--experience-check-query")
+    parser.add_argument(
+        "--allow-minimized-experience",
+        action="store_true",
+        help="Use only after written permission covers hosted inference and excerpt display",
+    )
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    chat = VoyagerChat(args.chunks, args.embeddings, args.calibration)
+    if bool(args.experience_chunks) != bool(args.experience_embeddings):
+        parser.error("Supply both experience artifact paths")
+    artifacts = (
+        (args.experience_chunks, args.experience_embeddings) if args.experience_chunks else None
+    )
+    if args.experience_check_query and not args.check_experience_release:
+        parser.error("--experience-check-query requires --check-experience-release")
+    if args.allow_minimized_experience and not args.experience_release:
+        parser.error("--allow-minimized-experience requires --experience-release")
+    selected_experience = None
+    experience_release_summary = None
+    if args.experience_release:
+        if artifacts is None:
+            parser.error("An explicit experience release requires both experience artifact paths")
+        try:
+            config = load_retrieval_config(Path("configs/retrieval.yaml"))
+            retriever, summary = load_minimized_experiences(config, *artifacts)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if not args.check_experience_release and not args.allow_minimized_experience:
+            parser.error("Hosted processing and browser display are disabled for this release")
+        if args.experience_check_query:
+            query = args.experience_check_query
+            summary["retrieval"] = {
+                "bm25_candidates": len(retriever.bm25.search(query, top_k=summary["chunks"])),
+                "dense_candidates": len(retriever.dense.search(query, top_k=summary["chunks"])),
+                "fused": [
+                    {
+                        "citation": row.evidence_id,
+                        "methods": row.passage.metadata["retrieval_methods"],
+                    }
+                    for row in retriever.search(query)
+                ],
+            }
+        if args.check_experience_release:
+            print(json.dumps(summary))
+            return
+        selected_experience = retriever
+        experience_release_summary = summary
+    elif args.check_experience_release:
+        parser.error("--check-experience-release requires --experience-release")
+    if args.chunks is None or args.embeddings is None:
+        parser.error("Supply both authoritative artifact paths")
+    logging.basicConfig(level=logging.INFO)
+    chat = VoyagerChat(
+        args.chunks,
+        args.embeddings,
+        args.calibration,
+        experience_artifacts=artifacts if selected_experience is None else None,
+        selected_experience=selected_experience,
+        experience_release_summary=experience_release_summary,
+    )
     with LocalChatServer(("127.0.0.1", args.port), handler_for(chat)) as server:
         print(f"Voyager chat ready on http://127.0.0.1:{args.port}", flush=True)
         server.serve_forever()

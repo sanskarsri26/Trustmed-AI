@@ -493,6 +493,12 @@ export default function App() {
     }
   };
   const exportConversation = () => {
+    if (active.turns.some((turn) =>
+      turn.evidence.some((source) => /^P\d+$/.test(source.citation)),
+    )) {
+      setToast("Export is unavailable for conversations with patient-experience citations.");
+      return;
+    }
     const markdown =
       `# TrustMedAI conversation\n\nResearch prototype; not medical advice.\n${mode === "sample" ? "Curated sample walkthrough; no model run.\n" : "Local backend output; medical correctness has not been validated.\n"}\n` +
       active.turns

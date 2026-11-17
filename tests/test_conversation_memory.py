@@ -125,10 +125,66 @@ def test_pipeline_retrieves_current_evidence_without_forwarding_history():
     assert result["user_query"] == query
     assert result["resolved_query"] == "What do patients say about Metformin?"
     clinical.search.assert_called_once_with(result["resolved_query"], top_k=5)
-    experience.search.assert_called_once_with(result["resolved_query"])
+    experience.search.assert_called_once_with(
+        result["resolved_query"], scope=("Metformin", "metformin")
+    )
     assert not result["evidence"]
     assert history[0]["content"] not in str(result)
     store.load.assert_called_once_with("one")
+
+
+@pytest.mark.parametrize(
+    "turns",
+    [
+        [
+            ("What is metformin used for?", None, False),
+            ("What do patients say about it?", "Metformin", True),
+        ],
+        [
+            ("What are common side effects of metformin?", None, False),
+            ("What have people experienced?", "Metformin", True),
+            ("Are those reports clinically proven?", "Metformin", False),
+        ],
+        [
+            ("What is type 2 diabetes?", None, False),
+            ("What are some symptoms?", "type 2 diabetes", False),
+            ("How do people describe living with it?", "Diabetes Mellitus, Type 2", True),
+        ],
+        [
+            ("Tell me about metformin.", None, False),
+            ("Now tell me about A1C.", None, False),
+            ("What do patients say about it?", "HbA1c test", True),
+        ],
+        [
+            ("Compare type 1 diabetes and type 2 diabetes.", None, False),
+            ("What have people experienced?", None, False),
+        ],
+    ],
+)
+def test_experience_followup_uses_only_the_active_topic(turns):
+    store, clinical, experience = Mock(), Mock(), Mock()
+    clinical.search.return_value = experience.search.return_value = []
+    context = {}
+    store.load.side_effect = lambda _: ([], dict(context))
+    memory = MemoryRetriever(store, TERMS)
+    pipeline = build_pipeline(
+        TERMS, {"bm25": clinical}, conversation_store=store, experience_retriever=experience
+    )
+    for query, topic, activate in turns:
+        experience.search.reset_mock()
+        result = pipeline.invoke({"user_query": query, "conversation_id": "one", "mode": "bm25"})
+        assert experience.search.called is activate
+        if topic:
+            assert topic in result["resolved_query"]
+        if activate:
+            assert experience.search.call_args.args == (result["resolved_query"],)
+            assert topic in experience.search.call_args.kwargs["scope"]
+        if result["reference_resolution"] == "AMBIGUOUS_REFERENCE":
+            assert "do you mean" in result["final_response"]
+        else:
+            context.update(
+                memory.extract(query, result["understanding"], result["reference_resolution"])
+            )
 
 
 def test_unavailable_memory_asks_for_clarification():
@@ -242,12 +298,13 @@ def test_user_assertion_cannot_verify_a_generated_causal_claim():
     verifier.assert_not_called()
 
 
-def test_browser_reuses_conversation_for_followups_and_topic_switch():
+def test_browser_reuses_conversation_for_followups_and_topic_switch(monkeypatch):
     from threading import Lock
 
     from scripts.serve_voyager_chat import VoyagerChat
     from trustmed.local_chat import ChatRequest
 
+    monkeypatch.delenv("TRUSTMED_NEO4J_PASSWORD", raising=False)
     store, clinical, generator = Mock(), Mock(), Mock()
     clinical.search.return_value = []
     generator.metadata = {}
@@ -308,8 +365,12 @@ def test_browser_reuses_conversation_for_followups_and_topic_switch():
         assert not trace[0]["grounding_request"].evidence
         assert not done["evidence"]
         assert "enough evidence" in done["answer"]
-        assert all(call.args[0] == resolved for call in clinical.search.call_args_list)
-        assert clinical.search.called
+        queries = [call.args[0] for call in clinical.search.call_args_list]
+        assert queries[:2] == [resolved, resolved]
+        if "diagnosed" in resolved:
+            assert queries[2:] == [f"{resolved} diagnostic tests used to confirm a diagnosis"]
+        else:
+            assert len(queries) == 2
     store.create_conversation.assert_called_once()
 
 
