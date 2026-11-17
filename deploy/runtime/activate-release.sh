@@ -13,6 +13,7 @@ base=/opt/trustmed
 release="$base/releases/$sha"
 current="$base/current"
 env_file=/etc/trustmed/server.env
+compose_file=/etc/trustmed/runtime/postgres.compose.yml
 old_release=
 switched=0
 
@@ -27,6 +28,10 @@ done
 [[ -f "$env_file" && ! -L "$env_file" ]] || { echo "Install /etc/trustmed/server.env first." >&2; exit 1; }
 [[ "$(stat -c '%U:%G:%a' "$env_file")" == root:trustmed:640 ]] || {
     echo "server.env must be owned by root:trustmed with mode 0640." >&2
+    exit 1
+}
+[[ -f "$compose_file" && ! -L "$compose_file" && "$(stat -c '%U:%G:%a' "$compose_file")" == root:root:644 ]] || {
+    echo "Install the root-owned /etc/trustmed/runtime/postgres.compose.yml first." >&2
     exit 1
 }
 [[ -f /etc/systemd/system/trustmed-api.service && -f /etc/systemd/system/trustmed-postgres.service && -L /etc/nginx/sites-enabled/trustmed ]] || {
@@ -116,7 +121,7 @@ else
     mv -T -- "$staging" "$release"
 fi
 
-for file in pyproject.toml docker-compose.yml deploy/runtime/postgres.override.yml scripts/serve_voyager_chat.py configs/retrieval.yaml configs/terminology_demo.yaml frontend/dist/index.html; do
+for file in pyproject.toml scripts/serve_voyager_chat.py configs/retrieval.yaml configs/terminology_demo.yaml frontend/dist/index.html; do
     [[ -f "$release/$file" ]] || { echo "Release is missing $file." >&2; exit 1; }
 done
 for artifact in \
@@ -128,7 +133,7 @@ done
 nginx -t
 "$base/venv/bin/python" -m pip check
 TRUSTMED_DB_PORT=55432 docker compose --project-name trustmed --env-file "$env_file" \
-    --file "$release/docker-compose.yml" --file "$release/deploy/runtime/postgres.override.yml" \
+    --file "$compose_file" \
     up --detach --no-deps --wait --wait-timeout 90 postgres
 
 link_release "$release"

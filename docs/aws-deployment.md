@@ -9,6 +9,7 @@ TrustMedAI runs on an Ubuntu 24.04 x86-64 EC2 instance with 8 GiB RAM. Nginx ser
 | Python 3.12 environment | `/opt/trustmed/venv` |
 | Activation command | `/opt/trustmed/bin/activate-release.sh` |
 | Private configuration | `/etc/trustmed/server.env`, owned by `root:trustmed`, mode `0640` |
+| Installed PostgreSQL Compose file | `/etc/trustmed/runtime/postgres.compose.yml`, owned by `root:root`, mode `0644` |
 | Authoritative corpus | `/srv/trustmed/artifacts/corpus/authoritative-v2-next` |
 | Saved embeddings | `/srv/trustmed/artifacts/embeddings/authoritative-v2-next` |
 | Calibration | `/srv/trustmed/artifacts/calibration/trustscore_calibration_v1.json` |
@@ -63,7 +64,7 @@ Copy the corpus, embeddings, calibration and pinned encoder cache separately fro
 
 Run schema migrations and import the verified authoritative snapshot before activating the API, following [PostgreSQL persistence](postgresql_persistence.md). Use the same private environment, corpus and embedding paths. The deployment script starts PostgreSQL but does not run migrations or modify the imported corpus. Back up the database before schema changes, and keep schema changes compatible with the previous release when rollback is required.
 
-All production Compose commands must use `--project-name trustmed`, `--env-file /etc/trustmed/server.env`, and the release's `docker-compose.yml` together with `deploy/runtime/postgres.override.yml`. This fixes the database volume name as `trustmed_trustmed_postgres` and gives PostgreSQL the `unless-stopped` restart policy. Start only the `postgres` service; Neo4j is optional and is not part of this runtime. The `trustmed-postgres.service` unit starts and checks the container before the API after a host reboot. Docker also restarts the container after a daemon restart. Stopping the unit does not remove the container or its volume. Never use `docker compose down --volumes` on this instance. The first database initialization uses the private password; editing the environment file later does not rotate an existing PostgreSQL role's password.
+All production Compose commands must use `--project-name trustmed`, `--env-file /etc/trustmed/server.env`, and the installed `/etc/trustmed/runtime/postgres.compose.yml`. The runtime installer copies this file from reviewed source into a root-owned location outside the release store. Source activation never executes uploaded Compose files as root. This fixes the database volume name as `trustmed_trustmed_postgres` and gives PostgreSQL the `unless-stopped` restart policy. Start only the `postgres` service; Neo4j is optional and is not part of this runtime. The `trustmed-postgres.service` unit starts and checks the container before the API after a host reboot. Docker also restarts the container after a daemon restart. Stopping the unit does not remove the container or its volume. Never use `docker compose down --volumes` on this instance. The first database initialization uses the private password; editing the environment file later does not rotate an existing PostgreSQL role's password.
 
 ## Install the runtime
 
@@ -73,7 +74,7 @@ Run this from the reviewed source tree after preparing the host:
 sudo bash deploy/runtime/install-runtime.sh
 ```
 
-The installer places the root-owned activation tools, systemd units and Nginx site on the instance, validates Nginx, enables the services and starts Nginx. It disables Ubuntu's default Nginx site when that site is the standard symlink. It leaves the API stopped until a release is activated. Re-run it explicitly when changing runtime configuration; source activation does not overwrite the installed services, Nginx configuration or activation tool.
+The installer places the root-owned activation tools, PostgreSQL Compose file, systemd units and Nginx site on the instance, validates Nginx, enables the services and starts Nginx. It disables Ubuntu's default Nginx site when that site is the standard symlink. It leaves the API stopped until a release is activated. Re-run it explicitly when changing runtime configuration; source activation does not overwrite the installed services, Compose file, Nginx configuration or activation tool.
 
 ## Activate a release
 
@@ -103,7 +104,7 @@ Activation takes an exclusive lock, validates the release and required artifacts
 
 If activation fails after selecting the release, it restores the previous symlink, restarts the previous API and checks recovery. A first deployment failure stops the API and removes the failed `current` link. Release directories, database volumes, artifacts, secrets and failed staging directories are preserved. Allow at least 30 minutes for an automated activation command so startup and a possible recovery check can finish.
 
-To select a retained release again, invoke the same command with that release's original staged archive and SHA. Existing release directories are reused only when their `.release-sha` marker matches. Keep the archives and releases needed for rollback; remove older ones only through a separate, reviewed maintenance step.
+To select a retained release again, invoke the same command with that release's original staged archive and SHA. Existing release directories are reused only when their `.release-sha` marker matches; supplying a rebuilt archive for an existing SHA does not replace its extracted files. Package only trusted source for the named commit. Keep the archives and releases needed for rollback; remove older ones only through a separate, reviewed maintenance step.
 
 ## Check the running instance
 
@@ -124,7 +125,7 @@ The loopback Nginx listener remains private even if a security-group rule allows
 
 Use `journalctl -u trustmed-api.service` locally for startup failures. Nginx access logging is disabled. `/api/` strips the prefix and rewrites the upstream Origin to `http://127.0.0.1:8765`, matching the Vite development proxy. NDJSON response buffering and compression are disabled, and request bodies are limited to 64 KiB.
 
-Health checks establish database connectivity and successful startup, including Voyager catalog discovery. They do not exercise an answer, verify corpus provenance in PostgreSQL, or prove answer quality. Run a deliberate end-to-end chat check after the initial data import. See [AWS CI/CD](aws-cicd.md) for the build and SSM release workflow.
+Health checks establish database connectivity and successful startup, including Voyager catalog discovery. They do not exercise an answer, verify corpus provenance in PostgreSQL, or prove answer quality. Run a deliberate end-to-end chat check after the initial data import. See [AWS CI/CD](aws-cicd.md) for the build and SSH release workflow.
 
 ## Add public HTTPS and a team password
 

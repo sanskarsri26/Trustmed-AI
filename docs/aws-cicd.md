@@ -1,77 +1,53 @@
 # GitHub Actions deployment
 
-`.github/workflows/deploy.yml` builds and tests every push to `main`. Once the AWS settings below exist, the same run uploads a release to a private S3 bucket and activates it on one EC2 instance through Systems Manager. Use **Actions → Build and deploy → Run workflow → main** to redeploy the current main commit. Runs are serialized; an active deployment is allowed to finish.
+The workflow tests pull requests and main-branch updates. After verification, a main-branch run streams a checked release over SSH to the existing EC2 instance. AWS accounts whose managed policies restrict IAM identity providers can use this deployment path without changing their account plan or AWS permissions.
 
-The host must first be prepared using [AWS deployment](aws-deployment.md). The application, PostgreSQL data, model files, corpus, and host configuration remain on the instance. Deployment packages contain tracked application source, scripts, configurations, migrations, deployment files, and the built `frontend/dist`. They exclude `.git`, `.env` files, `.local`, data, model weights, and dependencies. Runtime credentials stay in the root-owned host environment file.
+The runtime must first be prepared using [AWS deployment](aws-deployment.md). Corpus files, saved vectors, calibration, PostgreSQL data, model weights and application credentials stay on the host. Release packages contain application source and built frontend assets. They exclude local settings, private keys, generated data, dependencies and Git history.
 
-## AWS setup
+## Restricted deployment account
 
-Use the same AWS account and region for the bucket, instance, and roles. The default region is `us-east-2`. All JSON files in `deploy/iam` are templates: replace every `<...>` value before applying them.
+Create a separate Ed25519 key pair on a trusted computer. Keep the private key out of the repository and off the EC2 host. Copy only the public key to the host, then install the deployment transport from reviewed source:
 
-1. Create a dedicated S3 bucket with all four **Block Public Access** settings enabled, **Bucket owner enforced** object ownership, and default SSE-S3 (`AES256`) encryption. Apply `artifact-bucket-policy.json` to require TLS and explicit AES256 uploads. A lifecycle rule can expire `releases/` objects after a suitable retention period, such as 30 days.
-2. Create an EC2 role using `ec2-trust.json`. Attach AWS's `AmazonSSMManagedInstanceCore` managed policy and the scoped `ec2-artifact-read-policy.json`. Add the role to an instance profile and attach that profile to the deployment instance. Require IMDSv2 on the instance.
-3. Install and start SSM Agent and AWS CLI v2 on the host. Allow outbound HTTPS to the regional Systems Manager endpoints and S3, either through Internet/NAT access or appropriate VPC endpoints. Confirm the instance appears **Online** in Systems Manager. No inbound SSH rule is needed for this workflow.
-4. Tag the instance `TrustMedDeploy=production`. The deployment policy checks both this tag and the exact instance ARN.
-5. Add the IAM OIDC provider `https://token.actions.githubusercontent.com` with audience `sts.amazonaws.com`. Create a separate GitHub deployment role using `github-oidc-trust.json`; attach `github-deploy-policy.json`. This role can upload only under the bucket's `releases/` prefix and send `AWS-RunShellScript` commands only to the designated instance. The EC2 role can read only that artifact prefix in S3.
-
-SSM's `GetCommandInvocation` action does not support resource-level restriction, so its status-read statement uses `Resource: "*"`. The workflow requests only status and prints no command output. See the [AWS Systems Manager authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html) and [tag-based Run Command restrictions](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command-setting-up.html#run-command-setting-up-cmdsec).
-
-## Match the GitHub OIDC subject
-
-Set `<EXACT_MAIN_BRANCH_SUBJECT>` to the exact subject emitted for this repository's `main` branch. The workflow deliberately has no GitHub job `environment`, because adding one changes the subject's branch context.
-
-For the legacy format, the value is:
-
-```text
-repo:sanskarsri26/Trustmed-AI:ref:refs/heads/main
+```bash
+sudo bash deploy/ssh/install.sh /path/to/deployment-key.pub
 ```
 
-For the immutable format, substitute the real numeric owner and repository IDs:
+The installer creates `trustmed-deploy`, a root-owned authorized-keys file with a forced command, and a validating activation wrapper. The deployment key cannot request a shell, SFTP, a pseudo-terminal, agent forwarding or port forwarding. The receiver accepts only `deploy <40-character-commit-sha> <64-character-sha256>` followed by the archive on stdin. Uploads have a 16 MiB size limit and a 120-second deadline.
 
-```text
-repo:sanskarsri26@<OWNER_ID>/Trustmed-AI@<REPOSITORY_ID>:ref:refs/heads/main
-```
+The archive's checksum is verified before activation and again while copying into the root-owned upload store. Symlinks, wrong ownership and writable upload files are rejected. A sudo rule permits only the fixed validating wrapper; the existing archive extractor, health checks and rollback control activation. Root-run Docker commands use the separately installed `/etc/trustmed/runtime/postgres.compose.yml`, never Compose files from an uploaded release. The deployment key can change application code and access its credentials and data, so treat it as privileged.
 
-Repositories created, renamed, or transferred after July 15, 2026 use immutable subjects; older repositories can opt in. Check this repository's Actions OIDC settings and any subject customization before selecting the format. Read the IDs with an authenticated GitHub CLI session if needed:
+SSH password authentication, keyboard-interactive authentication and direct root login are disabled. Your separate Ubuntu administrator key remains available. The public SSH host key must be pinned in GitHub before deployment.
 
-```sh
-gh api repos/sanskarsri26/Trustmed-AI \
-  --jq '{owner: .owner.login, owner_id: .owner.id, repository: .name, repository_id: .id, created_at: .created_at}'
-```
+GitHub-hosted runners have changing source IP addresses. The instance's SSH security-group rule must permit the chosen runner network. For this short-lived demo, port 22 is reachable over IPv4 and accepts keys only. A stable runner network can use a narrower allowlist. HTTP and HTTPS rules serve the password-protected website; PostgreSQL and the Python API remain private.
 
-Keep the trust policy's `StringEquals` match exact and its audience `sts.amazonaws.com`. A repository's creation date alone does not reveal later opt-ins, renames, transfers, or custom subjects. The configured subject must match the emitted claim. See [GitHub's OIDC reference](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims) and [OIDC with AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws).
+## Repository configuration
 
-## Repository variables
-
-In **Settings → Secrets and variables → Actions → Variables**, add:
+Set these Actions variables:
 
 | Variable | Value |
 | --- | --- |
-| `AWS_REGION` | `us-east-2`, or the selected region |
-| `AWS_DEPLOY_ROLE_ARN` | ARN of the GitHub OIDC deployment role |
-| `AWS_DEPLOY_BUCKET` | Private artifact bucket name, without `s3://` |
-| `AWS_INSTANCE_ID` | Exact managed EC2 instance ID |
+| `DEPLOY_HOST` | Instance public IPv4 or hostname |
+| `DEPLOY_SSH_PORT` | `22`, unless another SSH port is configured |
+| `DEPLOY_SSH_HOST_KEY` | One complete known_hosts record: `<host> ssh-ed25519 <public-key>` |
 
-These values identify infrastructure and are not credentials. No AWS access key, secret access key, SSH private key, database password, or model API token belongs in the workflow. GitHub obtains temporary AWS credentials through OIDC; the instance uses its attached role to download the artifact.
+Set the Actions secret `DEPLOY_SSH_KEY` to the dedicated private key. For a nonstandard port, the known_hosts host field is `[host]:port`. Obtain the public host key through a previously verified administrative connection, not an unchecked network scan. The workflow requires strict host-key verification and does not accept an unknown or changed host key.
 
-With any required variable missing, the tests and build still run, and the deployment job is skipped. A manual run from a branch other than `main` also skips deployment. Protect `main` with pull-request review and require the `verify` job before merging. Anyone who can change trusted main-branch code or this workflow can deploy code to the designated host.
+Application API keys and database passwords remain in `/etc/trustmed/server.env`. GitHub needs only the dedicated deployment key. Missing deployment configuration is reported explicitly; it does not turn a successful build into a claim that deployment happened.
 
-## Release behavior
+## Workflow behavior
 
-The verification job runs the Python suite with the declared test, database, graph, and orchestration dependencies, omitting the heavyweight `sentence-transformers` installation. The tests use fake encoders; live Neo4j, opt-in PostgreSQL/Sol tests, real embeddings, and model inference are not established by a passing CI run. Frontend unit tests and a TypeScript/Vite production build must also pass. The host's Python environment and model installation are prepared separately; dependency or system-service changes require the maintenance steps in the deployment guide.
+The verification job runs the Python suite with lightweight test dependencies, frontend unit tests, and the TypeScript/Vite production build. It does not download an embedding model or establish clinical accuracy. Live integration checks remain opt-in.
 
-The checked release is retained as a GitHub workflow artifact for three days. The deployment job validates its SHA-256 checksum, uploads it to `s3://<bucket>/releases/<commit>/<run>-<attempt>.tar.gz` with SSE-S3 encryption, then submits a Run Command to the exact configured instance. The host downloads it using its own role, verifies the checksum again, and runs:
+The release is packaged from tracked source with the built `frontend/dist`, validated against excluded paths, and assigned a SHA-256 digest. A GitHub workflow artifact transfers it to the deploy job. Deployments run only for main, are serialized, and do not cancel an activation already in progress.
 
-```sh
-/opt/trustmed/bin/activate-release.sh /var/lib/trustmed/deploy/<release>.tar.gz <40-character-commit-sha>
-```
+The deploy job writes its private key to a mode-0600 temporary file, validates the pinned host record and artifact digest, and streams the archive through the forced command. Temporary authentication files are removed even on failure. Success is recorded only when remote API/database/Nginx checks pass. The host retains verified archives in `/opt/trustmed/upload-store` for rollback.
 
-The activation script checks the archive, switches the release, restarts the service, and runs readiness checks with rollback on failure. Nginx's initial configuration listens on loopback for an SSH preview; public DNS and HTTPS are separate host setup steps. This workflow does not change the host firewall, publish a public endpoint, run database migrations, or install new Python dependencies.
+Activation preserves the shared Python environment, imported corpus and database. Dependency changes, migrations, the installed PostgreSQL Compose file and service changes require separate host maintenance. Public HTTPS and its team password are installed independently and survive source activation. See the runtime guide for health checks and rollback.
 
-The action references are pinned to complete upstream commit SHAs. When updating them, verify the new commit in the official [actions](https://github.com/actions) or [aws-actions](https://github.com/aws-actions/configure-aws-credentials) repository and review the release notes.
+Anyone who can change trusted main-branch code or its workflow can affect deployment. Require review and the verify job before merging. Rotate a deployment key by replacing the root-owned public key on the instance and updating the encrypted repository secret. Never paste the private key into workflow commands or logs.
 
-## Check a deployment
+## Verify the setup
 
-The Actions summary records the deployed commit and Systems Manager command ID only after the remote activation succeeds. The status polling budget is 35 minutes; the remote command has a two-minute delivery timeout and a 30-minute execution limit to allow readiness checks and rollback. On failure, inspect that command in Systems Manager and the host's `trustmed-api.service` logs, then follow the rollback instructions in [AWS deployment](aws-deployment.md). Application logs and environment values are not copied into Actions output.
+After installing the restricted account, first verify that an attempted shell command is rejected. Then stream one reviewed archive from a trusted computer and compare `/opt/trustmed/current/.release-sha` with its commit. Check the API, public HTTPS authentication and one deliberate chat request.
 
-Before enabling automatic deployment, complete one manual run on `main`, verify the commit recorded in `/opt/trustmed/current/.release-sha`, and check the UI and `/health` through the host access method. Local validation of these files does not confirm that the AWS roles, bucket, SSM connection, or production application are configured.
+Open a pull request and require the hosted verification job. After merging, inspect the deploy job and the recorded host commit. A passing local build or prepared workflow does not establish that a GitHub-hosted runner can reach SSH or activate a release.

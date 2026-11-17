@@ -7,12 +7,11 @@ PartOf=docker.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-WorkingDirectory=/opt/trustmed/current
+WorkingDirectory=/etc/trustmed/runtime
 Environment=TRUSTMED_DB_PORT=55432
 ExecStart=/usr/bin/docker compose --project-name trustmed \
     --env-file /etc/trustmed/server.env \
-    --file /opt/trustmed/current/docker-compose.yml \
-    --file /opt/trustmed/current/deploy/runtime/postgres.override.yml \
+    --file /etc/trustmed/runtime/postgres.compose.yml \
     up --detach --no-deps --wait --wait-timeout 90 postgres
 TimeoutStartSec=120
 UMask=0027

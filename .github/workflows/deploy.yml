@@ -100,135 +100,107 @@ jobs:
           retention-days: 3
 
       - name: Report deployment configuration
-        if: vars.AWS_DEPLOY_ROLE_ARN == '' || vars.AWS_DEPLOY_BUCKET == '' || vars.AWS_INSTANCE_ID == ''
+        if: vars.DEPLOY_HOST == '' || vars.DEPLOY_SSH_HOST_KEY == ''
         run: |
-          echo 'Build passed. Deployment is disabled until AWS_DEPLOY_ROLE_ARN, AWS_DEPLOY_BUCKET, and AWS_INSTANCE_ID are configured.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Build passed. Deployment is disabled until DEPLOY_HOST and DEPLOY_SSH_HOST_KEY are configured.' >> "$GITHUB_STEP_SUMMARY"
+
 
   deploy:
     needs: verify
     if: >-
       github.ref == 'refs/heads/main' &&
-      vars.AWS_DEPLOY_ROLE_ARN != '' &&
-      vars.AWS_DEPLOY_BUCKET != '' &&
-      vars.AWS_INSTANCE_ID != ''
+      vars.DEPLOY_HOST != '' &&
+      vars.DEPLOY_SSH_HOST_KEY != ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    permissions:
-      contents: read
-      id-token: write
+    timeout-minutes: 30
     env:
-      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-2' }}
-      AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-      AWS_DEPLOY_BUCKET: ${{ vars.AWS_DEPLOY_BUCKET }}
-      AWS_INSTANCE_ID: ${{ vars.AWS_INSTANCE_ID }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT || '22' }}
+      DEPLOY_SSH_HOST_KEY: ${{ vars.DEPLOY_SSH_HOST_KEY }}
       RELEASE_SHA256: ${{ needs.verify.outputs.release_sha256 }}
-      AWS_PAGER: ''
     steps:
+      - name: Check deployment credentials
+        id: configuration
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo 'Build passed. Deployment is disabled until DEPLOY_SSH_KEY is configured.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        if: steps.configuration.outputs.ready == 'true'
         with:
           name: release-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release
 
-      - name: Validate deployment inputs and artifact
+      - name: Validate release and prepare pinned SSH authentication
+        if: steps.configuration.outputs.ready == 'true'
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           python - <<'PY'
+          import base64
           import hashlib
+          import ipaddress
           import os
           import re
           from pathlib import Path
 
-          patterns = {
-              "AWS_REGION": r"[a-z]{2}(?:-gov)?-[a-z]+-\d",
-              "AWS_DEPLOY_ROLE_ARN": r"arn:aws:iam::\d{12}:role/[A-Za-z0-9+=,.@_/-]+",
-              "AWS_DEPLOY_BUCKET": r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]",
-              "AWS_INSTANCE_ID": r"i-(?:[0-9a-f]{8}|[0-9a-f]{17})",
-              "GITHUB_SHA": r"[0-9a-f]{40}",
-              "RELEASE_SHA256": r"[0-9a-f]{64}",
-          }
-          for key, pattern in patterns.items():
-              if not re.fullmatch(pattern, os.environ[key]):
-                  raise SystemExit(f"Invalid {key}")
-          release = Path(os.environ["RUNNER_TEMP"]) / "release/release.tar.gz"
-          if hashlib.file_digest(release.open("rb"), "sha256").hexdigest() != os.environ["RELEASE_SHA256"]:
+          host = os.environ["DEPLOY_HOST"]
+          try:
+              ipaddress.IPv4Address(host)
+          except ValueError:
+              if len(host) > 253 or any(
+                  not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+                  for label in host.split(".")
+              ):
+                  raise SystemExit("Invalid deployment host")
+          port = os.environ["DEPLOY_SSH_PORT"]
+          if not port.isdecimal() or not 1 <= int(port) <= 65535:
+              raise SystemExit("Invalid SSH port")
+          for name, size in (("GITHUB_SHA", 40), ("RELEASE_SHA256", 64)):
+              if not re.fullmatch("[0-9a-f]{" + str(size) + "}", os.environ[name]):
+                  raise SystemExit("Invalid release identity")
+          temporary = Path(os.environ["RUNNER_TEMP"])
+          archive = temporary / "release/release.tar.gz"
+          if archive.stat().st_size > 16 * 1024 * 1024:
+              raise SystemExit("Release exceeds the 16 MiB upload limit")
+          if hashlib.file_digest(archive.open("rb"), "sha256").hexdigest() != os.environ["RELEASE_SHA256"]:
               raise SystemExit("Release checksum mismatch")
+          record = os.environ["DEPLOY_SSH_HOST_KEY"].strip()
+          fields = record.split()
+          expected_host = host if int(port) == 22 else f"[{host}]:{port}"
+          if len(fields) != 3 or fields[0] != expected_host or fields[1] != "ssh-ed25519":
+              raise SystemExit("SSH host key does not match the configured host")
+          base64.b64decode(fields[2], validate=True)
+          (temporary / "deploy-known-hosts").write_text(record + "\n")
+          key = os.environ["DEPLOY_SSH_KEY"].replace("\r\n", "\n").strip() + "\n"
+          if not key.startswith("-----BEGIN OPENSSH PRIVATE KEY-----\n") or not key.endswith("-----END OPENSSH PRIVATE KEY-----\n"):
+              raise SystemExit("Invalid deployment private key format")
+          descriptor = os.open(temporary / "deploy-key", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+          with os.fdopen(descriptor, "w") as destination:
+              destination.write(key)
           PY
 
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
-        with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-          role-session-name: trustmed-${{ github.run_id }}
-          role-duration-seconds: 3600
-          mask-aws-account-id: true
-
-      - name: Upload encrypted release
+      - name: Stream release to the restricted deployment account
+        if: steps.configuration.outputs.ready == 'true'
         run: |
-          key="releases/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
-          aws s3api put-object --bucket "$AWS_DEPLOY_BUCKET" --key "$key" \
-            --body "$RUNNER_TEMP/release/release.tar.gz" \
-            --server-side-encryption AES256 --checksum-algorithm SHA256 > /dev/null
-          echo "RELEASE_KEY=$key" >> "$GITHUB_ENV"
+          ssh -T -i "$RUNNER_TEMP/deploy-key" \
+            -p "$DEPLOY_SSH_PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/deploy-known-hosts" \
+            -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no \
+            -o ConnectTimeout=20 -o ServerAliveInterval=20 -o ServerAliveCountMax=6 \
+            "trustmed-deploy@$DEPLOY_HOST" \
+            "deploy $GITHUB_SHA $RELEASE_SHA256" < "$RUNNER_TEMP/release/release.tar.gz"
+          echo "Deployed commit ${GITHUB_SHA}; remote health checks passed." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Activate release through Systems Manager
+      - name: Remove temporary authentication files
+        if: always()
         run: |
-          python - <<'PY'
-          import json
-          import os
-          import shlex
-          from pathlib import Path
-
-          quote = shlex.quote
-          sha = os.environ["GITHUB_SHA"]
-          name = f"{sha}-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}.tar.gz"
-          archive = f"/var/lib/trustmed/deploy/{name}"
-          uri = f"s3://{os.environ['AWS_DEPLOY_BUCKET']}/{os.environ['RELEASE_KEY']}"
-          commands = [
-              "set -eu",
-              "umask 077",
-              "install -d -m 0700 /var/lib/trustmed/deploy",
-              "trap " + quote("rm -f " + quote(archive)) + " EXIT",
-              f"aws s3 cp {quote(uri)} {quote(archive)} --region {quote(os.environ['AWS_REGION'])} --only-show-errors",
-              "printf '%s  %s\\n' " + quote(os.environ["RELEASE_SHA256"]) + " " + quote(archive)
-              + " | sha256sum --check --status",
-              f"/opt/trustmed/bin/activate-release.sh {quote(archive)} {quote(sha)}",
-          ]
-          params = {"commands": commands, "executionTimeout": ["1800"]}
-          target = Path(os.environ["RUNNER_TEMP"]) / "ssm-parameters.json"
-          target.write_text(json.dumps(params))
-          PY
-          command_id=$(aws ssm send-command \
-            --document-name AWS-RunShellScript \
-            --instance-ids "$AWS_INSTANCE_ID" \
-            --comment "TrustMed release ${GITHUB_SHA}" \
-            --timeout-seconds 120 \
-            --parameters "file://$RUNNER_TEMP/ssm-parameters.json" \
-            --query Command.CommandId --output text)
-          echo "SSM_COMMAND_ID=$command_id" >> "$GITHUB_ENV"
-
-      - name: Wait for release health checks
-        run: |
-          for attempt in $(seq 1 210); do
-            if ! status=$(aws ssm get-command-invocation \
-              --command-id "$SSM_COMMAND_ID" --instance-id "$AWS_INSTANCE_ID" \
-              --query Status --output text 2> "$RUNNER_TEMP/ssm-status.err"); then
-              if grep -q InvocationDoesNotExist "$RUNNER_TEMP/ssm-status.err"; then
-                sleep 10
-                continue
-              fi
-              echo '::error::Unable to read deployment status from Systems Manager.'
-              exit 1
-            fi
-            case "$status" in
-              Success)
-                echo "Deployed commit ${GITHUB_SHA}. Systems Manager command: ${SSM_COMMAND_ID}." >> "$GITHUB_STEP_SUMMARY"
-                exit 0
-                ;;
-              Cancelled|TimedOut|Failed)
-                echo "::error::Deployment ended with status ${status}. Inspect Systems Manager command ${SSM_COMMAND_ID}."
-                exit 1
-                ;;
-            esac
-            sleep 10
-          done
-          echo "::error::Deployment status timed out. Inspect Systems Manager command ${SSM_COMMAND_ID}."
-          exit 1
+          rm -f -- "$RUNNER_TEMP/deploy-key" "$RUNNER_TEMP/deploy-known-hosts"

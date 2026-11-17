@@ -16,6 +16,8 @@ docker compose version >/dev/null
 
 install -d -o root -g trustmed -m 0755 /opt/trustmed /opt/trustmed/bin /opt/trustmed/releases
 install -d -o root -g trustmed -m 0750 /etc/trustmed
+install -d -o root -g root -m 0755 /etc/trustmed/runtime
+install -m 0644 -o root -g root "$runtime_dir/postgres.compose.yml" /etc/trustmed/runtime/postgres.compose.yml
 install -m 0755 -o root -g root "$runtime_dir/activate-release.sh" /opt/trustmed/bin/activate-release.sh
 install -m 0755 -o root -g root "$runtime_dir/extract-release.py" /opt/trustmed/bin/extract-release.py
 install -m 0644 -o root -g root "$runtime_dir/trustmed-api.service" /etc/systemd/system/trustmed-api.service
