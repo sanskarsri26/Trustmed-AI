@@ -1,21 +1,28 @@
 """Serve verified Voyager answers through the existing loopback chat protocol."""
 
 import argparse
+import logging
+from contextlib import ExitStack
 from pathlib import Path
 from threading import Lock
 from time import perf_counter
 
+from neo4j.exceptions import ConfigurationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from trustmed.db.conversation import PostgresConversationStore
+from trustmed.db.experience import ExperienceRepository
 from trustmed.db.session import session_factory
+from trustmed.knowledge_graph.neo4j_projection import connect, database
 from trustmed.local_chat import LocalChatServer, handler_for
 from trustmed.orchestration.pipeline import build_pipeline
 from trustmed.orchestration.voyager import VoyagerGroundedGenerator
 from trustmed.retrieval.bm25 import BM25Retriever
 from trustmed.retrieval.config import load_retrieval_config
 from trustmed.retrieval.dense import DenseRetriever
+from trustmed.retrieval.experience import PatientExperienceRetriever
+from trustmed.retrieval.graph import GraphRetriever
 from trustmed.retrieval.hybrid import HybridRetriever
 from trustmed.schemas.common import SourceType
 from trustmed.terminology.curated import CuratedTerminology
@@ -24,7 +31,7 @@ from trustmed.verification.grounded import postgres_provenance
 
 
 class VoyagerChat:
-    def __init__(self, chunks, embeddings, calibration=None):
+    def __init__(self, chunks, embeddings, calibration=None, *, experience_artifacts=None):
         config = load_retrieval_config(Path("configs/retrieval.yaml"))
         dense = DenseRetriever.from_artifacts(chunks, embeddings, config.dense)
         if any(chunk.source_type != SourceType.AUTHORITATIVE_MEDICAL for chunk in dense.chunks):
@@ -37,12 +44,33 @@ class VoyagerChat:
         }
         self.config = config
         self.terms = CuratedTerminology(Path("configs/terminology_demo.yaml"))
+        self.aliases = {}
+        for (_, alias), (system, candidate) in self.terms.concepts.items():
+            self.aliases.setdefault((system, str(candidate["id"])), []).append(alias)
         self.sessions = session_factory()
+        self.experience_artifacts = experience_artifacts
         self.conversations = PostgresConversationStore(self.sessions)
         self.generator = VoyagerGroundedGenerator()
         self.calibration = Calibration.load(calibration) if calibration else None
         self.lock = Lock()
         self.info = {"provider": "ASU_VOYAGER", "model": self.generator.metadata["model"]}
+
+    def search(self, query, *, scope=()):
+        """Load the independent experience lane only for an eligible question."""
+        try:
+            with self.sessions() as session:
+                chunks = ExperienceRepository(session).list_chunks()
+        except SQLAlchemyError:
+            raise RuntimeError("Experience storage unavailable") from None
+        if self.experience_artifacts:
+            try:
+                retriever = PatientExperienceRetriever(
+                    chunks, self.config, artifacts=self.experience_artifacts
+                )
+                return retriever.search(query, scope=scope)
+            except (OSError, ValueError, RuntimeError, KeyError, TypeError, ImportError, EOFError):
+                logging.warning("experience_retrieval status=dense_unavailable fallback=bm25")
+        return PatientExperienceRetriever(chunks, self.config).search(query, scope=scope)
 
     def health(self):
         try:
@@ -61,15 +89,25 @@ class VoyagerChat:
         yield {"type": "evidence", "evidence": [], "retrieval_s": 0}
         start = perf_counter()
         try:
-            with self.lock, self.sessions() as session:
+            with self.lock, self.sessions() as session, ExitStack() as resources:
                 key = str(request.conversation_id) if request.conversation_id else None
                 if key is not None and self.conversations.get_conversation(key) is None:
                     yield {"type": "error", "error": "Conversation not found. Start a new chat."}
                     return
                 key = key or self.conversations.create_conversation()
+                retrievers = dict(self.retrievers)
+                try:
+                    driver = resources.enter_context(connect())
+                except (ConfigurationError, ValueError):
+                    graph_configured = False
+                else:
+                    graph_configured = True
+                    retrievers["graph"] = GraphRetriever(driver, database(), session, self.aliases)
                 pipeline = build_pipeline(
                     self.terms,
-                    self.retrievers,
+                    retrievers,
+                    graph_configured=graph_configured,
+                    experience_retriever=self,
                     **self.config.hybrid.model_dump(),
                     generator=self.generator,
                     verifier=self.generator.verify,
@@ -82,6 +120,13 @@ class VoyagerChat:
                         "user_query": request.messages[-1].content,
                         "conversation_id": key,
                     }
+                )
+                logging.info(
+                    "retrieval mode=%s candidates=%s status=%s experience=%s",
+                    result.get("mode", "not_run"),
+                    result.get("retrieval_trace", {}),
+                    result.get("retrieval_status", {}),
+                    result.get("experience_query_reason", "not_run"),
                 )
                 if trace is not None:
                     trace(result)
@@ -103,7 +148,14 @@ class VoyagerChat:
             yield {"type": "error", "error": "Voyager could not complete the answer. Try again."}
             return
         grounding = result.get("grounding_request")
-        passages = {row.evidence_id: row.passage for row in grounding.evidence} if grounding else {}
+        passages = (
+            {
+                row.evidence_id: row.passage
+                for row in (*grounding.evidence, *grounding.patient_experience_evidence)
+            }
+            if grounding
+            else {}
+        )
         sources = [
             {
                 "citation": row["evidence_id"],
@@ -113,7 +165,7 @@ class VoyagerChat:
                 "url": row["url"],
                 "text": passages[row["evidence_id"]].passage_text,
             }
-            for row in answer["citations"]
+            for row in (*answer["citations"], *answer.get("patient_experience_citations", []))
         ]
         calls = answer["model_metadata"].get("requests", [])
         totals = {}
@@ -149,9 +201,19 @@ def main():
     parser.add_argument("--chunks", required=True, type=Path)
     parser.add_argument("--embeddings", required=True, type=Path)
     parser.add_argument("--calibration", type=Path)
+    parser.add_argument("--experience-chunks", type=Path)
+    parser.add_argument("--experience-embeddings", type=Path)
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    chat = VoyagerChat(args.chunks, args.embeddings, args.calibration)
+    if bool(args.experience_chunks) != bool(args.experience_embeddings):
+        parser.error("Supply both experience artifact paths")
+    artifacts = (
+        (args.experience_chunks, args.experience_embeddings) if args.experience_chunks else None
+    )
+    logging.basicConfig(level=logging.INFO)
+    chat = VoyagerChat(
+        args.chunks, args.embeddings, args.calibration, experience_artifacts=artifacts
+    )
     with LocalChatServer(("127.0.0.1", args.port), handler_for(chat)) as server:
         print(f"Voyager chat ready on http://127.0.0.1:{args.port}", flush=True)
         server.serve_forever()

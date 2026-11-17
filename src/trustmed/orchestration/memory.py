@@ -44,12 +44,29 @@ IMPLICIT_FOLLOWUPS = (
     (
         re.compile(r"^what are (?:some |the |common )?symptoms[?!.]*$", re.I),
         "MedicalCondition",
-        "What are the symptoms",
+        "What are the symptoms of {topic}?",
     ),
     (
         re.compile(r"^what are (?:some |the |common )?side effects[?!.]*$", re.I),
         "TreatmentOrIntervention",
-        "What are the side effects",
+        "What are the side effects of {topic}?",
+    ),
+    (
+        re.compile(r"^what have (?:patients|people|users|others) experienced[?!.]*$", re.I),
+        None,
+        "What have people experienced with {topic}?",
+    ),
+    (
+        re.compile(
+            r"^what side effects do (?:patients|people|users) report experiencing[?!.]*$", re.I
+        ),
+        "TreatmentOrIntervention",
+        "What side effects do people report experiencing with {topic}?",
+    ),
+    (
+        re.compile(r"^are those reports clinically proven[?!.]*$", re.I),
+        None,
+        "Are those reports about {topic} clinically proven?",
     ),
 )
 
@@ -180,11 +197,11 @@ class MemoryRetriever:
         entity = active[0]
         name = entity["canonical_name"]
         if implicit:
-            kind, prefix = implicit
-            if entity.get("entity_type") != kind:
+            kind, template = implicit
+            if kind is not None and entity.get("entity_type") != kind:
                 return query, "UNRESOLVED_REFERENCE"
             label = "type 2 diabetes" if name == "Diabetes Mellitus, Type 2" else name
-            return f"{prefix} of {label}?", "MEMORY"
+            return template.format(topic=label), "MEMORY"
         if any(
             match[0].lower() == "that test" and entity.get("entity_type") != "LaboratoryTest"
             for match in matches

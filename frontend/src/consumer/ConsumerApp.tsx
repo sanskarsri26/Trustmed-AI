@@ -115,7 +115,10 @@ function SourceList({
               <span className="consumer-source-number">{source.citation}</span>
               <span className="consumer-source-title">
                 {source.title || "Untitled source"}
-                <small>{domain(source.url)}</small>
+                <small>
+                  {source.citation.startsWith("P") && "Patient experience (anecdotal) · "}
+                  {domain(source.url)}
+                </small>
               </span>
               <ChevronDown size={15} aria-hidden="true" />
             </summary>

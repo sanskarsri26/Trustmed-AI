@@ -63,7 +63,7 @@ function isEvidence(value: unknown): value is Evidence[] {
     if (
       !isObject(item) ||
       typeof item.citation !== "string" ||
-      !/^[SE][1-9]\d*$/.test(item.citation) ||
+      !/^[SEP][1-9]\d*$/.test(item.citation) ||
       citations.has(item.citation) ||
       typeof item.chunk_id !== "string" ||
       !item.chunk_id ||

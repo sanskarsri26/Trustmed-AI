@@ -8,12 +8,25 @@ from trustmed.retrieval.dense import DenseRetriever
 from trustmed.retrieval.fusion import fuse_rankings
 from trustmed.schemas.common import SourceType
 from trustmed.schemas.grounding import ExperienceEvidence
+from trustmed.terminology.query_matching import resolve_aliases
 
 EXPERIENCE_QUERY = re.compile(
-    r"\b(?:lived experience|patient experiences?|side.effect experiences?|"
-    r"what do (?:patients|people) (?:say|report)|what is it like|day.to.day)\b",
+    r"\b(?:lived experiences?|patient experiences?|side[- ]effect experiences?|"
+    r"firsthand accounts?|personal accounts?|(?:patients|people|users|others)['’]s? experiences?|"
+    r"what (?:is|was) it like|patient reports? (?:consistent|align)|"
+    r"(?:patients|people|users|others|reviewers|reviews)\s+"
+    r"(?:say|feel|report(?:ed)?|experienc(?:e|ed)|describ(?:e|ed)|notic(?:e|ed)))\b",
     re.I,
 )
+PROOF_QUESTION = re.compile(
+    r"\b(?:do|does|can|could|are)\s+(?:those\s+)?(?:patient\s+)?"
+    r"(?:reports?|experiences?|anecdotes?)\b[^?;]*\b(?:prove|establish|clinically proven)\b",
+    re.I,
+)
+
+
+def requests_experiences(query):
+    return bool(EXPERIENCE_QUERY.search(query) and not PROOF_QUESTION.search(query))
 
 
 class PatientExperienceRetriever:
@@ -36,12 +49,24 @@ class PatientExperienceRetriever:
             self.dense = saved
         self.fusion = config.hybrid
 
-    def search(self, query, top_k=3):
-        results = self.bm25.search(query, top_k=max(top_k, self.fusion.candidate_k))
+    def search(self, query, top_k=3, *, scope=()):
+        def in_scope(rows):
+            if not scope:
+                return rows
+            return [
+                row
+                for row in rows
+                if resolve_aliases(row.evidence.passage_text, (("topic", scope),))
+            ]
+
+        depth = len(self.bm25.chunks) if scope else max(top_k, self.fusion.candidate_k)
+        if not depth:
+            return []
+        results = in_scope(self.bm25.search(query, top_k=depth))
         if self.dense:
             results = fuse_rankings(
                 query,
-                {"bm25": results, "dense": self.dense.search(query, self.fusion.candidate_k)},
+                {"bm25": results, "dense": in_scope(self.dense.search(query, depth))},
                 top_k=top_k,
                 rrf_k=self.fusion.rrf_k,
             )

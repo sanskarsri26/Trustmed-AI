@@ -13,6 +13,7 @@ from trustmed.orchestration.finalization import finalize
 from trustmed.orchestration.grounding import (
     MODEL,
     GenerationError,
+    QwenGrounding,
     QwenSolGenerator,
     build_grounding_request,
 )
@@ -78,6 +79,48 @@ def supported(*args):
 
 def check(*args):
     return True
+
+
+def test_ogtt_claim_must_preserve_nonpregnant_population():
+    item = evidence(
+        "E2",
+        text=(
+            "An oral glucose tolerance test (OGTT) is used to diagnose gestational diabetes. "
+            "If you aren't pregnant, it's sometimes used to confirm a diagnosis of "
+            "prediabetes or type 2 diabetes. You will need to fast for this test."
+        ),
+    )
+    original = (
+        "The oral glucose tolerance test (OGTT) may be used to confirm a diagnosis of "
+        "prediabetes or type 2 diabetes and requires fasting."
+    )
+    repaired = (
+        "In people who are not pregnant, the oral glucose tolerance test (OGTT) "
+        "may be used to confirm a diagnosis of prediabetes or type 2 diabetes."
+    )
+    generator = QwenGrounding()
+
+    def complete(instructions, payload, schema, *, max_tokens):
+        assert "pregnancy status and age" in instructions
+        assert payload["evidence"]["evidence_id"] == "E2"
+        return schema(
+            state="SUPPORTED",
+            scope="BROADENED" if payload["claim"] == original else "PRESERVED",
+            rationale="The passage limits this use to people who are not pregnant.",
+        )
+
+    generator._complete = Mock(side_effect=complete)
+    rows = verify_draft(
+        request(item),
+        draft(claim(original, ("E2",)), claim(repaired, ("E2",), key="G2")),
+        generator.verify,
+        check,
+        "fixture",
+    )
+    assert [(row.state, row.verified_evidence_ids) for row in rows] == [
+        ("INSUFFICIENT", []),
+        ("SUPPORTED", ["E2"]),
+    ]
 
 
 def test_exact_score_and_factor_bounds():
@@ -359,6 +402,101 @@ def test_context_is_deduplicated_diverse_and_bounded():
     assert [item.passage.source_name for item in result.evidence] == ["MedlinePlus", "CDC"]
     assert result.evidence_profile["omitted"] == 1
     assert not build_grounding_request(state, max_evidence_tokens=1).evidence
+
+
+def test_diagnosis_grounding_includes_complementary_passage_below_fusion_cutoff():
+    def row(identifier, section, text):
+        passage = evidence(identifier, text=text).passage
+        passage = passage.model_copy(
+            update={"document_id": identifier, "metadata": {"section_title": section}}
+        )
+        return RetrievalResult(
+            query="How is type 2 diabetes diagnosed?",
+            chunk_id=passage.chunk_id,
+            rank=1,
+            score=1,
+            retriever="dense",
+            evidence=passage,
+        )
+
+    overview = row("E1", "How is type 2 diabetes diagnosed?", "Diagnostic blood tests vary.")
+    other = row("E2", "How is prediabetes diagnosed?", "Tests also screen for prediabetes.")
+    supplement = row(
+        "E3",
+        "What happens during a diabetes test?",
+        "A blood test can diagnose diabetes. It may be repeated to confirm a diagnosis.",
+    )
+    direct = row(
+        "E4",
+        "Blood tests",
+        "A tolerance test is sometimes used to confirm a diagnosis of type 2 diabetes.",
+    )
+    state = SimpleNamespace(
+        specialist_responses=[],
+        specialist_trace={},
+        final_results=[overview, other],
+        retrieval_results={"dense": [overview, other, supplement]},
+        user_query=overview.query,
+        request_id="diagnosis",
+        understanding=SimpleNamespace(
+            resolved_entities=[
+                SimpleNamespace(
+                    canonical_name="Diabetes Mellitus, Type 2", entity_type="MedicalCondition"
+                )
+            ],
+            intent_labels=[],
+        ),
+    )
+    result = build_grounding_request(state, max_items=2)
+    assert [item.passage.chunk_id for item in result.evidence] == [
+        overview.chunk_id,
+        supplement.chunk_id,
+    ]
+    state.diagnostic_candidates = [direct]
+    result = build_grounding_request(state, max_items=3)
+    generator = QwenGrounding()
+    generator.metadata = {"max_tokens": 640}
+
+    def complete(instructions, payload, schema, *, max_tokens):
+        if "diagnostic_plan" not in payload:
+            assert "question" not in payload
+            return draft(
+                claim("The blood test may be repeated to confirm a diagnosis.", ids=("E3",))
+            )
+        assert "review all directly applicable passages" in instructions
+        assert "conditional confirmation" in instructions
+        assert payload["diagnostic_plan"] == {
+            "diagnostic options": "E1",
+            "condition-specific confirmation options": "E2",
+            "conditional repeat testing": "E3",
+        }
+        assert [item["passage"] for item in payload["evidence"]] == [
+            overview.evidence.passage_text,
+            direct.evidence.passage_text,
+            supplement.evidence.passage_text,
+        ]
+        return draft(
+            claim(direct.evidence.passage_text, ids=("E2",)),
+            claim("The blood test may be repeated to confirm a diagnosis.", ids=("E3",), key="G2"),
+        )
+
+    generator._complete = Mock(side_effect=complete)
+    generator.assess_answer_relevance = Mock(return_value="ANSWER_RELEVANT")
+    answer = finalize(result, generator, supported, check)
+    assert [row.evidence_id for row in answer.citations] == ["E2", "E3"]
+
+    # A plausible first draft may cover one source and still omit confirmation.
+    generator._complete = Mock(
+        side_effect=[
+            draft(claim(direct.evidence.passage_text, ids=("E2",))),
+            draft(claim("The blood test may be repeated to confirm a diagnosis.", ids=("E3",))),
+        ]
+    )
+    answer = finalize(result, generator, supported, check)
+    assert [row.evidence_id for row in answer.citations] == ["E2", "E3"]
+    assert generator._complete.call_args.args[1]["evidence"] == [
+        {"evidence_id": "E3", "passage": supplement.evidence.passage_text}
+    ]
 
 
 def test_graph_rule_requires_supporting_sentence():

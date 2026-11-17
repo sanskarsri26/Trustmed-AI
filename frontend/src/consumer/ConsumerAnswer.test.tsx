@@ -25,6 +25,15 @@ function markup(text: string, evidence = [source], sourcePrefix = "turn-one") {
 }
 
 describe("ConsumerAnswer", () => {
+  it("links anecdotal and authoritative citations to their individual passages", () => {
+    const html = markup("A clinical statement [E1].\n\nAn anecdote [P1].", [
+      { ...source, citation: "E1" },
+      { ...source, citation: "P1", chunk_id: "anecdote" },
+    ]);
+    expect(html).toContain('href="#turn-one-E1"');
+    expect(html).toContain('href="#turn-one-P1"');
+  });
+
   it("links returned citations to the matching source section and leaves unknown references unavailable", () => {
     const html = markup("One statement [S1]. Another [S2]. Unknown [S9].", [
       source,
