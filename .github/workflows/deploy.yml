@@ -1,0 +1,234 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trustmed-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      release_sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.11'
+
+      - name: Install Python test dependencies
+        run: |
+          python -m pip install --no-deps -e .
+          python - <<'PY'
+          import subprocess
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+          dependencies = [
+              requirement for requirement in project["dependencies"]
+              if not requirement.startswith("sentence-transformers")
+          ]
+          for extra in ("dev", "database", "graph", "orchestration"):
+              dependencies.extend(project["optional-dependencies"][extra])
+          subprocess.run([sys.executable, "-m", "pip", "install", *dependencies], check=True)
+          PY
+
+      - name: Run Python tests
+        run: python -m pytest -q -m "not neo4j_integration"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Test and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Package release
+        id: package
+        run: |
+          git archive --format=tar HEAD \
+            pyproject.toml alembic.ini docker-compose.yml \
+            src scripts configs alembic deploy > "$RUNNER_TEMP/release.tar"
+          tar -rf "$RUNNER_TEMP/release.tar" frontend/dist
+          gzip -n "$RUNNER_TEMP/release.tar"
+          python - <<'PY'
+          import os
+          import tarfile
+          from pathlib import PurePosixPath
+
+          with tarfile.open(os.environ["RUNNER_TEMP"] + "/release.tar.gz") as release:
+              for member in release:
+                  path = PurePosixPath(member.name)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit("Unsafe release path")
+                  if any(part in {".git", ".local", "node_modules", "__pycache__"}
+                         or part.startswith(".env") for part in path.parts):
+                      raise SystemExit("Excluded file in release")
+                  if path.parts[0] == "data" or path.suffix in {".pem", ".key", ".p12", ".pfx"}:
+                      raise SystemExit("Excluded file in release")
+                  if not (member.isfile() or member.isdir()):
+                      raise SystemExit("Release contains a link or special file")
+          PY
+          digest=$(sha256sum "$RUNNER_TEMP/release.tar.gz" | cut -d ' ' -f 1)
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Report deployment configuration
+        if: vars.AWS_DEPLOY_ROLE_ARN == '' || vars.AWS_DEPLOY_BUCKET == '' || vars.AWS_INSTANCE_ID == ''
+        run: |
+          echo 'Build passed. Deployment is disabled until AWS_DEPLOY_ROLE_ARN, AWS_DEPLOY_BUCKET, and AWS_INSTANCE_ID are configured.' >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: verify
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      vars.AWS_DEPLOY_ROLE_ARN != '' &&
+      vars.AWS_DEPLOY_BUCKET != '' &&
+      vars.AWS_INSTANCE_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-2' }}
+      AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+      AWS_DEPLOY_BUCKET: ${{ vars.AWS_DEPLOY_BUCKET }}
+      AWS_INSTANCE_ID: ${{ vars.AWS_INSTANCE_ID }}
+      RELEASE_SHA256: ${{ needs.verify.outputs.release_sha256 }}
+      AWS_PAGER: ''
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release
+
+      - name: Validate deployment inputs and artifact
+        run: |
+          python - <<'PY'
+          import hashlib
+          import os
+          import re
+          from pathlib import Path
+
+          patterns = {
+              "AWS_REGION": r"[a-z]{2}(?:-gov)?-[a-z]+-\d",
+              "AWS_DEPLOY_ROLE_ARN": r"arn:aws:iam::\d{12}:role/[A-Za-z0-9+=,.@_/-]+",
+              "AWS_DEPLOY_BUCKET": r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]",
+              "AWS_INSTANCE_ID": r"i-(?:[0-9a-f]{8}|[0-9a-f]{17})",
+              "GITHUB_SHA": r"[0-9a-f]{40}",
+              "RELEASE_SHA256": r"[0-9a-f]{64}",
+          }
+          for key, pattern in patterns.items():
+              if not re.fullmatch(pattern, os.environ[key]):
+                  raise SystemExit(f"Invalid {key}")
+          release = Path(os.environ["RUNNER_TEMP"]) / "release/release.tar.gz"
+          if hashlib.file_digest(release.open("rb"), "sha256").hexdigest() != os.environ["RELEASE_SHA256"]:
+              raise SystemExit("Release checksum mismatch")
+          PY
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: trustmed-${{ github.run_id }}
+          role-duration-seconds: 3600
+          mask-aws-account-id: true
+
+      - name: Upload encrypted release
+        run: |
+          key="releases/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
+          aws s3api put-object --bucket "$AWS_DEPLOY_BUCKET" --key "$key" \
+            --body "$RUNNER_TEMP/release/release.tar.gz" \
+            --server-side-encryption AES256 --checksum-algorithm SHA256 > /dev/null
+          echo "RELEASE_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Activate release through Systems Manager
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import shlex
+          from pathlib import Path
+
+          quote = shlex.quote
+          sha = os.environ["GITHUB_SHA"]
+          name = f"{sha}-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}.tar.gz"
+          archive = f"/var/lib/trustmed/deploy/{name}"
+          uri = f"s3://{os.environ['AWS_DEPLOY_BUCKET']}/{os.environ['RELEASE_KEY']}"
+          commands = [
+              "set -eu",
+              "umask 077",
+              "install -d -m 0700 /var/lib/trustmed/deploy",
+              "trap " + quote("rm -f " + quote(archive)) + " EXIT",
+              f"aws s3 cp {quote(uri)} {quote(archive)} --region {quote(os.environ['AWS_REGION'])} --only-show-errors",
+              "printf '%s  %s\\n' " + quote(os.environ["RELEASE_SHA256"]) + " " + quote(archive)
+              + " | sha256sum --check --status",
+              f"/opt/trustmed/bin/activate-release.sh {quote(archive)} {quote(sha)}",
+          ]
+          params = {"commands": commands, "executionTimeout": ["1800"]}
+          target = Path(os.environ["RUNNER_TEMP"]) / "ssm-parameters.json"
+          target.write_text(json.dumps(params))
+          PY
+          command_id=$(aws ssm send-command \
+            --document-name AWS-RunShellScript \
+            --instance-ids "$AWS_INSTANCE_ID" \
+            --comment "TrustMed release ${GITHUB_SHA}" \
+            --timeout-seconds 120 \
+            --parameters "file://$RUNNER_TEMP/ssm-parameters.json" \
+            --query Command.CommandId --output text)
+          echo "SSM_COMMAND_ID=$command_id" >> "$GITHUB_ENV"
+
+      - name: Wait for release health checks
+        run: |
+          for attempt in $(seq 1 210); do
+            if ! status=$(aws ssm get-command-invocation \
+              --command-id "$SSM_COMMAND_ID" --instance-id "$AWS_INSTANCE_ID" \
+              --query Status --output text 2> "$RUNNER_TEMP/ssm-status.err"); then
+              if grep -q InvocationDoesNotExist "$RUNNER_TEMP/ssm-status.err"; then
+                sleep 10
+                continue
+              fi
+              echo '::error::Unable to read deployment status from Systems Manager.'
+              exit 1
+            fi
+            case "$status" in
+              Success)
+                echo "Deployed commit ${GITHUB_SHA}. Systems Manager command: ${SSM_COMMAND_ID}." >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+                ;;
+              Cancelled|TimedOut|Failed)
+                echo "::error::Deployment ended with status ${status}. Inspect Systems Manager command ${SSM_COMMAND_ID}."
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Deployment status timed out. Inspect Systems Manager command ${SSM_COMMAND_ID}."
+          exit 1

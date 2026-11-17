@@ -1,0 +1,89 @@
+limit_req_zone $binary_remote_addr zone=trustmed_chat:10m rate=6r/m;
+
+server {
+    listen __BIND_ADDRESS__:80 default_server;
+    server_name __DOMAIN__;
+    server_tokens off;
+    access_log off;
+    error_log /var/log/nginx/trustmed-https-error.log warn;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/lib/letsencrypt;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://__DOMAIN__$request_uri;
+    }
+}
+
+server {
+    listen __BIND_ADDRESS__:443 ssl default_server;
+    server_name __DOMAIN__;
+    server_tokens off;
+    access_log off;
+    error_log /var/log/nginx/trustmed-https-error.log warn;
+
+    ssl_certificate /etc/letsencrypt/live/__DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__DOMAIN__/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:trustmed_tls:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    if ($host != __DOMAIN__) {
+        return 444;
+    }
+
+    auth_basic "TrustMedAI team";
+    auth_basic_user_file /etc/nginx/trustmed-team.htpasswd;
+
+    root /opt/trustmed/current/frontend/dist;
+    index index.html;
+    client_max_body_size 64k;
+    client_body_timeout 15s;
+    client_header_timeout 15s;
+    keepalive_timeout 30s;
+    send_timeout 600s;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy same-origin always;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host 127.0.0.1:8765;
+    proxy_set_header Origin http://127.0.0.1:8765;
+    proxy_set_header Connection "";
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_connect_timeout 5s;
+    proxy_send_timeout 30s;
+    proxy_read_timeout 600s;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_cache off;
+    gzip off;
+
+    location = /api/chat {
+        limit_req zone=trustmed_chat burst=2 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8765/chat;
+        add_header Cache-Control no-store always;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8765/;
+        add_header Cache-Control no-store always;
+    }
+
+    location /assets/ {
+        try_files $uri =404;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control no-cache;
+    }
+}
