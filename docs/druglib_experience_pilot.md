@@ -74,9 +74,14 @@ The check validates the schema, database document hashes, chunk records,
 artifact checksums and row alignment, and finite normalized 768-dimensional
 vectors. It reports counts and candidate IDs without serving a page or invoking
 Voyager. Explicit release selection fails if artifacts are missing or mismatch.
-The server blocks hosted processing and browser display for this release while
-permission is unresolved. The default browser release is independent of this
-check. Synthetic fixtures remain available pending real-data browser validation.
+Serving the minimized release requires an explicit
+`--allow-minimized-experience` opt-in in place of the check flags, together with
+the normal authoritative artifact paths. Use that flag only after written
+permission covers both hosted processing and excerpt display. Without the flag,
+the server blocks those operations. With the flag, the server binds only after
+validation and reports the selected release in `/api/config`. The selected
+retriever never falls back to the default tables. Synthetic fixtures remain
+available pending real-data browser validation.
 
 Source citation: Kallumadi, S. & Grer, F. (2018). *Drug Reviews
 (Druglib.com)* [Dataset]. UCI Machine Learning Repository.

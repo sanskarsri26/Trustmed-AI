@@ -33,7 +33,16 @@ from trustmed.verification.grounded import postgres_provenance
 
 
 class VoyagerChat:
-    def __init__(self, chunks, embeddings, calibration=None, *, experience_artifacts=None):
+    def __init__(
+        self,
+        chunks,
+        embeddings,
+        calibration=None,
+        *,
+        experience_artifacts=None,
+        selected_experience=None,
+        experience_release_summary=None,
+    ):
         config = load_retrieval_config(Path("configs/retrieval.yaml"))
         dense = DenseRetriever.from_artifacts(chunks, embeddings, config.dense)
         if any(chunk.source_type != SourceType.AUTHORITATIVE_MEDICAL for chunk in dense.chunks):
@@ -51,14 +60,20 @@ class VoyagerChat:
             self.aliases.setdefault((system, str(candidate["id"])), []).append(alias)
         self.sessions = session_factory()
         self.experience_artifacts = experience_artifacts
+        self.selected_experience = selected_experience
         self.conversations = PostgresConversationStore(self.sessions)
         self.generator = VoyagerGroundedGenerator()
         self.calibration = Calibration.load(calibration) if calibration else None
         self.lock = Lock()
         self.info = {"provider": "ASU_VOYAGER", "model": self.generator.metadata["model"]}
+        if experience_release_summary is not None:
+            self.info["experience_release"] = experience_release_summary
 
     def search(self, query, *, scope=()):
         """Load the independent experience lane only for an eligible question."""
+        selected = getattr(self, "selected_experience", None)
+        if selected is not None:
+            return selected.search(query, scope=scope)
         try:
             with self.sessions() as session:
                 chunks = ExperienceRepository(session).list_chunks()
@@ -208,6 +223,11 @@ def main():
     parser.add_argument("--experience-release", choices=[MINIMIZED_SCHEMA])
     parser.add_argument("--check-experience-release", action="store_true")
     parser.add_argument("--experience-check-query")
+    parser.add_argument(
+        "--allow-minimized-experience",
+        action="store_true",
+        help="Use only after written permission covers hosted inference and excerpt display",
+    )
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     if bool(args.experience_chunks) != bool(args.experience_embeddings):
@@ -217,6 +237,10 @@ def main():
     )
     if args.experience_check_query and not args.check_experience_release:
         parser.error("--experience-check-query requires --check-experience-release")
+    if args.allow_minimized_experience and not args.experience_release:
+        parser.error("--allow-minimized-experience requires --experience-release")
+    selected_experience = None
+    experience_release_summary = None
     if args.experience_release:
         if artifacts is None:
             parser.error("An explicit experience release requires both experience artifact paths")
@@ -225,7 +249,7 @@ def main():
             retriever, summary = load_minimized_experiences(config, *artifacts)
         except ValueError as exc:
             parser.error(str(exc))
-        if not args.check_experience_release:
+        if not args.check_experience_release and not args.allow_minimized_experience:
             parser.error("Hosted processing and browser display are disabled for this release")
         if args.experience_check_query:
             query = args.experience_check_query
@@ -240,15 +264,23 @@ def main():
                     for row in retriever.search(query)
                 ],
             }
-        print(json.dumps(summary))
-        return
-    if args.check_experience_release:
+        if args.check_experience_release:
+            print(json.dumps(summary))
+            return
+        selected_experience = retriever
+        experience_release_summary = summary
+    elif args.check_experience_release:
         parser.error("--check-experience-release requires --experience-release")
     if args.chunks is None or args.embeddings is None:
         parser.error("Supply both authoritative artifact paths")
     logging.basicConfig(level=logging.INFO)
     chat = VoyagerChat(
-        args.chunks, args.embeddings, args.calibration, experience_artifacts=artifacts
+        args.chunks,
+        args.embeddings,
+        args.calibration,
+        experience_artifacts=artifacts if selected_experience is None else None,
+        selected_experience=selected_experience,
+        experience_release_summary=experience_release_summary,
     )
     with LocalChatServer(("127.0.0.1", args.port), handler_for(chat)) as server:
         print(f"Voyager chat ready on http://127.0.0.1:{args.port}", flush=True)

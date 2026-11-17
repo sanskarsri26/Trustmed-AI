@@ -104,6 +104,7 @@ def _experience_section(request, generator):
     if summarize is None or verify is None:
         return [], [], "UNAVAILABLE"
     observations, citations = [], []
+    verification_unavailable = False
     topics = set(request.entities)
     for row in evidence.values():
         topics.update(row.passage.metadata.get("topics", []))
@@ -134,7 +135,12 @@ def _experience_section(request, generator):
                 for term in topic_patterns
             ):
                 continue
-            if verify(item.text, row).state != "SUPPORTED":
+            try:
+                judgment = verify(item.text, row)
+            except (GenerationError, ValidationError):
+                verification_unavailable = True
+                continue
+            if judgment.state != "SUPPORTED":
                 continue
             passage = row.passage
             if not passage.url or not passage.chunk_id:
@@ -151,6 +157,8 @@ def _experience_section(request, generator):
                 )
             )
     except (GenerationError, ValidationError):
+        return [], [], "UNAVAILABLE"
+    if not observations and verification_unavailable:
         return [], [], "UNAVAILABLE"
     return observations, citations, "SUPPORTED" if observations else "NO_SUPPORTED_OBSERVATIONS"
 

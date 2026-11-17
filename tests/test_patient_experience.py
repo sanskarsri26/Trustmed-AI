@@ -14,7 +14,7 @@ from trustmed.ingestion.experience import (
 from trustmed.jsonl import write_jsonl
 from trustmed.knowledge_graph.build import build_records
 from trustmed.orchestration.finalization import finalize
-from trustmed.orchestration.grounding import QwenGrounding
+from trustmed.orchestration.grounding import GenerationError, QwenGrounding
 from trustmed.orchestration.pipeline import build_pipeline
 from trustmed.retrieval.batch_embeddings import write_embeddings
 from trustmed.retrieval.config import RetrievalConfig, load_retrieval_config
@@ -293,6 +293,38 @@ def test_publication_keeps_anecdotes_out_of_clinical_scoring(snapshot):
     verifier.assert_not_called()
     with pytest.raises(ValidationError):
         ExperienceObservation(text="An observation", evidence_id="E1")
+
+
+def test_experience_verifier_failure_preserves_other_verified_observation(snapshot):
+    retriever = PatientExperienceRetriever(snapshot[1], RetrievalConfig())
+    evidence = retriever.search("blood glucose walked lunch")
+    request = GroundingRequest(
+        request_id="partial-experience",
+        query="What do people say about living with diabetes?",
+        as_of=datetime.now(UTC).date(),
+        entities=[],
+        intents=[],
+        specialist_statuses={},
+        evidence=[],
+        patient_experience_evidence=evidence,
+        experience_query_reason="experience_requested",
+        evidence_profile={},
+        limitations=[],
+    )
+    generator = Mock(metadata={})
+    generator.summarize_experiences.return_value = {
+        "observations": [
+            {"text": "One person described a daily routine.", "evidence_id": "P1"},
+            {"text": "One person described a different routine.", "evidence_id": "P2"},
+        ]
+    }
+    generator.verify_experience.side_effect = [
+        GenerationError("Malformed output"),
+        Mock(state="SUPPORTED"),
+    ]
+    answer = finalize(request, generator, Mock(), Mock())
+    assert [row.evidence_id for row in answer.patient_experience_citations] == ["P2"]
+    assert answer.trust_score.factual_claim_count == 0
 
 
 @pytest.mark.parametrize(

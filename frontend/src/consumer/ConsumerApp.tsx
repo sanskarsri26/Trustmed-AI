@@ -376,6 +376,10 @@ export default function ConsumerApp() {
   }
 
   async function copyAnswer(turn: Turn) {
+    if (turn.evidence.some((source) => /^P\d+$/.test(source.citation))) {
+      setNotice("Copy is unavailable for answers with patient-experience citations.");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(turn.answer);
       setCopied(turn.id);
