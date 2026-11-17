@@ -29,7 +29,7 @@ def capability_audit(root):
         paths = sorted((root / "src/trustmed" / name).glob("*.py"))
         statements = []
         for path in paths:
-            for node in ast.parse(path.read_text()).body:
+            for node in ast.parse(path.read_text(encoding="utf-8")).body:
                 if not (
                     isinstance(node, ast.Expr)
                     and isinstance(node.value, ast.Constant)
@@ -46,7 +46,7 @@ def capability_audit(root):
 
 def local_service_audit(root):
     compose = root / "docker-compose.yml"
-    config = yaml.safe_load(compose.read_text()) if compose.exists() else {}
+    config = yaml.safe_load(compose.read_text(encoding="utf-8")) if compose.exists() else {}
     packages = ("fastapi", "flask", "uvicorn", "langgraph", "ollama")
     return {
         "compose_services": sorted(config.get("services", {})),
@@ -301,7 +301,7 @@ def main():
             raise ValueError("Choose a fresh output file")
         root = Path(__file__).resolve().parents[1]
         run = (
-            BenchmarkRun.model_validate_json(args.input.read_text())
+            BenchmarkRun.model_validate_json(args.input.read_text(encoding="utf-8"))
             if args.input
             else BenchmarkRun(
                 system="TrustMedAI current repository (retrieval only)",
@@ -326,7 +326,9 @@ def main():
             "report_version": 1,
             "chatbot_input_supplied": args.input is not None,
             "chatbot_results": report,
-            "runtime_capture": json.loads(args.evidence.read_text()) if args.evidence else {},
+            "runtime_capture": json.loads(args.evidence.read_text(encoding="utf-8"))
+            if args.evidence
+            else {},
             "captured_evidence": run.model_dump(mode="json"),
             "input_json_schema": BenchmarkRun.model_json_schema(),
             "metric_catalog": [asdict(m) for m in METRICS],
@@ -343,7 +345,7 @@ def main():
             "source_code": {
                 p.relative_to(root).as_posix(): p.read_text(encoding="utf-8") for p in source_files
             },
-            "existing_retrieval_results": json.loads(existing.read_text())
+            "existing_retrieval_results": json.loads(existing.read_text(encoding="utf-8"))
             if existing.exists()
             else {},
             "source_inputs": {

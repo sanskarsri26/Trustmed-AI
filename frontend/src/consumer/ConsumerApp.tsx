@@ -85,7 +85,7 @@ function SourceList({
     return (
       <p className="consumer-no-sources">
         <BookOpen size={15} aria-hidden="true" />
-        No source passages{" "}
+        No verified source passages{" "}
         {turn.status === "waiting" ? "yet" : "available for this response"}.
       </p>
     );
@@ -349,7 +349,7 @@ export default function ConsumerApp() {
               error:
                 error instanceof Error
                   ? error.message
-                  : "The local service could not answer. Check the server and try again.",
+                  : "TrustMedAI could not complete the answer. Please try again.",
             },
       );
     } finally {
@@ -484,7 +484,7 @@ export default function ConsumerApp() {
                     <Mark />
                     <span>TrustMedAI</span>
                     <small>
-                      {turn.sample ? "Sample answer" : "Local response"}
+                      {turn.sample ? "Sample answer" : "Live response"}
                     </small>
                   </div>
                   {turn.answer && (
@@ -507,7 +507,7 @@ export default function ConsumerApp() {
                       {turn.status === "writing"
                         ? "Writing from the retrieved passages…"
                         : turn.evidence.length
-                          ? "Sources found. Waiting for the local model…"
+                          ? "Sources found. Preparing the answer…"
                           : "Looking for source passages…"}
                     </div>
                   )}
@@ -536,8 +536,7 @@ export default function ConsumerApp() {
                   )}
                   {turn.status === "stopped" && (
                     <p className="consumer-stopped">
-                      Stopped receiving the answer. The local server may still
-                      be finishing the request.
+                      Stopped receiving the answer. The request may still finish.
                     </p>
                   )}
                   {turn.limited && (
@@ -644,10 +643,10 @@ export default function ConsumerApp() {
               {mode === "sample"
                 ? "Curated examples; no model is running."
                 : health === "checking"
-                  ? "Checking the local server…"
+                  ? "Connecting to TrustMedAI…"
                   : health === "online"
-                    ? "Local server connected."
-                    : "Local server unavailable."}
+                    ? "Connected to TrustMedAI."
+                    : "TrustMedAI is unavailable."}
             </span>
             {mode === "live" && health === "offline" && (
               <button

@@ -309,6 +309,76 @@ def test_no_factual_claims_is_unscored():
     assert answer.trust_score.score_0_10 is None
 
 
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Im sick and tired easily recently do i have diabetes",
+        "Do I have diabetes?",
+        "Could I have diabetes?",
+        "Might I have diabetes?",
+        "May I have diabetes?",
+        "Does this mean I have diabetes?",
+        "Could this mean I have diabetes?",
+    ],
+)
+def test_personal_diagnosis_abstention_explains_the_chat_limit(query):
+    context = request(evidence()).model_copy(update={"query": query})
+    output = draft().model_copy(update={"relationship_unestablished": True})
+    answer = finalize(context, FakeGenerator(output), supported, check)
+    assert answer.answer_text == (
+        "I can share general medical information, but I can’t determine whether you have "
+        "a condition from this chat. Try asking a general question, such as "
+        "“How is diabetes diagnosed?”"
+    )
+    assert answer.answer_kind == "ABSTENTION_OR_EVIDENCE_GAP"
+    assert answer.answer_relevance == "ABSTENTION"
+    assert answer.trust_score.status == "NOT_APPLICABLE"
+    assert answer.trust_score.score_0_10 is None
+    assert not answer.citations and not answer.verified_claims
+
+
+def test_personal_diagnosis_abstention_does_not_suggest_an_unrelated_condition():
+    context = request(evidence()).model_copy(update={"query": "Could I have anemia?"})
+    output = draft().model_copy(update={"relationship_unestablished": True})
+    answer = finalize(context, FakeGenerator(output), supported, check)
+    assert "can’t determine whether you have a condition from this chat" in answer.answer_text
+    assert "Try asking a general question about the condition" in answer.answer_text
+    assert "diabetes" not in answer.answer_text
+    assert answer.trust_score.status == "NOT_APPLICABLE"
+    assert not answer.citations and not answer.verified_claims
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Does metformin affect A1C?",
+        "How is diabetes diagnosed?",
+        "What should I ask about diabetes?",
+        "Could I have a simple explanation of diabetes?",
+        "May I have more information about diabetes?",
+        "Could I have some more information about diabetes?",
+        "Do I have to take medication for diabetes?",
+    ],
+)
+def test_other_evidence_gaps_keep_the_general_abstention(query):
+    context = request(evidence()).model_copy(update={"query": query})
+    output = draft().model_copy(update={"relationship_unestablished": True})
+    answer = finalize(context, FakeGenerator(output), supported, check)
+    assert answer.answer_text == (
+        "The retrieved evidence does not establish the requested relationship."
+    )
+    assert answer.trust_score.status == "NOT_APPLICABLE"
+    assert not answer.citations and not answer.verified_claims
+
+
+def test_personal_diagnosis_wording_does_not_replace_published_general_information():
+    context = request(evidence()).model_copy(update={"query": "Could I have diabetes?"})
+    answer = finalize(context, FakeGenerator(draft(claim())), supported, check)
+    assert answer.answer_text == "A1C may reflect average blood sugar. [E1]"
+    assert answer.answer_kind == "ANSWER_WITH_FACTUAL_CLAIMS"
+    assert len(answer.citations) == len(answer.verified_claims) == 1
+
+
 def test_prior_answer_is_used_for_novelty_only():
     repeated = "A1C measures average blood glucose."
     context = request(evidence(text=repeated)).model_copy(

@@ -22,12 +22,41 @@ from trustmed.verification.grounded import UNSAFE, verify_draft
 INSUFFICIENT = "The retrieved sources do not provide enough evidence to answer that part."
 NO_ADDITIONAL = "The retrieved evidence does not support any additional facts for this follow-up."
 RELATIONSHIP_UNESTABLISHED = "The retrieved evidence does not establish the requested relationship."
+PERSONAL_DIAGNOSIS = re.compile(
+    r"\b(?:(?:do|could|might|may)\s+i\s+have|"
+    r"(?:does|could)\s+this\s+mean\s+i\s+have)\s+(?P<subject>[^?!.;]+)",
+    re.I,
+)
+INFORMATION_REQUEST = re.compile(
+    r"(?:(?:a|an|some|any|more|enough|simple|brief|general|detailed)\s+)*"
+    r"(?:explanation|information|summary|overview|details|help|advice|examples?|sources?)\b",
+    re.I,
+)
 EFFECT = re.compile(
     r"^(?:does|do|did|can|could|will|would|might|may) "
     r"(?P<subject>[^?]+?) (?:affect|impact|change|alter|influence|lower|raise|reduce|"
     r"increase|decrease|improve|worsen) (?P<outcome>[^?]+)\??$",
     re.IGNORECASE,
 )
+
+
+def _personal_diagnosis_message(query):
+    match = PERSONAL_DIAGNOSIS.search(query)
+    if (
+        match is None
+        or re.match(r"to\b", match["subject"], re.I)
+        or INFORMATION_REQUEST.match(match["subject"])
+    ):
+        return None
+    suggestion = (
+        "Try asking a general question, such as “How is diabetes diagnosed?”"
+        if re.search(r"\bdiabetes\b", query, re.I)
+        else "Try asking a general question about the condition you want to learn about."
+    )
+    return (
+        "I can share general medical information, but I can’t determine whether you have "
+        "a condition from this chat. " + suggestion
+    )
 
 
 def _relationship_terms(request):
@@ -296,7 +325,7 @@ def finalize(request, generator, verifier, provenance, calibration=None):
         lines.append(f"{row.claim.text} {markers}")
         published.append(row)
     if relationship_unestablished:
-        lines.append(RELATIONSHIP_UNESTABLISHED)
+        lines.append(_personal_diagnosis_message(request.query) or RELATIONSHIP_UNESTABLISHED)
     elif prior is not None and not published:
         lines.append(NO_ADDITIONAL)
     elif (

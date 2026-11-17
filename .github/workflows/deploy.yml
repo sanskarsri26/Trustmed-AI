@@ -1,0 +1,206 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trustmed-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      release_sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.11'
+
+      - name: Install Python test dependencies
+        run: |
+          python -m pip install --no-deps -e .
+          python - <<'PY'
+          import subprocess
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+          dependencies = [
+              requirement for requirement in project["dependencies"]
+              if not requirement.startswith("sentence-transformers")
+          ]
+          for extra in ("dev", "database", "graph", "orchestration"):
+              dependencies.extend(project["optional-dependencies"][extra])
+          subprocess.run([sys.executable, "-m", "pip", "install", *dependencies], check=True)
+          PY
+
+      - name: Run Python tests
+        run: python -m pytest -q -m "not neo4j_integration"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Test and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Package release
+        id: package
+        run: |
+          git archive --format=tar HEAD \
+            pyproject.toml alembic.ini docker-compose.yml \
+            src scripts configs alembic deploy > "$RUNNER_TEMP/release.tar"
+          tar -rf "$RUNNER_TEMP/release.tar" frontend/dist
+          gzip -n "$RUNNER_TEMP/release.tar"
+          python - <<'PY'
+          import os
+          import tarfile
+          from pathlib import PurePosixPath
+
+          with tarfile.open(os.environ["RUNNER_TEMP"] + "/release.tar.gz") as release:
+              for member in release:
+                  path = PurePosixPath(member.name)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit("Unsafe release path")
+                  if any(part in {".git", ".local", "node_modules", "__pycache__"}
+                         or part.startswith(".env") for part in path.parts):
+                      raise SystemExit("Excluded file in release")
+                  if path.parts[0] == "data" or path.suffix in {".pem", ".key", ".p12", ".pfx"}:
+                      raise SystemExit("Excluded file in release")
+                  if not (member.isfile() or member.isdir()):
+                      raise SystemExit("Release contains a link or special file")
+          PY
+          digest=$(sha256sum "$RUNNER_TEMP/release.tar.gz" | cut -d ' ' -f 1)
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Report deployment configuration
+        if: vars.DEPLOY_HOST == '' || vars.DEPLOY_SSH_HOST_KEY == ''
+        run: |
+          echo 'Build passed. Deployment is disabled until DEPLOY_HOST and DEPLOY_SSH_HOST_KEY are configured.' >> "$GITHUB_STEP_SUMMARY"
+
+
+  deploy:
+    needs: verify
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      vars.DEPLOY_HOST != '' &&
+      vars.DEPLOY_SSH_HOST_KEY != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT || '22' }}
+      DEPLOY_SSH_HOST_KEY: ${{ vars.DEPLOY_SSH_HOST_KEY }}
+      RELEASE_SHA256: ${{ needs.verify.outputs.release_sha256 }}
+    steps:
+      - name: Check deployment credentials
+        id: configuration
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo 'Build passed. Deployment is disabled until DEPLOY_SSH_KEY is configured.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        if: steps.configuration.outputs.ready == 'true'
+        with:
+          name: release-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release
+
+      - name: Validate release and prepare pinned SSH authentication
+        if: steps.configuration.outputs.ready == 'true'
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          python - <<'PY'
+          import base64
+          import hashlib
+          import ipaddress
+          import os
+          import re
+          from pathlib import Path
+
+          host = os.environ["DEPLOY_HOST"]
+          try:
+              ipaddress.IPv4Address(host)
+          except ValueError:
+              if len(host) > 253 or any(
+                  not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+                  for label in host.split(".")
+              ):
+                  raise SystemExit("Invalid deployment host")
+          port = os.environ["DEPLOY_SSH_PORT"]
+          if not port.isdecimal() or not 1 <= int(port) <= 65535:
+              raise SystemExit("Invalid SSH port")
+          for name, size in (("GITHUB_SHA", 40), ("RELEASE_SHA256", 64)):
+              if not re.fullmatch("[0-9a-f]{" + str(size) + "}", os.environ[name]):
+                  raise SystemExit("Invalid release identity")
+          temporary = Path(os.environ["RUNNER_TEMP"])
+          archive = temporary / "release/release.tar.gz"
+          if archive.stat().st_size > 16 * 1024 * 1024:
+              raise SystemExit("Release exceeds the 16 MiB upload limit")
+          if hashlib.file_digest(archive.open("rb"), "sha256").hexdigest() != os.environ["RELEASE_SHA256"]:
+              raise SystemExit("Release checksum mismatch")
+          record = os.environ["DEPLOY_SSH_HOST_KEY"].strip()
+          fields = record.split()
+          expected_host = host if int(port) == 22 else f"[{host}]:{port}"
+          if len(fields) != 3 or fields[0] != expected_host or fields[1] != "ssh-ed25519":
+              raise SystemExit("SSH host key does not match the configured host")
+          base64.b64decode(fields[2], validate=True)
+          (temporary / "deploy-known-hosts").write_text(record + "\n")
+          key = os.environ["DEPLOY_SSH_KEY"].replace("\r\n", "\n").strip() + "\n"
+          if not key.startswith("-----BEGIN OPENSSH PRIVATE KEY-----\n") or not key.endswith("-----END OPENSSH PRIVATE KEY-----\n"):
+              raise SystemExit("Invalid deployment private key format")
+          descriptor = os.open(temporary / "deploy-key", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+          with os.fdopen(descriptor, "w") as destination:
+              destination.write(key)
+          PY
+
+      - name: Stream release to the restricted deployment account
+        if: steps.configuration.outputs.ready == 'true'
+        run: |
+          ssh -T -i "$RUNNER_TEMP/deploy-key" \
+            -p "$DEPLOY_SSH_PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/deploy-known-hosts" \
+            -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no \
+            -o ConnectTimeout=20 -o ServerAliveInterval=20 -o ServerAliveCountMax=6 \
+            "trustmed-deploy@$DEPLOY_HOST" \
+            "deploy $GITHUB_SHA $RELEASE_SHA256" < "$RUNNER_TEMP/release/release.tar.gz"
+          echo "Deployed commit ${GITHUB_SHA}; remote health checks passed." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove temporary authentication files
+        if: always()
+        run: |
+          rm -f -- "$RUNNER_TEMP/deploy-key" "$RUNNER_TEMP/deploy-known-hosts"

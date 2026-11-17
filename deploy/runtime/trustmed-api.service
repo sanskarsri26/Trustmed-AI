@@ -1,0 +1,53 @@
+[Unit]
+Description=TrustMedAI Voyager API
+Wants=network-online.target
+Requires=trustmed-postgres.service
+After=network-online.target trustmed-postgres.service
+PartOf=trustmed-postgres.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=trustmed
+Group=trustmed
+WorkingDirectory=/opt/trustmed/current
+EnvironmentFile=/etc/trustmed/server.env
+Environment=PYTHONPATH=/opt/trustmed/current/src
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=HF_HOME=/var/cache/trustmed/huggingface
+Environment=HF_HUB_DISABLE_TELEMETRY=1
+Environment=TOKENIZERS_PARALLELISM=false
+Environment=OMP_NUM_THREADS=2
+ExecStart=/opt/trustmed/venv/bin/python scripts/serve_voyager_chat.py \
+    --chunks /srv/trustmed/artifacts/corpus/authoritative-v2-next/chunks.jsonl \
+    --embeddings /srv/trustmed/artifacts/embeddings/authoritative-v2-next \
+    --calibration /srv/trustmed/artifacts/calibration/trustscore_calibration_v1.json \
+    --port 8765
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+CacheDirectory=trustmed
+CacheDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=true
+SystemCallArchitectures=native
+ReadOnlyPaths=/srv/trustmed/artifacts
+MemoryHigh=5G
+MemoryMax=6G
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=trustmed-api
+
+[Install]
+WantedBy=multi-user.target
