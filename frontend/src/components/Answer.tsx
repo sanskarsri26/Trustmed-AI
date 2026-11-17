@@ -11,10 +11,10 @@ export default function Answer({
   onCitation: (citation: string) => void;
 }) {
   const inline = (value: string): ReactNode[] =>
-    value.split(/(\*\*[^*]+\*\*|\[[SE]\d+\])/g).map((part, index) => {
+    value.split(/(\*\*[^*]+\*\*|\[[SEP]\d+\])/g).map((part, index) => {
       if (part.startsWith("**"))
         return <strong key={index}>{part.slice(2, -2)}</strong>;
-      if (/^\[[SE]\d+\]$/.test(part)) {
+      if (/^\[[SEP]\d+\]$/.test(part)) {
         const citation = part.slice(1, -1);
         return evidence.some((source) => source.citation === citation) ? (
           <button

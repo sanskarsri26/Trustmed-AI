@@ -52,6 +52,7 @@ class GroundingRequest(Contract):
     specialist_statuses: dict[str, str]
     specialist_evidence: dict[str, list[str]] = Field(default_factory=dict)
     evidence: list[GroundingEvidence]
+    diagnostic_plan: dict[str, str] = Field(default_factory=dict)
     patient_experience_evidence: list[ExperienceEvidence] = Field(default_factory=list)
     experience_query_reason: str = "not_configured"
     evidence_profile: dict[str, int]
@@ -94,6 +95,14 @@ class ExperienceDraft(Contract):
 class SupportJudgment(Contract):
     state: SupportState
     rationale: Identifier
+
+
+class ExperienceSupportJudgment(SupportJudgment):
+    supporting_quote: str
+
+
+class ClinicalSupportJudgment(SupportJudgment):
+    scope: Literal["PRESERVED", "BROADENED", "UNCLEAR"]
 
 
 class VerifiedClaim(Contract):

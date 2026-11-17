@@ -14,11 +14,17 @@ from trustmed.ingestion.experience import (
 from trustmed.jsonl import write_jsonl
 from trustmed.knowledge_graph.build import build_records
 from trustmed.orchestration.finalization import finalize
+from trustmed.orchestration.grounding import GenerationError, QwenGrounding
 from trustmed.orchestration.pipeline import build_pipeline
 from trustmed.retrieval.batch_embeddings import write_embeddings
 from trustmed.retrieval.config import RetrievalConfig, load_retrieval_config
-from trustmed.retrieval.experience import PatientExperienceRetriever
-from trustmed.schemas.grounding import ExperienceObservation, GroundingEvidence, GroundingRequest
+from trustmed.retrieval.experience import PatientExperienceRetriever, requests_experiences
+from trustmed.schemas.grounding import (
+    ExperienceDraft,
+    ExperienceObservation,
+    GroundingEvidence,
+    GroundingRequest,
+)
 from trustmed.terminology.curated import CuratedTerminology
 from trustmed.verification.grounded import verify_draft
 
@@ -120,8 +126,125 @@ def test_policy_run_skip_and_optional_failure(snapshot):
     experience.search.assert_not_called()
     args = {"user_query": "What is it like managing type 2 diabetes?", "mode": "bm25"}
     assert pipeline.invoke(args)["patient_experience_evidence"]
+    experience.search.return_value = []
+    empty = pipeline.invoke(args)
+    assert empty["experience_query_reason"] == "experience_requested"
+    assert not empty["patient_experience_evidence"]
     experience.search.side_effect = RuntimeError()
     assert pipeline.invoke(args)["experience_query_reason"] == "unavailable"
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("What do patients say about metformin?", True),
+        ("What have people experienced with metformin?", True),
+        ("How do people feel after starting metformin?", True),
+        ("What do users report about metformin?", True),
+        ("What are people's experiences with metformin?", True),
+        ("What do reviews say about metformin?", True),
+        ("Are there any firsthand accounts of taking metformin?", True),
+        ("What have others noticed while taking metformin?", True),
+        ("What side effects do people report experiencing?", True),
+        ("How do patients describe living with type 2 diabetes?", True),
+        ("What are metformin's documented side effects, and what have patients reported?", True),
+        (
+            "What does clinical evidence say about metformin, "
+            "and how do patients describe taking it?",
+            True,
+        ),
+        ("Are patient reports consistent with the clinical evidence?", True),
+        ("What is metformin used for?", False),
+        ("What are the clinically established side effects of metformin?", False),
+        ("How is type 2 diabetes diagnosed?", False),
+        ("What does A1C measure?", False),
+        ("What are the clinical recommendations for day-to-day diabetes management?", False),
+        ("Can patient experiences establish whether metformin is safe?", False),
+        ("Do patient reports prove that metformin causes kidney damage?", False),
+    ],
+)
+def test_experience_policy_natural_variants_and_clinical_controls(query, expected):
+    assert requests_experiences(query) is expected
+
+
+def test_scope_filters_both_rankings_before_selecting_p_citations(snapshot):
+    retriever = PatientExperienceRetriever(
+        snapshot[1], RetrievalConfig(), dense=True, encoder=Encoder()
+    )
+    assert retriever.search("diabetes management")
+    assert not retriever.search(
+        "What have people experienced with metformin?", scope=("metformin",)
+    )
+    hits = retriever.search("What do people say about diabetes?", scope=("type 2 diabetes",))
+    assert hits and all("type 2 diabetes" in item.passage.passage_text.lower() for item in hits)
+    assert hits[0].evidence_id == "P1"
+
+
+@pytest.mark.parametrize(
+    "observation",
+    [
+        "The individual tracks blood glucose levels daily and keeps notes near their breakfast "
+        "plate for management purposes.",
+        "They kept blood glucose notes near their breakfast plate every morning.",
+        "They frequently kept blood glucose notes by their breakfast plate.",
+        "They kept blood glucose notes near their breakfast plate for several months.",
+        "They checked their blood glucose 3 times and kept notes by their plate.",
+    ],
+)
+def test_note_taking_fixture_does_not_support_frequency_or_duration(snapshot, observation):
+    [note] = PatientExperienceRetriever(snapshot[1], RetrievalConfig()).search(
+        "blood glucose", top_k=1
+    )
+    assert "For day-to-day type 2 diabetes management" in note.passage.passage_text
+    generator = QwenGrounding()
+    generator._complete = Mock()
+    assert generator.verify_experience(observation, note).state == "UNSUPPORTED"
+    generator._complete.assert_not_called()
+
+
+def test_explicit_frequency_accepts_paraphrase_only_when_excerpt_supports_it(snapshot):
+    [note] = PatientExperienceRetriever(snapshot[1], RetrievalConfig()).search(
+        "blood glucose", top_k=1
+    )
+    text = "I tracked my blood glucose every day. I kept my notes beside my breakfast plate."
+    note = note.model_copy(
+        update={"passage": note.passage.model_copy(update={"passage_text": text})}
+    )
+    generator = QwenGrounding()
+    observation = "The person monitored their blood glucose daily."
+    generator._complete = Mock(
+        side_effect=lambda instructions, data, schema, **options: schema(
+            state="SUPPORTED", rationale="Fixture", supporting_quote=text.split(". ")[0]
+        )
+    )
+    assert generator.verify_experience(observation, note).state == "SUPPORTED"
+    generator._complete.side_effect = lambda instructions, data, schema, **options: schema(
+        state="SUPPORTED", rationale="Fixture", supporting_quote=text.split(". ")[1]
+    )
+    assert generator.verify_experience(observation, note).state == "UNSUPPORTED"
+
+
+def test_browser_experience_search_uses_bm25_when_artifacts_are_unreadable(
+    snapshot, tmp_path, monkeypatch, caplog
+):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from scripts import serve_voyager_chat
+
+    chat = serve_voyager_chat.VoyagerChat.__new__(serve_voyager_chat.VoyagerChat)
+    chat.config = RetrievalConfig()
+    chat.sessions = Mock()
+    chat.sessions.return_value = Mock(__enter__=Mock(), __exit__=Mock(return_value=False))
+    chat.experience_artifacts = (tmp_path / "chunks.jsonl", tmp_path / "missing")
+    repo = Mock()
+    repo.return_value.list_chunks.return_value = snapshot[1]
+    monkeypatch.setattr(serve_voyager_chat, "ExperienceRepository", repo)
+    assert chat.search("blood glucose")[0].evidence_id == "P1"
+    assert "status=dense_unavailable fallback=bm25" in caplog.text
+
+    repo.return_value.list_chunks.side_effect = SQLAlchemyError()
+    with pytest.raises(RuntimeError, match="Experience storage unavailable"):
+        chat.search("blood glucose")
 
 
 def test_publication_keeps_anecdotes_out_of_clinical_scoring(snapshot):
@@ -154,6 +277,7 @@ def test_publication_keeps_anecdotes_out_of_clinical_scoring(snapshot):
     assert not answer.citations
     assert answer.patient_experience_citations[0].evidence_id == "P1"
     assert "anecdotal" in answer.answer_text and "Most patients" not in answer.answer_text
+    assert "Synthetic engineering fixture (fictional)" in answer.answer_text
 
     from trustmed.schemas.grounding import GroundedDraft
 
@@ -169,3 +293,95 @@ def test_publication_keeps_anecdotes_out_of_clinical_scoring(snapshot):
     verifier.assert_not_called()
     with pytest.raises(ValidationError):
         ExperienceObservation(text="An observation", evidence_id="E1")
+
+
+def test_experience_verifier_failure_preserves_other_verified_observation(snapshot):
+    retriever = PatientExperienceRetriever(snapshot[1], RetrievalConfig())
+    evidence = retriever.search("blood glucose walked lunch")
+    request = GroundingRequest(
+        request_id="partial-experience",
+        query="What do people say about living with diabetes?",
+        as_of=datetime.now(UTC).date(),
+        entities=[],
+        intents=[],
+        specialist_statuses={},
+        evidence=[],
+        patient_experience_evidence=evidence,
+        experience_query_reason="experience_requested",
+        evidence_profile={},
+        limitations=[],
+    )
+    generator = Mock(metadata={})
+    generator.summarize_experiences.return_value = {
+        "observations": [
+            {"text": "One person described a daily routine.", "evidence_id": "P1"},
+            {"text": "One person described a different routine.", "evidence_id": "P2"},
+        ]
+    }
+    generator.verify_experience.side_effect = [
+        GenerationError("Malformed output"),
+        Mock(state="SUPPORTED"),
+    ]
+    answer = finalize(request, generator, Mock(), Mock())
+    assert [row.evidence_id for row in answer.patient_experience_citations] == ["P2"]
+    assert answer.trust_score.factual_claim_count == 0
+
+
+@pytest.mark.parametrize(
+    ("added_detail", "quote"),
+    [
+        ("while on metformin", "I kept my blood glucose notes beside my breakfast plate."),
+        ("because metformin improved glucose levels", "Metformin improved glucose levels."),
+        ("for six months", "I kept my blood glucose notes for six months."),
+        ("and their blood glucose improved", "My blood glucose improved."),
+        ("and walked with a friend after lunch", "I walked with a friend after lunch."),
+        ("", "I kept my blood glucose notes beside my breakfast plate."),
+    ],
+)
+def test_experience_verification_is_bound_to_the_cited_passage(snapshot, added_detail, quote):
+    retriever = PatientExperienceRetriever(snapshot[1], RetrievalConfig())
+    note = retriever.search("blood glucose")[0].model_copy(update={"evidence_id": "P2"})
+    walk = retriever.search("walked friend")[0].model_copy(update={"evidence_id": "P1"})
+    request = GroundingRequest(
+        request_id="source-specific",
+        query="What do patients say about managing diabetes?",
+        as_of=datetime.now(UTC).date(),
+        entities=["Metformin"],
+        intents=[],
+        specialist_statuses={},
+        evidence=[],
+        patient_experience_evidence=[walk, note],
+        experience_query_reason="experience_requested",
+        evidence_profile={},
+        limitations=[],
+    )
+    generator = QwenGrounding()
+    observation = f"The writer kept blood glucose notes near their breakfast plate {added_detail}."
+
+    def complete(instructions, data, schema, *, max_tokens):
+        if schema is ExperienceDraft:
+            return schema(observations=[ExperienceObservation(text=observation, evidence_id="P2")])
+        assert data["patient_experience"]["evidence_id"] == "P2"
+        assert "walked with a friend" not in data["patient_experience"]["passage"]
+        return schema(
+            state="SUPPORTED", rationale="Simulate a permissive model.", supporting_quote=quote
+        )
+
+    generator._complete = Mock(side_effect=complete)
+    answer = finalize(request, generator, Mock(), Mock())
+    if added_detail:
+        assert not answer.patient_experience_citations
+        assert "No relevant supported anecdotes" in answer.answer_text
+    else:
+        assert [row.evidence_id for row in answer.patient_experience_citations] == ["P2"]
+        assert "Synthetic engineering fixture (fictional)" in answer.answer_text
+    assert answer.trust_score.factual_claim_count == 0
+    medication_request = request.model_copy(
+        update={
+            "query": (
+                "What is metformin used for, and what do patients say "
+                "about taking metformin every day?"
+            )
+        }
+    )
+    assert not finalize(medication_request, generator, Mock(), Mock()).patient_experiences

@@ -82,3 +82,37 @@ def test_pipeline_routes_and_finishes_without_specialist_execution():
     assert unknown.retrieval_plan == ["hybrid"]
     assert unknown.evidence == unknown.final_results == []
     graph.search.assert_called_once()
+
+
+def test_fused_graph_outage_is_distinct_from_a_successful_empty_search():
+    from neo4j.exceptions import ServiceUnavailable
+
+    bm25, dense, graph = (Mock() for _ in range(3))
+    bm25.search.return_value = [hit("a")]
+    dense.search.return_value = [hit("b")]
+    graph.search.return_value = []
+    pipeline = build_pipeline(
+        CuratedTerminology(MAPPING), {"bm25": bm25, "dense": dense, "graph": graph}
+    )
+    request = {"user_query": "What is metformin used for?"}
+    empty = pipeline.invoke(request)
+    assert empty["retrieval_status"]["graph"] == "completed"
+    assert empty["retrieval_trace"]["graph"] == 0
+
+    graph.search.side_effect = ServiceUnavailable()
+    outage = pipeline.invoke(request)
+    assert outage["retrieval_status"]["graph"] == "unavailable"
+    assert "graph" not in outage["retrieval_trace"]
+    assert outage["final_results"] == empty["final_results"]
+
+
+def test_diagnosis_retrieval_uses_curated_alias_for_canonical_condition_name():
+    bm25, dense = (Mock() for _ in range(2))
+    bm25.search.return_value = dense.search.return_value = []
+    pipeline = build_pipeline(CuratedTerminology(MAPPING), {"bm25": bm25, "dense": dense})
+    query = "How is Diabetes Mellitus, Type 2 diagnosed?"
+    result = pipeline.invoke({"user_query": query})
+    assert result["resolved_query"] == query
+    assert result["retrieval_query"] == "How is type 2 diabetes diagnosed?"
+    for retriever in (bm25, dense):
+        assert retriever.search.call_args.args[0] == result["retrieval_query"]

@@ -88,6 +88,7 @@ GENERALIZATION = re.compile(
     r"causes?|guarantees?|recommended|effective|safe|should|must)\b",
     re.I,
 )
+EXPERIENCE_CLAUSE = re.compile(r"\bwhat do (?:patients|people) (?:say|report)\b", re.I)
 
 
 def _experience_section(request, generator):
@@ -103,6 +104,18 @@ def _experience_section(request, generator):
     if summarize is None or verify is None:
         return [], [], "UNAVAILABLE"
     observations, citations = [], []
+    verification_unavailable = False
+    topics = set(request.entities)
+    for row in evidence.values():
+        topics.update(row.passage.metadata.get("topics", []))
+    topic_patterns = [re.compile(rf"\b{re.escape(topic)}\b", re.I) for topic in sorted(topics)]
+    experience_clause = EXPERIENCE_CLAUSE.split(request.query, maxsplit=1)
+    named_medications = [
+        re.compile(rf"\b{re.escape(entity)}\b", re.I)
+        for entity in request.entities
+        if len(experience_clause) == 2
+        and re.search(rf"\btaking\s+{re.escape(entity)}\b", experience_clause[1], re.I)
+    ]
     try:
         draft = ExperienceDraft.model_validate(summarize(request))
         seen = set()
@@ -113,7 +126,21 @@ def _experience_section(request, generator):
             if GENERALIZATION.search(item.text) or CONTACT.search(item.text):
                 continue
             row = evidence[key]
-            if verify(item.text, row).state != "SUPPORTED":
+            if any(
+                not medication.search(row.passage.passage_text) for medication in named_medications
+            ):
+                continue
+            if any(
+                term.search(item.text) and not term.search(row.passage.passage_text)
+                for term in topic_patterns
+            ):
+                continue
+            try:
+                judgment = verify(item.text, row)
+            except (GenerationError, ValidationError):
+                verification_unavailable = True
+                continue
+            if judgment.state != "SUPPORTED":
                 continue
             passage = row.passage
             if not passage.url or not passage.chunk_id:
@@ -130,6 +157,8 @@ def _experience_section(request, generator):
                 )
             )
     except (GenerationError, ValidationError):
+        return [], [], "UNAVAILABLE"
+    if not observations and verification_unavailable:
         return [], [], "UNAVAILABLE"
     return observations, citations, "SUPPORTED" if observations else "NO_SUPPORTED_OBSERVATIONS"
 
@@ -280,12 +309,29 @@ def finalize(request, generator, verifier, provenance, calibration=None):
     observations, experience_citations, experience_status = _experience_section(request, generator)
     if experience_status == "UNAVAILABLE":
         limitations.append("Patient-experience context was unavailable.")
+        lines.append("Patient-experience sources could not be checked for this answer.")
+    if experience_status == "NO_MATCHES":
+        lines.append(
+            "No matching anecdotes were found in the available patient-experience sources."
+        )
+    if experience_status == "NO_SUPPORTED_OBSERVATIONS":
+        lines.append("No relevant supported anecdotes were found in the retrieved passages.")
     if observations:
+        synthetic_ids = {
+            row.evidence_id
+            for row in request.patient_experience_evidence
+            if row.passage.source_name == "Synthetic fixture"
+        }
         lines.extend(
             [
                 "Patient experiences (anecdotal)",
                 *(
-                    f"One retrieved discussion described: {item.text} [{item.evidence_id}]"
+                    (
+                        "Synthetic engineering fixture (fictional): "
+                        if item.evidence_id in synthetic_ids
+                        else "One retrieved discussion described: "
+                    )
+                    + f"{item.text} [{item.evidence_id}]"
                     for item in observations
                 ),
                 EXPERIENCE_DISCLAIMER,

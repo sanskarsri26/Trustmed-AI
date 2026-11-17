@@ -1,15 +1,18 @@
 """Local LangGraph orchestration for routing and evidence retrieval."""
 
+import re
 from typing import Literal
 
 from pydantic import Field
 
 from trustmed.agents.specialists import analyze_evidence
+from trustmed.orchestration.grounding import DIAGNOSIS_QUESTION
 from trustmed.orchestration.understanding import Intent, QueryUnderstanding, understand
 from trustmed.retrieval.fusion import fuse_rankings
 from trustmed.schemas import RetrievalResult, TrustMedState
 from trustmed.schemas.agent import AgentResponse
 from trustmed.schemas.common import AgentType, SourceType
+from trustmed.schemas.entity import EntityType
 from trustmed.schemas.grounding import ExperienceEvidence, GroundingRequest, PriorAnswerContext
 
 Mode = Literal["auto", "bm25", "dense", "hybrid", "graph", "fused"]
@@ -21,9 +24,12 @@ class PipelineState(TrustMedState):
     top_k: int = Field(default=5, ge=1)
     understanding: QueryUnderstanding | None = None
     retrieval_plan: list[str] = Field(default_factory=list)
+    retrieval_query: str | None = None
+    diagnostic_candidates: list[RetrievalResult] = Field(default_factory=list)
     retrieval_results: dict[str, list[RetrievalResult]] = Field(default_factory=dict)
     final_results: list[RetrievalResult] = Field(default_factory=list)
     retrieval_trace: dict[str, int] = Field(default_factory=dict)
+    retrieval_status: dict[str, str] = Field(default_factory=dict)
     specialist_plan: list[AgentType] = Field(default_factory=list)
     specialist_responses: list[AgentResponse] = Field(default_factory=list)
     specialist_trace: dict[str, str] = Field(default_factory=dict)
@@ -46,6 +52,7 @@ def build_pipeline(
     calibration=None,
     experience_retriever=None,
     conversation_store=None,
+    graph_configured=None,
 ):
     from langgraph.graph import END, START, StateGraph
 
@@ -127,41 +134,84 @@ def build_pipeline(
         }
 
     def retrieval(state):
+        query = state.resolved_query
+        conditions = [
+            entity
+            for entity in state.understanding.resolved_entities
+            if entity.entity_type == EntityType.MEDICAL_CONDITION
+        ]
+        diagnostic = len(conditions) == 1 and DIAGNOSIS_QUESTION.search(query)
+        if diagnostic:
+            name = conditions[0].canonical_name
+            alias = next(
+                (
+                    term
+                    for (kind, term), (_, candidate) in terminology.concepts.items()
+                    if kind == EntityType.MEDICAL_CONDITION and candidate["name"] == name
+                ),
+                name,
+            )
+            query = re.sub(rf"\b{re.escape(name)}\b", lambda _: alias, query, flags=re.I)
         depth = max(candidate_k, state.top_k + 1) if state.mode == "fused" else state.top_k
         hybrid = retrievers.get("hybrid")
         results = {}
+        status = {}
         warnings = list(state.warnings)
+        if state.mode == "fused" and graph_configured is False:
+            status["graph"] = "not_configured"
+            warnings.append("Graph not configured. Fused retrieval used BM25 and Dense.")
         for name in state.retrieval_plan:
             limit = depth
             if state.mode == "fused" and hybrid is not None and name in ("bm25", "dense"):
                 limit = min(depth, len(hybrid.chunks))
             try:
-                rows = retrievers[name].search(state.resolved_query, top_k=limit) if limit else []
+                rows = retrievers[name].search(query, top_k=limit) if limit else []
             except Exception as exc:
                 if name != "graph" or state.mode != "fused":
                     raise
-                from neo4j.exceptions import ServiceUnavailable, SessionExpired
+                from neo4j.exceptions import (
+                    AuthError,
+                    ConfigurationError,
+                    ServiceUnavailable,
+                    SessionExpired,
+                )
 
-                if not isinstance(exc, (ServiceUnavailable, SessionExpired)):
+                if not isinstance(
+                    exc, (AuthError, ConfigurationError, ServiceUnavailable, SessionExpired)
+                ):
                     raise
-                rows = []
+                status[name] = "unavailable"
                 warnings.append("Graph unavailable. Fused retrieval used BM25 and Dense.")
+                continue
+            status[name] = "completed"
             results[name] = [
                 row
                 for row in rows
                 if row.evidence is None
                 or row.evidence.source_type == SourceType.AUTHORITATIVE_MEDICAL
             ]
+        diagnostic_candidates = []
+        if diagnostic and generator is not None and "bm25" in state.retrieval_plan:
+            diagnostic_candidates = [
+                row
+                for row in retrievers["bm25"].search(
+                    f"{query} diagnostic tests used to confirm a diagnosis", top_k=5
+                )
+                if row.evidence and row.evidence.source_type == SourceType.AUTHORITATIVE_MEDICAL
+            ]
         return {
             "retrieval_results": results,
+            "retrieval_query": query,
+            "diagnostic_candidates": diagnostic_candidates,
             "retrieval_trace": {name: len(rows) for name, rows in results.items()},
+            "retrieval_status": status,
             "warnings": warnings,
         }
 
     def evidence_aggregation(state):
         if state.mode == "fused":
             results = fuse_rankings(
-                state.resolved_query, state.retrieval_results, top_k=state.top_k, rrf_k=rrf_k
+                state.retrieval_query, state.retrieval_results, top_k=state.top_k, rrf_k=rrf_k
             )
         else:
             results = state.retrieval_results[state.retrieval_plan[0]]
@@ -215,13 +265,25 @@ def build_pipeline(
         }
 
     def experience_retrieval(state):
-        from trustmed.retrieval.experience import EXPERIENCE_QUERY
+        from trustmed.retrieval.experience import requests_experiences
 
-        if experience_retriever is None or not EXPERIENCE_QUERY.search(state.resolved_query):
+        if experience_retriever is None or not requests_experiences(state.resolved_query):
             reason = "not_configured" if experience_retriever is None else "query_not_experiential"
             return {"experience_query_reason": reason, "patient_experience_evidence": []}
         try:
-            evidence = experience_retriever.search(state.resolved_query)
+            entities = state.understanding.resolved_entities
+            scope = ()
+            if len(entities) == 1:
+                name = entities[0].canonical_name
+                scope = (
+                    name,
+                    *(
+                        alias
+                        for (_, alias), (_, candidate) in terminology.concepts.items()
+                        if candidate["name"] == name
+                    ),
+                )
+            evidence = experience_retriever.search(state.resolved_query, scope=scope)
         except (ValueError, RuntimeError, OSError):
             return {"experience_query_reason": "unavailable", "patient_experience_evidence": []}
         return {

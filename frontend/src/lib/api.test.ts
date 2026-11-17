@@ -69,6 +69,17 @@ function mockStream(
 afterEach(() => vi.unstubAllGlobals());
 
 describe("streamChat", () => {
+  it("preserves separate authoritative and anecdotal source IDs", async () => {
+    const sources = [
+      { ...evidence, citation: "E1" },
+      { ...evidence, citation: "P1", chunk_id: "experience-fixture" },
+    ];
+    mockStream([...events.slice(0, -1), { ...events.at(-1), evidence: sources }]);
+    const receive = vi.fn();
+    await streamChat(messages, receive, new AbortController().signal);
+    expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ evidence: sources }));
+  });
+
   it("carries the server conversation ID in the next turn", async () => {
     const id = "a33af6fa-6b78-4f68-9aa8-57d58c04cd61";
     const signal = new AbortController().signal;

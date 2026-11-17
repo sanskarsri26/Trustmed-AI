@@ -17,11 +17,11 @@ export default function ConsumerAnswer({
   const citations = new Set(evidence.map((source) => source.citation));
 
   const inline = (value: string): ReactNode[] =>
-    value.split(/(\*\*[^*]+\*\*|\[[SE]\d+\])/g).map((part, index) => {
+    value.split(/(\*\*[^*]+\*\*|\[[SEP]\d+\])/g).map((part, index) => {
       if (part.startsWith("**") && part.endsWith("**")) {
         return <strong key={index}>{inline(part.slice(2, -2))}</strong>;
       }
-      if (/^\[[SE]\d+\]$/.test(part)) {
+      if (/^\[[SEP]\d+\]$/.test(part)) {
         const citation = part.slice(1, -1);
         return citations.has(citation) ? (
           <a
