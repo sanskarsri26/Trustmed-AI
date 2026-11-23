@@ -446,6 +446,27 @@ def test_supported_relationship_publishes_direct_claim():
     assert answer.answer_text == "Drug X lowers Test Y. [E1]"
 
 
+@pytest.mark.parametrize("requested_complication", [False, True])
+def test_complication_treatment_obeys_relevance_independently_of_support(requested_complication):
+    statement = "Laser treatment is an option for diabetic eye disease."
+    target = "diabetic eye disease" if requested_complication else "type 2 diabetes"
+    query = f"What treatments are available for {target}?"
+    context = request(evidence(text=statement)).model_copy(update={"query": query})
+    output = draft(claim(statement))
+    generator = FakeGenerator(output, output)
+    judgment = "ANSWER_RELEVANT" if requested_complication else "ANSWER_NOT_RELEVANT"
+    generator.assess_answer_relevance = Mock(return_value=judgment)
+
+    answer = finalize(context, generator, supported, check)
+
+    generator.assess_answer_relevance.assert_called_with(query, [statement])
+    assert answer.verification_metadata["relevance_judgment"] == judgment
+    assert bool(answer.verified_claims) == requested_complication
+    if not requested_complication:
+        assert statement not in answer.answer_text
+        assert answer.trust_score.score_0_10 is None
+
+
 def test_context_is_deduplicated_diverse_and_bounded():
     sources = [evidence(), evidence("E2"), evidence("E3", "CDC")]
     rows = [

@@ -19,6 +19,16 @@ concepts:
   concept_release: diabetes-demo-v1
   name: Diabetes Mellitus, Type 2
   source_url: https://meshb.nlm.nih.gov/record/ui?ui=D003924
+- type: MedicalCondition
+  aliases:
+  - hypertension
+  - high blood pressure
+  system: TrustMedAI
+  id: hypertension
+  concept_release: diabetes-demo-v3
+  name: Hypertension
+  source_url: https://medlineplus.gov/highbloodpressure.html
+  source_note: Reviewed local routing aliases. This entry does not add retrieval evidence.
 - type: LaboratoryTest
   aliases:
   - A1C

@@ -387,6 +387,177 @@ def test_implicit_followup_requires_a_clear_compatible_topic():
     assert memory.resolve(independent, context) == (independent, "INDEPENDENT")
 
 
+@pytest.mark.parametrize(
+    ("question", "resolved"),
+    [
+        ("What are some symptoms?", "What are the symptoms of type 2 diabetes?"),
+        ("What are common symptoms?", "What are the symptoms of type 2 diabetes?"),
+        ("What are some common symptoms?", "What are the symptoms of type 2 diabetes?"),
+        ("What are the symptoms?", "What are the symptoms of type 2 diabetes?"),
+        ("What complications can occur?", "What complications can occur with type 2 diabetes?"),
+        ("How is it treated?", "How is Diabetes Mellitus, Type 2 treated?"),
+        (
+            "What treatments are available for this condition?",
+            "What treatments are available for Diabetes Mellitus, Type 2?",
+        ),
+        ("How is that disease diagnosed?", "How is Diabetes Mellitus, Type 2 diagnosed?"),
+    ],
+)
+def test_condition_followups(question, resolved):
+    memory = MemoryRetriever(Mock(), TERMS)
+    first = "What is type 2 diabetes?"
+    context = memory.extract(first, understand(first, TERMS), "EXPLICIT")
+    assert memory.resolve(question, context) == (resolved, "MEMORY")
+
+
+def test_hypertension_aliases_share_one_condition():
+    name, alias = (
+        understand(query, TERMS).resolved_entities
+        for query in (
+            "What is hypertension?",
+            "What is high blood pressure?",
+        )
+    )
+    assert len(name) == len(alias) == 1
+    assert name == alias
+    assert name[0].entity_type == "MedicalCondition"
+
+
+@pytest.mark.parametrize(
+    "reference", ["this medication", "that drug", "that medication", "this drug"]
+)
+def test_typed_medication_reference_and_new_conversation(reference):
+    memory = MemoryRetriever(Mock(), TERMS)
+    first = "What is metformin used for?"
+    context = memory.extract(first, understand(first, TERMS), "EXPLICIT")
+    question = f"What are the side effects of {reference}?"
+    assert memory.resolve(question, context) == (
+        "What are the side effects of Metformin?",
+        "MEMORY",
+    )
+    assert memory.resolve(question, {}) == (question, "UNRESOLVED_REFERENCE")
+    condition = "How is this disease diagnosed?"
+    assert memory.resolve(condition, context) == (condition, "UNRESOLVED_REFERENCE")
+
+
+@pytest.mark.parametrize("independent", ["What are some good books?", "Tell me about gardening."])
+def test_independent_question_keeps_topic_and_explicit_switch_replaces_it(independent):
+    memory = MemoryRetriever(Mock(), TERMS)
+    first = "What is type 2 diabetes?"
+    context = memory.extract(first, understand(first, TERMS), "EXPLICIT")
+    assert memory.resolve(independent, context) == (independent, "INDEPENDENT")
+    context.update(memory.extract(independent, understand(independent, TERMS), "INDEPENDENT"))
+    assert context["ACTIVE_TOPIC"] == ["Diabetes Mellitus, Type 2"]
+    switch = "Now, how is hypertension diagnosed, rather than this condition?"
+    assert memory.resolve(switch, context) == (switch, "EXPLICIT")
+    context.update(memory.extract(switch, understand(switch, TERMS), "EXPLICIT"))
+    assert context["ACTIVE_TOPIC"] == ["Hypertension"]
+    assert memory.resolve("How is this condition managed?", context) == (
+        "How is Hypertension managed?",
+        "MEMORY",
+    )
+
+
+def test_demonstrative_does_not_guess_an_ambiguous_condition():
+    memory = MemoryRetriever(Mock(), TERMS)
+    first = "Compare type 2 diabetes and high blood pressure."
+    context = memory.extract(first, understand(first, TERMS), "EXPLICIT")
+    question = "How is that disease treated?"
+    assert memory.resolve(question, context) == (question, "AMBIGUOUS_REFERENCE")
+
+
+@pytest.mark.parametrize(
+    ("questions", "topics", "references"),
+    [
+        pytest.param(
+            (
+                "What is high blood pressure?",
+                "What are its common symptoms?",
+                "What complications can it cause?",
+                "How is this condition usually diagnosed?",
+                "What lifestyle changes can help manage it?",
+            ),
+            ("hypertension",) * 5,
+            ("EXPLICIT", "MEMORY", "MEMORY", "MEMORY", "MEMORY"),
+            id="hypertension",
+        ),
+        pytest.param(
+            (
+                "What is type 2 diabetes?",
+                "What are some common symptoms?",
+                "How is it usually treated?",
+                "What is metformin used for?",
+                "What do patients say about taking it?",
+            ),
+            ("diabetes", "diabetes", "diabetes", "metformin", "metformin"),
+            ("EXPLICIT", "MEMORY", "MEMORY", "EXPLICIT", "MEMORY"),
+            id="type-2-diabetes",
+        ),
+    ],
+)
+def test_browser_five_turn_focus(monkeypatch, questions, topics, references):
+    from threading import Lock
+
+    from scripts.serve_voyager_chat import VoyagerChat
+    from trustmed.local_chat import ChatRequest
+
+    monkeypatch.delenv("TRUSTMED_NEO4J_PASSWORD", raising=False)
+    store, retriever, generator = Mock(), Mock(), Mock()
+    retriever.search.return_value = []
+    retriever.chunks = [object()]
+    generator.metadata = {}
+    context, messages = {}, []
+    key = "a33af6fa-6b78-4f68-9aa8-57d58c04cd61"
+    store.create_conversation.return_value = key
+    store.load.side_effect = lambda _: (list(messages), dict(context))
+
+    def save_turn(conversation_id, query, answer, updates):
+        assert conversation_id == key
+        messages.extend(
+            {"role": role, "content": content, "message_id": str(len(messages) + index)}
+            for index, (role, content) in enumerate((("USER", query), ("ASSISTANT", answer)))
+        )
+        context.update(updates)
+
+    store.save_turn.side_effect = save_turn
+    chat = VoyagerChat.__new__(VoyagerChat)
+    chat.lock, chat.conversations = Lock(), store
+    chat.sessions = Mock(return_value=nullcontext(Mock()))
+    chat.config = Mock()
+    chat.config.hybrid.model_dump.return_value = {}
+    chat.terms = TERMS
+    chat.retrievers = dict.fromkeys(("bm25", "dense", "hybrid"), retriever)
+    chat.generator, chat.calibration = generator, None
+    chat.search = Mock(side_effect=RuntimeError("Experience fixture unavailable"))
+    conversation_id = None
+    observed, expected = [], []
+    for question, topic, reference in zip(questions, topics, references, strict=True):
+        trace = []
+        request = ChatRequest.model_validate(
+            {
+                "messages": [{"role": "user", "content": question}],
+                "conversation_id": conversation_id,
+            }
+        )
+        done = list(chat.stream(request, trace=trace.append))[-1]
+        assert done["conversation_id"] == key
+        conversation_id = done["conversation_id"]
+        result = trace[0]
+        retrieval_query = (result.get("retrieval_query") or "").casefold()
+        query_aliases = (topic, "high blood pressure") if topic == "hypertension" else (topic,)
+        observed.append(
+            (
+                result["reference_resolution"],
+                any(topic in label.casefold() for label in context.get("ACTIVE_TOPIC", [])),
+                any(alias in retrieval_query for alias in query_aliases),
+            )
+        )
+        expected.append((reference, True, True))
+    store.create_conversation.assert_called_once()
+    assert len(messages) == 10
+    assert observed == expected
+
+
 def test_return_names_the_focus_without_discarding_other_entities():
     memory = MemoryRetriever(Mock(), TERMS)
     question = "Going back to type 2 diabetes, how does metformin affect type 2 diabetes?"
