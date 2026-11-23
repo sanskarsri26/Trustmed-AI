@@ -5,13 +5,20 @@ import re
 from trustmed.orchestration.understanding import understand
 from trustmed.schemas.grounding import PriorAnswerContext
 
+TYPED_REFERENCES = {
+    "condition": "MedicalCondition",
+    "disease": "MedicalCondition",
+    "medication": "TreatmentOrIntervention",
+    "drug": "TreatmentOrIntervention",
+    "test": "LaboratoryTest",
+}
 REFERENCE = re.compile(
-    r"\b(?:that test|that medication|that drug|the other one|it|its|them)\b", re.I
+    rf"\b(?:(?:this|that)\s+(?P<kind>{'|'.join(TYPED_REFERENCES)})|the other one|it|its|them)\b",
+    re.I,
 )
 CORRECTION = re.compile(r"^(?:actually[, ]+)?i meant ([a-z][a-z -]{0,48})[.!]?$", re.I)
 COMPARISON = re.compile(r"\b(?:compare|versus|vs\.?|difference between)\b", re.I)
 REPORTED = re.compile(r"\b(?:i think|i suspect|causes?|causing)\b", re.I)
-OTHER_TOPIC = re.compile(r"\b(?:what (?:is|are|does)|tell me about|i am asking about)\b", re.I)
 OBJECT_FOLLOWUP = re.compile(
     r"^why does (?P<entity>it|[a-z][a-z0-9 -]{0,48}) "
     r"(?:cause|do) (?P<object>them|that)\??$",
@@ -34,17 +41,23 @@ ELLIPTICAL = re.compile(
     r"[?.!]*$",
     re.I,
 )
-EXPLICIT_TOPIC = re.compile(
-    r"^(?:now\s+)?tell me about (?P<topic>[a-z][a-z0-9-]{0,47})[?.!]*$", re.I
-)
 TOPIC_RETURN = re.compile(
     r"^going back to (?P<topic>[^,?.!]+)(?:[,.:]\s*(?P<question>.+))?[?!.]?$", re.I
 )
 IMPLICIT_FOLLOWUPS = (
     (
-        re.compile(r"^what are (?:some |the |common )?symptoms[?!.]*$", re.I),
+        re.compile(r"^what are (?:some |the )?(?:common )?symptoms[?!.]*$", re.I),
         "MedicalCondition",
         "What are the symptoms of {topic}?",
+    ),
+    (
+        re.compile(
+            r"^what (?:are (?:some |the )?(?:common )?complications|"
+            r"(?:common )?complications (?:can|may|could) (?:occur|develop|arise))[?!.]*$",
+            re.I,
+        ),
+        "MedicalCondition",
+        "What complications can occur with {topic}?",
     ),
     (
         re.compile(r"^what are (?:some |the |common )?side effects[?!.]*$", re.I),
@@ -203,14 +216,9 @@ class MemoryRetriever:
             label = "type 2 diabetes" if name == "Diabetes Mellitus, Type 2" else name
             return template.format(topic=label), "MEMORY"
         if any(
-            match[0].lower() == "that test" and entity.get("entity_type") != "LaboratoryTest"
+            entity.get("entity_type") != TYPED_REFERENCES[match["kind"].lower()]
             for match in matches
-        ):
-            return query, "UNRESOLVED_REFERENCE"
-        if any(
-            match[0].lower() in {"that medication", "that drug"}
-            and entity.get("entity_type") != "TreatmentOrIntervention"
-            for match in matches
+            if match["kind"]
         ):
             return query, "UNRESOLVED_REFERENCE"
         resolved = REFERENCE.sub(
@@ -236,7 +244,6 @@ class MemoryRetriever:
                     }
                 ]
         correction = CORRECTION.fullmatch(query.strip())
-        topic = EXPLICIT_TOPIC.fullmatch(query.strip())
         unresolved_alternative = bool(
             entities
             and MULTIPLE.search(query)
@@ -248,14 +255,7 @@ class MemoryRetriever:
         if correction and not entities:
             # Preserve an explicitly corrected surface label without claiming normalization.
             entities = [{"canonical_name": correction[1].strip(), "entity_id": None}]
-        elif topic and not entities and not REFERENCE.search(topic["topic"]):
-            entities = [{"canonical_name": topic["topic"], "entity_id": None}]
-        if (
-            entities
-            or correction
-            or COMPARISON.search(query)
-            or (resolution == "INDEPENDENT" and OTHER_TOPIC.search(query))
-        ):
+        if entities or correction or COMPARISON.search(query):
             values["ACTIVE_ENTITY"] = entities
             values["ACTIVE_TOPIC"] = [entity["canonical_name"] for entity in entities]
             values["AMBIGUOUS_TOPIC"] = unresolved_alternative or bool(
