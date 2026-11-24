@@ -17,6 +17,7 @@ import {
   FlaskConical,
   Info,
   LoaderCircle,
+  PanelLeft,
   Plus,
   Square,
 } from "lucide-react";
@@ -27,7 +28,12 @@ import {
   type Evidence,
 } from "../lib/api";
 import ConsumerAnswer from "./ConsumerAnswer";
+import HistorySidebar from "./HistorySidebar";
 import TrustMeter from "./TrustMeter";
+import {
+  deleteConversation, listConversations, openConversation, renameConversation, restoredTurns,
+  type Conversation,
+} from "./history";
 import { consumerSamples, resolveConsumerSample } from "./samples";
 
 type Mode = "sample" | "live";
@@ -160,6 +166,15 @@ export default function ConsumerApp() {
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<Mode>("live");
   const [conversationId, setConversationId] = useState<string>();
+  const [savedChats, setSavedChats] = useState<Conversation[] | null>([]);
+  const [historyOpen, setHistoryOpen] = useState(
+    () => !window.matchMedia("(max-width: 700px)").matches,
+  );
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const historyRequest = useRef(0);
   const [health, setHealth] = useState<"checking" | "online" | "offline">(
     "offline",
   );
@@ -216,6 +231,10 @@ export default function ConsumerApp() {
   }, [mode, healthCheck]);
   useEffect(() => () => requestRef.current?.abort(), []);
   useEffect(() => {
+    void refreshHistory();
+    return () => { historyRequest.current += 1; };
+  }, []);
+  useEffect(() => {
     if (!notice) return;
     const id = setTimeout(() => setNotice(""), 4000);
     return () => clearTimeout(id);
@@ -267,7 +286,7 @@ export default function ConsumerApp() {
   }
 
   function startOver(nextMode = mode) {
-    if (busy) return;
+    if (busy || historyBusy) return;
     if (turns.length || draft || nextMode !== mode)
       setUndo({ turns, draft, mode, conversationId });
     setConversationId(undefined);
@@ -276,15 +295,92 @@ export default function ConsumerApp() {
     setMode(nextMode);
     setSelectedSource("");
     setCopied("");
+    if (window.matchMedia("(max-width: 700px)").matches) setHistoryOpen(false);
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
     setTimeout(() => inputRef.current?.focus(), 0);
   }
 
-  async function submit(event?: FormEvent, suppliedQuestion?: string) {
+  async function refreshHistory(offset = 0) {
+    const sequence = ++historyRequest.current;
+    setHistoryLoading(true);
+    setHistoryError("");
+    try {
+      const page = await listConversations(offset);
+      if (sequence !== historyRequest.current) return;
+      setSavedChats((current) => {
+        if (!page) return null;
+        if (!offset) return page.conversations;
+        const rows = new Map(current?.map((row) => [row.conversation_id, row]));
+        for (const row of page.conversations) rows.set(row.conversation_id, row);
+        return [...rows.values()];
+      });
+      setNextOffset(page?.next_offset ?? null);
+    } catch (error) {
+      if (sequence === historyRequest.current) setHistoryError((error as Error).message);
+    } finally {
+      if (sequence === historyRequest.current) setHistoryLoading(false);
+    }
+  }
+
+  async function manageHistory(action: () => Promise<void>) {
+    if (busy || historyBusy) return false;
+    setHistoryBusy(true);
+    setHistoryError("");
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      setHistoryError((error as Error).message);
+      return false;
+    } finally {
+      setHistoryBusy(false);
+    }
+  }
+
+  function reopen(id: string) {
+    void manageHistory(async () => {
+      const saved = await openConversation(id);
+      setTurns(restoredTurns(saved.messages));
+      setConversationId(saved.conversation_id);
+      setMode("live");
+      setDraft("");
+      setSelectedSource("");
+      setCopied("");
+      setUndo(null);
+      if (window.matchMedia("(max-width: 700px)").matches) setHistoryOpen(false);
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    });
+  }
+
+  function renameSaved(row: Conversation, title: string) {
+    return manageHistory(async () => {
+      const updated = await renameConversation(row.conversation_id, title);
+      setSavedChats((current) => current?.map((item) =>
+        item.conversation_id === row.conversation_id ? updated : item,
+      ) ?? null);
+    });
+  }
+
+  function deleteSaved(row: Conversation) {
+    return manageHistory(async () => {
+      await deleteConversation(row.conversation_id);
+      setUndo((current) => current?.conversationId === row.conversation_id ? null : current);
+      if (row.conversation_id === conversationId) {
+        setConversationId(undefined);
+        setTurns([]);
+        setDraft("");
+        setSelectedSource("");
+        setCopied("");
+      }
+      await refreshHistory();
+    });
+  }
+
+  async function submit(event?: FormEvent, suppliedQuestion?: string, retryId?: string) {
     event?.preventDefault();
     const question = (suppliedQuestion ?? draft).trim();
-    if (!question || busy) return;
-    const id = crypto.randomUUID();
+    if (!question || busy || historyBusy || requestRef.current) return;
+    const id = retryId ?? crypto.randomUUID();
     const next: Turn = {
       id,
       question,
@@ -307,7 +403,9 @@ export default function ConsumerApp() {
         });
     }
     pendingRevealRef.current = { id, first: turns.length === 0 };
-    setTurns((current) => [...current, next]);
+    setTurns((current) => retryId
+      ? current.map((turn) => turn.id === retryId ? next : turn)
+      : [...current, next]);
     setDraft("");
     setUndo(null);
     setSelectedSource("");
@@ -334,10 +432,12 @@ export default function ConsumerApp() {
               limited: event.done_reason === "length",
               trustScore: event.trust_score,
             });
+            void refreshHistory();
           }
         },
         abort.signal,
         conversationId,
+        id,
       );
     } catch (error) {
       patchTurn(
@@ -414,17 +514,44 @@ export default function ConsumerApp() {
           </span>
         </a>
         <div className="consumer-topbar-actions">
+          {savedChats && (
+            <button
+              className="consumer-new-chat"
+              aria-controls="consumer-history"
+              aria-expanded={historyOpen}
+              onClick={() => setHistoryOpen(!historyOpen)}
+            >
+              <PanelLeft size={16} aria-hidden="true" />
+              <span>{historyOpen ? "Hide history" : "Show history"}</span>
+            </button>
+          )}
           <button
             className="consumer-new-chat"
             aria-label="New chat"
             onClick={() => startOver()}
-            disabled={busy || (!turns.length && !draft)}
+            disabled={busy || historyBusy || (!turns.length && !draft)}
           >
             <Plus size={16} aria-hidden="true" />
             <span>New chat</span>
           </button>
         </div>
       </header>
+      <div className={`consumer-workspace ${savedChats && historyOpen ? "has-history" : ""}`}>
+      {savedChats && historyOpen && (
+        <HistorySidebar
+          entries={savedChats}
+          active={conversationId}
+          loading={historyLoading || historyBusy}
+          disabled={busy || historyBusy}
+          error={historyError}
+          more={nextOffset !== null}
+          onMore={() => nextOffset !== null && void refreshHistory(nextOffset)}
+          onNew={() => startOver("live")}
+          onOpen={reopen}
+          onRename={renameSaved}
+          onDelete={deleteSaved}
+        />
+      )}
       <main className="consumer-main">
         <div
           className="consumer-conversation"
@@ -538,6 +665,15 @@ export default function ConsumerApp() {
                     <p className="consumer-stopped">
                       Stopped receiving the answer. The request may still finish.
                     </p>
+                  )}
+                  {lastTurn?.id === turn.id && (turn.status === "error" || turn.status === "stopped") && (
+                    <button
+                      className="consumer-new-chat"
+                      disabled={historyBusy || busy}
+                      onClick={() => void submit(undefined, turn.question, turn.id)}
+                    >
+                      Retry answer
+                    </button>
                   )}
                   {turn.limited && (
                     <p className="consumer-stopped">
@@ -715,6 +851,7 @@ export default function ConsumerApp() {
           </p>
         </div>
       </main>
+      </div>
       {undo && !busy && (
         <div className="consumer-toast" role="status">
           <span>New chat started.</span>

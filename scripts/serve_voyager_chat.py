@@ -3,16 +3,19 @@
 import argparse
 import json
 import logging
+import os
 from contextlib import ExitStack
 from pathlib import Path
-from threading import Lock
+from threading import RLock
 from time import perf_counter
+from uuid import uuid4
 
 from neo4j.exceptions import ConfigurationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from trustmed.db.conversation import PostgresConversationStore
+from trustmed.db.chat_history import PendingChatTurn
+from trustmed.db.conversation import ADMIN_OWNER, PREVIEW_OWNER, PostgresConversationStore
 from trustmed.db.experience import ExperienceRepository
 from trustmed.db.session import session_factory
 from trustmed.knowledge_graph.neo4j_projection import connect, database
@@ -61,10 +64,17 @@ class VoyagerChat:
         self.sessions = session_factory()
         self.experience_artifacts = experience_artifacts
         self.selected_experience = selected_experience
-        self.conversations = PostgresConversationStore(self.sessions)
+        self.history_token = os.getenv("TRUSTMED_LOCAL_ADMIN_TOKEN")
+        if self.history_token and (
+            len(self.history_token) < 32 or not self.history_token.isascii()
+        ):
+            raise ValueError("TRUSTMED_LOCAL_ADMIN_TOKEN must be at least 32 ASCII characters")
+        self.conversations = PostgresConversationStore(
+            self.sessions, owner_id=ADMIN_OWNER if self.history_token else PREVIEW_OWNER
+        )
         self.generator = VoyagerGroundedGenerator()
         self.calibration = Calibration.load(calibration) if calibration else None
-        self.lock = Lock()
+        self.lock = RLock()
         self.info = {"provider": "ASU_VOYAGER", "model": self.generator.metadata["model"]}
         if experience_release_summary is not None:
             self.info["experience_release"] = experience_release_summary
@@ -98,6 +108,40 @@ class VoyagerChat:
         return True
 
     def stream(self, request, *, trace=None):
+        if not getattr(self, "history_token", None):
+            yield from self._stream(request, self.conversations, trace=trace)
+            return
+        yield {"type": "evidence", "evidence": [], "retrieval_s": 0}
+        request_id = str(request.request_id or uuid4())
+        try:
+            with self.lock:
+                replay = self.conversations.completed_request(request_id)
+                if replay is None:
+                    pending = PendingChatTurn(self.conversations)
+                    for event in self._stream(request, pending, trace=trace):
+                        if event["type"] == "done":
+                            pending.complete(event, request_id, self.terms)
+                            break
+                        if event["type"] == "error":
+                            yield event
+                            return
+                    else:
+                        raise RuntimeError("Missing completed response")
+                else:
+                    event = replay["event"]
+                    if replay["question"] != request.messages[-1].content or (
+                        request.conversation_id
+                        and str(request.conversation_id) != event["conversation_id"]
+                    ):
+                        yield {"type": "error", "error": "This request ID was already used."}
+                        return
+        except (LookupError, RuntimeError, SQLAlchemyError):
+            yield {"type": "error", "error": "The conversation could not be saved. Try again."}
+            return
+        yield {"type": "token", "content": event["answer"]}
+        yield event
+
+    def _stream(self, request, store, *, trace=None):
         if (
             request.messages[-1].role != "user"
             or sum(len(message.content) for message in request.messages) > 24000
@@ -108,10 +152,10 @@ class VoyagerChat:
         try:
             with self.lock, self.sessions() as session, ExitStack() as resources:
                 key = str(request.conversation_id) if request.conversation_id else None
-                if key is not None and self.conversations.get_conversation(key) is None:
+                if key is not None and store.get_conversation(key) is None:
                     yield {"type": "error", "error": "Conversation not found. Start a new chat."}
                     return
-                key = key or self.conversations.create_conversation()
+                key = key or store.create_conversation()
                 retrievers = dict(self.retrievers)
                 try:
                     driver = resources.enter_context(connect())
@@ -130,7 +174,7 @@ class VoyagerChat:
                     verifier=self.generator.verify,
                     provenance=postgres_provenance(session),
                     calibration=self.calibration,
-                    conversation_store=self.conversations,
+                    conversation_store=store,
                 )
                 result = pipeline.invoke(
                     {
@@ -201,6 +245,7 @@ class VoyagerChat:
             "answer": answer["answer_text"],
             "evidence": sources,
             "trust_score": answer["trust_score"],
+            "limitations": answer["limitations"],
             "conversation_id": key,
             "usage": totals,
             "timing": {

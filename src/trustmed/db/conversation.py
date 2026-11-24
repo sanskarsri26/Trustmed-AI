@@ -1,19 +1,24 @@
 """Transactional, conversation-scoped storage."""
 
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Table, Text, delete, select
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, Table, Text, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from trustmed.db.base import JSON_META, Base
 
 CONTEXT_BOUNDARY = "CONTEXT_BOUNDARY"
+ADMIN_OWNER = str(uuid5(NAMESPACE_URL, "trustmedai:local-admin"))
+PREVIEW_OWNER = str(uuid5(NAMESPACE_URL, "trustmedai:preview"))
 
 conversations = Table(
     "conversations",
     Base.metadata,
     Column("conversation_id", Text, primary_key=True),
+    Column("owner_id", Text, nullable=False),
+    Column("title", Text),
+    Column("created_at", DateTime(timezone=True), nullable=False),
     Column("updated_at", DateTime(timezone=True), nullable=False),
 )
 messages = Table(
@@ -29,6 +34,8 @@ messages = Table(
     Column("role", Text, nullable=False),
     Column("content", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("display", JSON_META),
+    Column("request_key", Text, unique=True),
 )
 memories = Table(
     "conversation_memories",
@@ -49,37 +56,118 @@ memories = Table(
 
 
 class PostgresConversationStore:
-    def __init__(self, factory, *, max_messages=8, max_history_chars=8000, retention_days=7):
+    def __init__(
+        self,
+        factory,
+        *,
+        owner_id=ADMIN_OWNER,
+        max_messages=8,
+        max_history_chars=8000,
+        retention_days=7,
+    ):
         if min(max_messages, max_history_chars, retention_days) < 1:
             raise ValueError("Conversation limits must be positive")
         self.factory = factory
+        self.owner_id = owner_id
         self.max_messages = max_messages
         self.max_history_chars = max_history_chars
         self.retention = timedelta(days=retention_days)
 
+    def _owned(self, key):
+        return (conversations.c.conversation_id == key) & (
+            conversations.c.owner_id == self.owner_id
+        )
+
+    def _create(self, session, key, now):
+        session.execute(
+            conversations.insert().values(
+                conversation_id=key,
+                owner_id=self.owner_id,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+
     def create_conversation(self):
         key = str(uuid4())
         with self.factory.begin() as session:
-            session.execute(
-                conversations.insert().values(conversation_id=key, updated_at=datetime.now(UTC))
-            )
+            self._create(session, key, datetime.now(UTC))
         return key
 
     def get_conversation(self, key):
         with self.factory.begin() as session:
             row = (
-                session.execute(select(conversations).where(conversations.c.conversation_id == key))
+                session.execute(select(conversations).where(self._owned(key)))
                 .mappings()
                 .one_or_none()
             )
             return dict(row) if row else None
 
+    def list_conversations(self, limit, offset):
+        with self.factory.begin() as session:
+            rows = (
+                session.execute(
+                    select(conversations)
+                    .where(conversations.c.owner_id == self.owner_id)
+                    .order_by(conversations.c.updated_at.desc(), conversations.c.conversation_id)
+                    .limit(limit + 1)
+                    .offset(offset)
+                )
+                .mappings()
+                .all()
+            )
+            return [dict(row) for row in rows[:limit]], len(rows) > limit
+
+    def history(self, key):
+        with self.factory.begin() as session:
+            row = (
+                session.execute(select(conversations).where(self._owned(key)).with_for_update())
+                .mappings()
+                .one_or_none()
+            )
+            if row is None:
+                raise LookupError("Conversation not found")
+            rows = session.execute(
+                select(messages)
+                .where(messages.c.conversation_id == key)
+                .order_by(messages.c.sequence)
+            ).mappings()
+            return dict(row), [dict(message) for message in rows]
+
+    def rename(self, key, title):
+        with self.factory.begin() as session:
+            row = (
+                session.execute(
+                    conversations.update()
+                    .where(self._owned(key))
+                    .values(title=title)
+                    .returning(*conversations.c)
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if row is None:
+                raise LookupError("Conversation not found")
+            return dict(row)
+
+    def _request_key(self, request_id):
+        return str(uuid5(NAMESPACE_URL, f"trustmedai:{self.owner_id}:{request_id}"))
+
+    def completed_request(self, request_id):
+        with self.factory.begin() as session:
+            return session.execute(
+                select(messages.c.display)
+                .join(conversations)
+                .where(
+                    conversations.c.owner_id == self.owner_id,
+                    messages.c.request_key == self._request_key(request_id),
+                )
+            ).scalar_one_or_none()
+
     def load(self, key):
         with self.factory.begin() as session:
             active = session.execute(
-                select(conversations.c.updated_at)
-                .where(conversations.c.conversation_id == key)
-                .with_for_update()
+                select(conversations.c.updated_at).where(self._owned(key)).with_for_update()
             ).scalar_one_or_none()
             if active is None:
                 raise LookupError("Conversation not found")
@@ -125,12 +213,23 @@ class PostgresConversationStore:
                 )
             )
 
-    def save_turn(self, key, query, answer, context):
+    def save_turn(
+        self,
+        key,
+        query,
+        answer,
+        context,
+        *,
+        create=False,
+        display=None,
+        request_id=None,
+        title=None,
+    ):
         with self.factory.begin() as session:
+            if create:
+                self._create(session, key, datetime.now(UTC))
             previous = session.execute(
-                select(conversations.c.updated_at)
-                .where(conversations.c.conversation_id == key)
-                .with_for_update()
+                select(conversations.c.updated_at).where(self._owned(key)).with_for_update()
             ).scalar_one_or_none()
             if previous is None:
                 raise LookupError("Conversation not found")
@@ -156,6 +255,12 @@ class PostgresConversationStore:
                         content=content,
                         message_id=source if offset == 1 else str(uuid4()),
                         created_at=now,
+                        display=display if role == "ASSISTANT" else None,
+                        request_key=(
+                            self._request_key(request_id)
+                            if role == "ASSISTANT" and request_id
+                            else None
+                        ),
                     )
                 )
             for kind, value in context.items():
@@ -177,19 +282,26 @@ class PostgresConversationStore:
                 )
             session.execute(
                 conversations.update()
-                .where(conversations.c.conversation_id == key)
-                .values(updated_at=now)
+                .where(self._owned(key))
+                .values(
+                    updated_at=now,
+                    title=(
+                        func.coalesce(conversations.c.title, title)
+                        if latest == 0 and title
+                        else conversations.c.title
+                    ),
+                )
             )
 
     def clear_memory(self, key):
         with self.factory.begin() as session:
             session.execute(
-                select(conversations.c.conversation_id)
-                .where(conversations.c.conversation_id == key)
-                .with_for_update()
+                select(conversations.c.conversation_id).where(self._owned(key)).with_for_update()
             ).scalar_one()
             self._reset_context(session, key)
 
     def delete_conversation(self, key):
         with self.factory.begin() as session:
-            session.execute(delete(conversations).where(conversations.c.conversation_id == key))
+            deleted = session.execute(delete(conversations).where(self._owned(key))).rowcount
+            if not deleted:
+                raise LookupError("Conversation not found")

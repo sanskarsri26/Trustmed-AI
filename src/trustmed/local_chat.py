@@ -5,16 +5,18 @@ No benchmark references or gold labels are loaded by this runtime.
 """
 
 import hashlib
+import hmac
 import json
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Literal
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from sqlalchemy.exc import SQLAlchemyError
 
 SYSTEM_PROMPT = """You are TrustMedAI, a medical information research assistant.
 Use the supplied source passages for medical factual statements. Cite supporting
@@ -43,6 +45,7 @@ class ChatRequest(BaseModel):
     messages: list[Message] = Field(min_length=1, max_length=20)
     max_tokens: StrictInt = Field(default=192, ge=1, le=256)
     conversation_id: UUID | None = None
+    request_id: UUID | None = None
 
 
 def local_url(url):
@@ -175,6 +178,25 @@ class LocalChat:
                 }
 
 
+def _history_summary(row):
+    return {
+        "conversation_id": row["conversation_id"],
+        "title": row["title"] or "New Conversation",
+        "created_at": row["created_at"].isoformat(),
+        "updated_at": row["updated_at"].isoformat(),
+    }
+
+
+def _history_message(row):
+    return {
+        "message_id": row["message_id"],
+        "role": row["role"].lower(),
+        "content": row["content"],
+        "created_at": row["created_at"].isoformat(),
+        "display": row["display"]["event"] if row["display"] else None,
+    }
+
+
 def handler_for(chat):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -186,11 +208,109 @@ def handler_for(chat):
             wire = json.dumps(value).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(wire)))
             self.end_headers()
             self.wfile.write(wire)
 
+        def same_origin(self):
+            origin = self.headers.get("Origin")
+            return not origin or origin in (
+                f"http://127.0.0.1:{self.server.server_port}",
+                f"http://localhost:{self.server.server_port}",
+            )
+
+        def admin_allowed(self):
+            token = self.headers.get("X-TrustMed-Local-Admin", "")
+            expected = getattr(chat, "history_token", None)
+            return (
+                bool(expected)
+                and self.same_origin()
+                and token.isascii()
+                and hmac.compare_digest(token, expected)
+            )
+
+        def read_json(self):
+            size = int(self.headers.get("Content-Length", "0"))
+            if self.headers.get_content_type() != "application/json" or not 1 <= size <= 65536:
+                raise ValueError("Expected bounded JSON body")
+            return json.loads(self.rfile.read(size))
+
+        def history_route(self, method):
+            from trustmed.db.chat_history import validated_title
+
+            parsed = urlparse(self.path)
+            if not getattr(chat, "history_token", None):
+                self.close_connection = True
+                return self.json_response(404, {"error": "HistoryUnavailable"})
+            if not self.admin_allowed():
+                self.close_connection = True
+                return self.json_response(403, {"error": "AdminRequired"})
+            store = chat.conversations
+            try:
+                if parsed.path == "/conversations":
+                    if method == "GET":
+                        query = parse_qs(parsed.query, strict_parsing=True, max_num_fields=2)
+                        if set(query) - {"limit", "offset"} or any(
+                            len(v) != 1 for v in query.values()
+                        ):
+                            raise ValueError("Invalid pagination")
+                        limit = int(query.get("limit", [30])[0])
+                        offset = int(query.get("offset", [0])[0])
+                        if not 1 <= limit <= 100 or not 0 <= offset <= 1_000_000:
+                            raise ValueError("Invalid pagination")
+                        rows, more = store.list_conversations(limit, offset)
+                        return self.json_response(
+                            200,
+                            {
+                                "conversations": [_history_summary(row) for row in rows],
+                                "next_offset": offset + limit if more else None,
+                            },
+                        )
+                    if method == "POST":
+                        if self.read_json() != {}:
+                            raise ValueError("Expected empty object")
+                        return self.json_response(
+                            201,
+                            _history_summary(store.get_conversation(store.create_conversation())),
+                        )
+                else:
+                    key = str(UUID(parsed.path.removeprefix("/conversations/")))
+                    if method == "GET":
+                        row, history = store.history(key)
+                        return self.json_response(
+                            200,
+                            {
+                                **_history_summary(row),
+                                "messages": [_history_message(message) for message in history],
+                            },
+                        )
+                    if method == "PATCH":
+                        data = self.read_json()
+                        if not isinstance(data, dict) or set(data) != {"title"}:
+                            raise ValueError("Expected title")
+                        row = store.rename(key, validated_title(data["title"]))
+                        return self.json_response(200, _history_summary(row))
+                    if method == "DELETE":
+                        store.delete_conversation(key)
+                        return self.json_response(200, {"deleted": True})
+            except (ValueError, TypeError):
+                self.close_connection = True
+                return self.json_response(400, {"error": "InvalidConversationRequest"})
+            except LookupError:
+                return self.json_response(404, {"error": "ConversationNotFound"})
+            except SQLAlchemyError:
+                return self.json_response(503, {"error": "HistoryUnavailable"})
+            self.close_connection = True
+            return self.json_response(405, {"error": "MethodNotAllowed"})
+
+        def is_history_route(self):
+            path = urlparse(self.path).path
+            return path == "/conversations" or path.startswith("/conversations/")
+
         def do_GET(self):
+            if self.is_history_route():
+                return self.history_route("GET")
             if self.path == "/health":
                 health = getattr(chat, "health", None)
                 if health is not None:
@@ -211,15 +331,17 @@ def handler_for(chat):
                 self.json_response(404, {"error": "NotFound"})
 
         def do_POST(self):
+            if self.is_history_route():
+                return self.history_route("POST")
             if self.path != "/chat":
                 self.json_response(404, {"error": "NotFound"})
                 return
-            origin = self.headers.get("Origin")
-            if origin and origin not in (
-                f"http://127.0.0.1:{self.server.server_port}",
-                f"http://localhost:{self.server.server_port}",
-            ):
+            if not self.same_origin():
                 self.json_response(403, {"error": "CrossOriginRequestDenied"})
+                return
+            if getattr(chat, "history_token", None) and not self.admin_allowed():
+                self.close_connection = True
+                self.json_response(403, {"error": "AdminRequired"})
                 return
             if self.headers.get_content_type() != "application/json":
                 self.json_response(415, {"error": "ExpectedApplicationJson"})
@@ -229,6 +351,10 @@ def handler_for(chat):
                 if size < 1 or size > 65536:
                     raise ValueError("Request must contain 1..65536 bytes")
                 request = ChatRequest.model_validate_json(self.rfile.read(size))
+                if getattr(chat, "history_token", None) and request.conversation_id is not None:
+                    if chat.conversations.get_conversation(str(request.conversation_id)) is None:
+                        self.json_response(404, {"error": "ConversationNotFound"})
+                        return
                 # Run validation and retrieval before sending streaming headers.
                 events = chat.stream(request)
                 first_event = next(events)
@@ -254,6 +380,19 @@ def handler_for(chat):
                     (json.dumps({"type": "error", "error": type(exc).__name__}) + "\n").encode()
                 )
                 self.wfile.flush()
+            finally:
+                events.close()
+
+        def do_PATCH(self):
+            if self.is_history_route():
+                return self.history_route("PATCH")
+            self.close_connection = True
+            self.json_response(404, {"error": "NotFound"})
+
+        def do_DELETE(self):
+            if self.is_history_route():
+                return self.history_route("DELETE")
+            self.json_response(404, {"error": "NotFound"})
 
     return Handler
 
