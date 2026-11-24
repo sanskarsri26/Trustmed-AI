@@ -140,7 +140,7 @@ function throwIfAborted(signal: AbortSignal) {
   if (signal.aborted) throw new DOMException("Request stopped.", "AbortError");
 }
 
-function requestBody(messages: ChatMessage[], conversationId?: string): string {
+function requestBody(messages: ChatMessage[], conversationId?: string, requestId?: string): string {
   if (
     !messages.length ||
     messages.length > 20 ||
@@ -166,7 +166,11 @@ function requestBody(messages: ChatMessage[], conversationId?: string): string {
     throw new Error(
       "This conversation is full. Start a new conversation to continue.",
     );
-  const body = JSON.stringify({ messages, conversation_id: conversationId });
+  const body = JSON.stringify({
+    messages,
+    conversation_id: conversationId,
+    request_id: requestId,
+  });
   if (new TextEncoder().encode(body).byteLength > 65536) {
     throw new Error(
       "This conversation is too large. Start a new conversation or shorten your question.",
@@ -201,9 +205,10 @@ export async function streamChat(
   onEvent: (event: ChatEvent) => void,
   signal: AbortSignal,
   conversationId?: string,
+  requestId?: string,
 ): Promise<void> {
   throwIfAborted(signal);
-  const body = requestBody(messages, conversationId);
+  const body = requestBody(messages, conversationId, requestId);
   let response: Response;
   try {
     response = await fetch("/api/chat", {
