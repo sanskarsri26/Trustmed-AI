@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from trustmed.orchestration.medication_scope import drug_aliases
 from trustmed.orchestration.memory import MemoryRetriever, additional_answer_context
 from trustmed.orchestration.pipeline import build_pipeline
 from trustmed.orchestration.understanding import understand
@@ -126,7 +127,9 @@ def test_pipeline_retrieves_current_evidence_without_forwarding_history():
     assert result["resolved_query"] == "What do patients say about Metformin?"
     clinical.search.assert_called_once_with(result["resolved_query"], top_k=5)
     experience.search.assert_called_once_with(
-        result["resolved_query"], scope=("Metformin", "metformin")
+        result["resolved_query"],
+        scope=("Metformin", "metformin"),
+        product_scope=({"Metformin"}, drug_aliases(TERMS), False),
     )
     assert not result["evidence"]
     assert history[0]["content"] not in str(result)

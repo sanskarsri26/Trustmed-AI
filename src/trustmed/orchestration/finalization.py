@@ -8,6 +8,7 @@ from pydantic import Field, ValidationError
 
 from trustmed.ingestion.experience import CONTACT
 from trustmed.orchestration.grounding import GenerationError
+from trustmed.retrieval.experience import asks_about_anecdotal_causation
 from trustmed.schemas.common import Contract
 from trustmed.schemas.grounding import (
     ExperienceDraft,
@@ -16,6 +17,7 @@ from trustmed.schemas.grounding import (
     SupportJudgment,
     VerifiedClaim,
 )
+from trustmed.trustscore.policy import EvidenceScore, score_answer
 from trustmed.trustscore.scoring import AnswerTrustScore, score_claims
 from trustmed.verification.grounded import UNSAFE, verify_draft
 
@@ -94,6 +96,7 @@ class FinalAnswer(Contract):
     ) = None
     citations: list[Citation]
     trust_score: AnswerTrustScore
+    trust_score_v2: EvidenceScore | None = None
     verified_claims: list[VerifiedClaim]
     removed_or_repaired_claims: list[VerifiedClaim]
     initial_trust_score: AnswerTrustScore
@@ -121,18 +124,20 @@ EXPERIENCE_CLAUSE = re.compile(r"\bwhat do (?:patients|people) (?:say|report)\b"
 
 
 def _experience_section(request, generator):
+    if asks_about_anecdotal_causation(request.query):
+        return [], [], "SKIPPED", []
     evidence = {row.evidence_id: row for row in request.patient_experience_evidence}
     if not evidence:
         status = {
             "unavailable": "UNAVAILABLE",
             "experience_requested": "NO_MATCHES",
         }.get(request.experience_query_reason, "SKIPPED")
-        return [], [], status
+        return [], [], status, []
     summarize = getattr(generator, "summarize_experiences", None)
     verify = getattr(generator, "verify_experience", None)
     if summarize is None or verify is None:
-        return [], [], "UNAVAILABLE"
-    observations, citations = [], []
+        return [], [], "UNAVAILABLE", []
+    observations, citations, audit = [], [], []
     verification_unavailable = False
     topics = set(request.entities)
     for row in evidence.values():
@@ -145,35 +150,64 @@ def _experience_section(request, generator):
         if len(experience_clause) == 2
         and re.search(rf"\btaking\s+{re.escape(entity)}\b", experience_clause[1], re.I)
     ]
-    try:
-        draft = ExperienceDraft.model_validate(summarize(request))
-        seen = set()
+    seen, attempted = set(), set()
+
+    def review(draft):
+        nonlocal verification_unavailable
         for item in draft.observations[:2]:
             key = item.evidence_id
-            if key not in evidence or key in seen or UNSAFE.search(item.text):
+            identity = key, item.text
+            if identity in attempted:
                 continue
-            if GENERALIZATION.search(item.text) or CONTACT.search(item.text):
+            attempted.add(identity)
+            # Never retain invented IDs, draft text, or model rationales in the response audit.
+            decision = {"evidence_id": key if key in evidence else None, "result": "UNKNOWN_ID"}
+            audit.append(decision)
+            if key not in evidence:
+                continue
+            if key in seen:
+                decision["result"] = "DUPLICATE_SOURCE"
+                continue
+            if (
+                UNSAFE.search(item.text)
+                or GENERALIZATION.search(item.text)
+                or CONTACT.search(item.text)
+            ):
+                decision["result"] = "PUBLICATION_GUARD"
                 continue
             row = evidence[key]
             if any(
                 not medication.search(row.passage.passage_text) for medication in named_medications
             ):
+                decision["result"] = "MEDICATION_SCOPE"
                 continue
             if any(
                 term.search(item.text) and not term.search(row.passage.passage_text)
                 for term in topic_patterns
             ):
+                decision["result"] = "SOURCE_ATTRIBUTION"
                 continue
             try:
                 judgment = verify(item.text, row)
             except (GenerationError, ValidationError):
+                decision["result"] = "VERIFICATION_UNAVAILABLE"
                 verification_unavailable = True
                 continue
             if judgment.state != "SUPPORTED":
+                decision["result"] = judgment.state
+                reason = getattr(judgment, "rationale", "")
+                if isinstance(reason, str) and reason in {
+                    "The passage does not explicitly support the timing or quantity.",
+                    "The supporting excerpt does not establish timing or quantities.",
+                    "No verbatim supporting excerpt.",
+                }:
+                    decision["reason"] = reason
                 continue
             passage = row.passage
             if not passage.url or not passage.chunk_id:
+                decision["result"] = "MISSING_CITATION_PROVENANCE"
                 continue
+            decision["result"] = "PUBLISHED"
             seen.add(key)
             observations.append(item)
             citations.append(
@@ -185,11 +219,18 @@ def _experience_section(request, generator):
                     url=passage.url,
                 )
             )
+
+    try:
+        review(ExperienceDraft.model_validate(summarize(request)))
+        repair = getattr(generator, "repair_experiences", None)
+        if not observations and not verification_unavailable and audit and repair is not None:
+            review(ExperienceDraft.model_validate(repair(request, audit)))
     except (GenerationError, ValidationError):
-        return [], [], "UNAVAILABLE"
+        verification_unavailable = True
     if not observations and verification_unavailable:
-        return [], [], "UNAVAILABLE"
-    return observations, citations, "SUPPORTED" if observations else "NO_SUPPORTED_OBSERVATIONS"
+        return [], [], "UNAVAILABLE", audit
+    status = "SUPPORTED" if observations else "NO_SUPPORTED_OBSERVATIONS"
+    return observations, citations, status, audit
 
 
 def finalize(request, generator, verifier, provenance, calibration=None):
@@ -335,7 +376,19 @@ def finalize(request, generator, verifier, provenance, calibration=None):
         or (initial.unsupported_claim_count and len(current) < initial.factual_claim_count)
     ):
         lines.append(INSUFFICIENT)
-    observations, experience_citations, experience_status = _experience_section(request, generator)
+    observations, experience_citations, experience_status, experience_audit = _experience_section(
+        request, generator
+    )
+    experience_requested = request.experience_query_reason in {
+        "experience_requested",
+        "unavailable",
+    }
+    answer_relevance = relevance if published else "ABSTENTION"
+    if experience_requested and published and not observations:
+        answer_relevance = "PARTIALLY_RELEVANT"
+        limitations.append(
+            "The requested comparison is incomplete without supported patient reports."
+        )
     if experience_status == "UNAVAILABLE":
         limitations.append("Patient-experience context was unavailable.")
         lines.append("Patient-experience sources could not be checked for this answer.")
@@ -346,6 +399,11 @@ def finalize(request, generator, verifier, provenance, calibration=None):
     if experience_status == "NO_SUPPORTED_OBSERVATIONS":
         lines.append("No relevant supported anecdotes were found in the retrieved passages.")
     if observations:
+        if published and experience_requested:
+            lines.append(
+                "The clinical sources describe documented effects. The reports below describe "
+                "individual experiences and cannot establish how common those effects are."
+            )
         synthetic_ids = {
             row.evidence_id
             for row in request.patient_experience_evidence
@@ -366,6 +424,14 @@ def finalize(request, generator, verifier, provenance, calibration=None):
                 EXPERIENCE_DISCLAIMER,
             ]
         )
+    if asks_about_anecdotal_causation(request.query):
+        if lines == [INSUFFICIENT]:
+            lines = ["The retrieved clinical sources do not establish causation for these reports."]
+        lines.insert(
+            0,
+            "No. Individual patient reports alone cannot establish that a medication "
+            "caused a reported side effect.",
+        )
     answer_kind = "ANSWER_WITH_FACTUAL_CLAIMS"
     if not published:
         if (
@@ -380,12 +446,27 @@ def finalize(request, generator, verifier, provenance, calibration=None):
             scored = scored.model_copy(update={"status": "NOT_APPLICABLE", "score_0_10": None})
         else:
             answer_kind = "NO_FACTUAL_CLAIMS"
+    evidence_score = score_answer(
+        request,
+        current,
+        published,
+        observations,
+        [],  # Withheld P drafts are diagnostic records, not answer composition.
+        relevance,
+        evidence_gap or INSUFFICIENT in lines,
+        experience_status,
+    )
+    if experience_requested and published and not observations:
+        evidence_score.scoring_notes.append(
+            "The response is partially relevant. The score shown covers the clinical evidence."
+        )
     return FinalAnswer(
         answer_text="\n\n".join(lines),
         answer_kind=answer_kind,
-        answer_relevance="ABSTENTION" if not published else relevance,
+        answer_relevance=answer_relevance,
         citations=list(citations.values()),
         trust_score=scored,
+        trust_score_v2=evidence_score,
         verified_claims=published,
         removed_or_repaired_claims=archived,
         initial_trust_score=initial,
@@ -407,10 +488,14 @@ def finalize(request, generator, verifier, provenance, calibration=None):
             in {"experience_requested", "unavailable"},
             "experience_query_reason": request.experience_query_reason,
             "experience_evidence_count": len(request.patient_experience_evidence),
+            "experience_evidence_ids": [
+                row.evidence_id for row in request.patient_experience_evidence
+            ],
             "experience_source_count": len(
                 {row.passage.source_name for row in request.patient_experience_evidence}
             ),
             "experience_observation_count": len(observations),
             "experience_grounding_status": experience_status,
+            "experience_decisions": experience_audit,
         },
     )

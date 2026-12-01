@@ -44,6 +44,8 @@ class PriorAnswerContext(Contract):
 
 
 class GroundingRequest(Contract):
+    medication_aliases: dict[str, list[str]] = Field(default_factory=dict)
+    medication_products: dict[str, list[str]] = Field(default_factory=dict)
     request_id: Identifier
     query: Identifier
     as_of: date

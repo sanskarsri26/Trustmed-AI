@@ -114,6 +114,13 @@ def postgres_provenance(session):
 def verify_draft(request, draft, verifier, provenance, verification_model):
     from sqlalchemy.exc import SQLAlchemyError
 
+    from trustmed.orchestration.medication_scope import (
+        REPORT_LIMIT,
+        applicable,
+        product_comparison,
+        product_matches,
+    )
+    from trustmed.retrieval.experience import asks_about_anecdotal_causation
     from trustmed.schemas.common import SourceType
 
     evidence = {
@@ -124,8 +131,28 @@ def verify_draft(request, draft, verifier, provenance, verification_model):
     }
     checked = {}
     results = []
+    wanted = set(request.entities).intersection(request.medication_aliases)
+    causal_proof = asks_about_anecdotal_causation(request.query)
     for claim in draft.claims:
         base = {"claim": claim, "verification_model": verification_model}
+        if (
+            wanted
+            and not causal_proof
+            and not product_matches(
+                claim.text,
+                wanted,
+                request.medication_aliases,
+                product_comparison(request.query, wanted),
+            )
+        ) or (causal_proof and not REPORT_LIMIT.search(claim.text)):
+            results.append(
+                VerifiedClaim(
+                    **base,
+                    state="INSUFFICIENT",
+                    rationale="Claim exceeds the requested product or causal-evidence scope.",
+                )
+            )
+            continue
         if UNSAFE.search(claim.text):
             results.append(
                 VerifiedClaim(
@@ -143,6 +170,14 @@ def verify_draft(request, draft, verifier, provenance, verification_model):
         judgments = {}
         for key in dict.fromkeys(claim.evidence_ids):
             item = evidence[key]
+            if not applicable(
+                item.passage,
+                request.query,
+                wanted,
+                request.medication_aliases,
+                request.medication_products,
+            ):
+                continue
             if key not in checked:
                 try:
                     checked[key] = provenance(item.passage)

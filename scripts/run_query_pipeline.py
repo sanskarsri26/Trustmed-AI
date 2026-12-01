@@ -218,7 +218,7 @@ def main():
             from trustmed.retrieval.experience import PatientExperienceRetriever
 
             class ExperienceSearch:
-                def search(self, query, *, scope=()):
+                def search(self, query, *, scope=(), product_scope=None):
                     from sqlalchemy.exc import SQLAlchemyError
 
                     try:
@@ -228,7 +228,7 @@ def main():
                         raise RuntimeError("Experience corpus unavailable") from None
                     return PatientExperienceRetriever(
                         chunks, config, dense=args.experience_dense, artifacts=artifacts
-                    ).search(query, scope=scope)
+                    ).search(query, scope=scope, product_scope=product_scope)
 
             experience = ExperienceSearch()
         session = None

@@ -1,4 +1,5 @@
 import { useId } from "react";
+import EvidenceStrength, { formatV2, validBreakdown } from "./EvidenceStrength";
 import { displayTrustScore } from "./trustScore";
 
 function point(angle: number, radius = 62) {
@@ -19,10 +20,14 @@ export default function TrustMeter({
   pending?: boolean;
 }) {
   const id = useId();
+  const v2 = !pending && validBreakdown(score) ? score : null;
   const parsed = displayTrustScore(score);
-  const value = pending ? null : parsed.value;
+  const value = v2
+    ? v2.overall_score === null ? null : Math.min(10, Math.max(0, v2.overall_score / 10))
+    : pending ? null : parsed.value;
   const label = pending
     ? "Awaiting response"
+    : v2 ? formatV2(v2.overall_score)
     : parsed.status === "pending"
       ? "Awaiting calibration"
       : parsed.status === "not_applicable"
@@ -33,6 +38,7 @@ export default function TrustMeter({
   const needle = value === null ? null : point(180 - value * 18, 43);
   const description = pending
     ? "No score is available while the answer is being prepared."
+    : v2 ? "Experimental evidence strength. This score does not estimate medical safety or treatment effectiveness."
     : illustrative
       ? "Illustrative sample value; not calculated from this answer."
       : value !== null
@@ -46,7 +52,7 @@ export default function TrustMeter({
   return (
     <section
       className={`consumer-trust ${value === null ? "is-unscored" : ""}`}
-      aria-label="Response TrustScore"
+      aria-label={v2 ? "Overall Evidence TrustScore" : "Response TrustScore"}
     >
       <svg
         className="consumer-trust-gauge"
@@ -54,18 +60,26 @@ export default function TrustMeter({
         role="img"
         aria-label={`TrustScore: ${label}${illustrative && value !== null ? ", illustrative sample" : ""}`}
       >
+        {v2 && value !== null && <defs>
+          <mask id={`fill-${id}`} maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="108">
+            <path d="M 18 80 A 62 62 0 0 1 142 80" fill="none" stroke="white"
+              strokeWidth="14" pathLength="10" strokeDasharray={`${value} 10`} />
+          </mask>
+        </defs>}
         {[0, 1, 2, 3, 4].map((index) => {
           const start = point(178 - index * 36);
           const end = point(146 - index * 36);
-          return (
+          const arc = `M ${start.x} ${start.y} A 62 62 0 0 1 ${end.x} ${end.y}`;
+          return <g key={index}>
+            {v2 && value !== null && <path d={arc} stroke="currentColor" opacity=".13" fill="none" strokeWidth="11" />}
             <path
-              key={index}
+              mask={v2 && value !== null ? `url(#fill-${id})` : undefined}
               className={`consumer-trust-segment segment-${index + 1}`}
-              d={`M ${start.x} ${start.y} A 62 62 0 0 1 ${end.x} ${end.y}`}
+              d={arc}
               fill="none"
               strokeWidth="11"
             />
-          );
+          </g>;
         })}
         <text x="10" y="104" textAnchor="start">
           0
@@ -90,7 +104,7 @@ export default function TrustMeter({
       </svg>
       <div className="consumer-trust-copy">
         <div className="consumer-trust-label">
-          Evidence TrustScore
+          {v2 ? "Overall Evidence TrustScore" : "Evidence TrustScore"}
           {illustrative && value !== null && <span>Sample value</span>}
         </div>
         <div
@@ -108,9 +122,10 @@ export default function TrustMeter({
             aria-label={illustrative ? "Illustrative TrustScore" : "TrustScore"}
             aria-describedby={id}
           >
-            {value.toFixed(1)} out of 10
+            {label}
           </meter>
         )}
+        {v2 && <EvidenceStrength score={v2} />}
       </div>
     </section>
   );

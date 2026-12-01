@@ -83,6 +83,7 @@ def test_completed_turn_replay_and_owner_isolation(history_store, monkeypatch):
     invoked = []
     evidence = {"citation": "P1", "url": "https://example.test", "text": "Anecdote fixture"}
     score = {"status": "CALIBRATED", "score_0_10": 8.1}
+    policy = {"score_version": "v2", "overall_score": 10, "patient_share": 1}
 
     def generate(request, pending, *, trace=None):
         key = (
@@ -106,6 +107,7 @@ def test_completed_turn_replay_and_owner_isolation(history_store, monkeypatch):
             "conversation_id": key,
             "evidence": [evidence],
             "trust_score": score,
+            "trust_score_v2": policy,
             "limitations": ["Separate anecdote"],
         }
 
@@ -141,6 +143,7 @@ def test_completed_turn_replay_and_owner_isolation(history_store, monkeypatch):
     assert [row["role"] for row in rows] == ["USER", "ASSISTANT"] * 2
     assert rows[1]["display"]["event"]["evidence"] == [evidence]
     assert rows[1]["display"]["event"]["trust_score"] == score
+    assert rows[1]["display"]["event"]["trust_score_v2"] == policy
     assert rows[1]["display"]["event"]["limitations"] == ["Separate anecdote"]
     assert store.rename(key, "Metformin Follow Ups")["conversation_id"] == key
     other = PostgresConversationStore(store.factory, owner_id=str(uuid4()))

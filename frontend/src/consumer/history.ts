@@ -60,7 +60,7 @@ export function restoredTurns(messages: Message[]) {
       question: message.content,
       answer: answer.content,
       evidence: answer.display?.evidence ?? [],
-      trustScore: answer.display?.trust_score,
+      trustScore: answer.display?.trust_score_v2 ?? answer.display?.trust_score,
       limited: answer.display?.done_reason === "length",
       status: "ready" as const,
       sample: false,

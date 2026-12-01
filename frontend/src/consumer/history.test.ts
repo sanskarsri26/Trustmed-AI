@@ -17,6 +17,22 @@ const done = {
   timing: { server_latency_s: 1, server_ttft_s: 1, server_generation_s: 0, retrieval_s: 0, model_eval_s: 0 },
 };
 
+test("v2 streaming and restored history prefer the saved version independently per turn", async () => {
+  const v2 = { score_version: "v2", overall_score: 10, patient_share: 1 };
+  const current = { ...done, trust_score_v2: v2 };
+  const pair = (display: typeof done) => [
+    { message_id: "q", role: "user" as const, content: "Question", display: null },
+    { message_id: "a", role: "assistant" as const, content: done.answer, display },
+  ];
+  expect(restoredTurns([...pair(done), ...pair(current)]).map(t => t.trustScore)).toEqual([trust_score, v2]);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response([
+    { type: "evidence", evidence, retrieval_s: 0 }, { type: "token", content: done.answer }, current,
+  ].map(e => JSON.stringify(e)).join("\n") + "\n")));
+  const receive = vi.fn();
+  await streamChat([{ role: "user", content: "Question" }], receive, new AbortController().signal);
+  expect(receive).toHaveBeenLastCalledWith(current);
+});
+
 test("reopening restores citations and TrustScore, then continues with the stored UUID", async () => {
   const fetch = vi.fn()
     .mockResolvedValueOnce(Response.json({
