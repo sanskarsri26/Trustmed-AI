@@ -2,6 +2,14 @@
 version: diabetes-demo-v3
 external_lookup_exclusions:
 - insulin
+medication_products:
+  https://medlineplus.gov/druginfo/meds/a696005.html:
+  - Metformin
+  https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d5e07a0c-7e14-4756-9152-9fea485d654a:
+  - Insulin glargine
+  https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ac018f64-fd9d-4b3c-b0ac-ca305b8df635:
+  - Glipizide
+  - Metformin
 concepts:
 - type: TreatmentOrIntervention
   aliases:

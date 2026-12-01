@@ -2,7 +2,9 @@
 
 import re
 
+from trustmed.orchestration.medication_scope import ADVERSE_EFFECT, COMBINATION, product_comparison
 from trustmed.orchestration.understanding import understand
+from trustmed.retrieval.experience import asks_about_anecdotal_causation, requests_experiences
 from trustmed.schemas.grounding import PriorAnswerContext
 
 TYPED_REFERENCES = {
@@ -18,6 +20,11 @@ REFERENCE = re.compile(
 )
 CORRECTION = re.compile(r"^(?:actually[, ]+)?i meant ([a-z][a-z -]{0,48})[.!]?$", re.I)
 COMPARISON = re.compile(r"\b(?:compare|versus|vs\.?|difference between)\b", re.I)
+MEDICATION_SWITCH = re.compile(
+    r"^(?:now[, ]+)?(?:switch(?:ing)? (?:from [^?!.;,]+? )?to|"
+    r"change (?:the topic )?to|new (?:drug|medication) called)\s+",
+    re.I,
+)
 REPORTED = re.compile(r"\b(?:i think|i suspect|causes?|causing)\b", re.I)
 OBJECT_FOLLOWUP = re.compile(
     r"^why does (?P<entity>it|[a-z][a-z0-9 -]{0,48}) "
@@ -60,7 +67,11 @@ IMPLICIT_FOLLOWUPS = (
         "What complications can occur with {topic}?",
     ),
     (
-        re.compile(r"^what are (?:some |the |common )?side effects[?!.]*$", re.I),
+        re.compile(
+            r"^what are (?:(?:some|the|common|documented|known) )*"
+            r"(?:side effects|adverse reactions|adverse effects)[?!.]*$",
+            re.I,
+        ),
         "TreatmentOrIntervention",
         "What are the side effects of {topic}?",
     ),
@@ -84,10 +95,46 @@ IMPLICIT_FOLLOWUPS = (
 )
 
 
+def switch_target(query):
+    switch = MEDICATION_SWITCH.match(query.strip())
+    if switch:
+        target = re.split(
+            r"[?!.;,]|\bfrom\b", query.strip()[switch.end() :], maxsplit=1, flags=re.I
+        )
+        return target[0].strip()
+    return None
+
+
+def unresolved_medication_switch(query, terminology):
+    target = switch_target(query)
+    return bool(target) and not understand(target, terminology).resolved_entities
+
+
+def unresolved_medication_request(query, terminology):
+    if unresolved_medication_switch(query, terminology):
+        return True
+    target = re.search(
+        rf"{ADVERSE_EFFECT.pattern}\s+(?:of|from|with)\s+([^?.!]+)$",
+        query.strip().rstrip("?!."),
+        re.I,
+    )
+    return bool(
+        target
+        and not REFERENCE.search(target[1])
+        and not understand(target[1], terminology).resolved_entities
+    )
+
+
 def additional_answer_context(raw_query, resolved_query, history, context, terminology):
     """Carry just the last answer on the same topic for an explicit request for more."""
     active = context.get("ACTIVE_ENTITY", [])
-    if not ADDITIONAL.search(raw_query) or len(active) != 1 or context.get("AMBIGUOUS_TOPIC"):
+    if (
+        not ADDITIONAL.search(raw_query)
+        or len(active) != 1
+        or context.get("AMBIGUOUS_TOPIC")
+        or MEDICATION_SWITCH.search(raw_query)
+        or active[0].get("unresolved")
+    ):
         return resolved_query, None
     explicit = understand(raw_query, terminology).resolved_entities
     if explicit and {entity.entity_id for entity in explicit} != {active[0]["entity_id"]}:
@@ -158,6 +205,23 @@ class MemoryRetriever:
         )
 
     def resolve(self, query, context):
+        target = switch_target(query)
+        if target:
+            focus = understand(target, self.terminology).resolved_entities
+            if not focus:
+                return query, "EXPLICIT"
+            if len(focus) == 1:
+                remainder = re.split(r"[.!;,]\s*", query, maxsplit=1)
+                question = remainder[1].strip() if len(remainder) > 1 else ""
+                if question:
+                    scoped = REFERENCE.sub(
+                        lambda match: f"{target}'s" if match[0].lower() == "its" else target,
+                        question,
+                    )
+                    return (
+                        scoped if scoped != question else f"{question} (about {target})"
+                    ), "EXPLICIT"
+                return f"Tell me about {target}.", "EXPLICIT"
         explicit = understand(query, self.terminology)
         returning = TOPIC_RETURN.fullmatch(query.strip())
         if returning:
@@ -186,6 +250,11 @@ class MemoryRetriever:
                     return scoped[0].upper() + scoped[1:], "EXPLICIT"
                 return query, status
         matches = list(REFERENCE.finditer(query))
+        evidence_comparison = bool(
+            ADVERSE_EFFECT.search(query)
+            and COMPARISON.search(query)
+            and requests_experiences(query)
+        )
         implicit = next(
             (
                 (kind, prefix)
@@ -195,12 +264,26 @@ class MemoryRetriever:
             None,
         )
         if explicit.resolved_entities:
-            if matches and len(explicit.resolved_entities) > 1:
+            drugs = {
+                e.canonical_name
+                for e in explicit.resolved_entities
+                if e.entity_type == "TreatmentOrIntervention"
+            }
+            if (
+                matches
+                and len(explicit.resolved_entities) > 1
+                and not (
+                    len(drugs) == len(explicit.resolved_entities) and COMBINATION.search(query)
+                )
+            ):
                 return query, "AMBIGUOUS_REFERENCE"
             return query, "EXPLICIT"
-        if not matches and not implicit:
+        proof = asks_about_anecdotal_causation(query)
+        if not (matches or implicit or evidence_comparison or proof):
             return query, "INDEPENDENT"
         active = context.get("ACTIVE_ENTITY", [])
+        if proof and not matches and not active:
+            return query, "INDEPENDENT"
         if len(active) > 1 or context.get("AMBIGUOUS_TOPIC"):
             return query, "AMBIGUOUS_REFERENCE"
         if len(active) != 1 or any(
@@ -208,6 +291,8 @@ class MemoryRetriever:
         ):
             return query, "UNRESOLVED_REFERENCE"
         entity = active[0]
+        if entity.get("unresolved"):
+            return query, "UNRESOLVED_REFERENCE"
         name = entity["canonical_name"]
         if implicit:
             kind, template = implicit
@@ -224,10 +309,12 @@ class MemoryRetriever:
         resolved = REFERENCE.sub(
             lambda match: f"{name}'s" if match[0].lower() == "its" else name, query
         )
+        if not matches and (evidence_comparison or proof):
+            resolved = f"{resolved.rstrip('?.!')} (about {name})?"
         return resolved, "MEMORY"
 
     def extract(self, query, understood, resolution):
-        explicit = understand(query, self.terminology)
+        explicit = understand(switch_target(query) or query, self.terminology)
         values = {}
         entities = [entity.model_dump(mode="json") for entity in explicit.resolved_entities]
         returning = TOPIC_RETURN.fullmatch(query.strip())
@@ -255,11 +342,37 @@ class MemoryRetriever:
         if correction and not entities:
             # Preserve an explicitly corrected surface label without claiming normalization.
             entities = [{"canonical_name": correction[1].strip(), "entity_id": None}]
-        if entities or correction or COMPARISON.search(query):
+        drugs = {
+            entity["canonical_name"]
+            for entity in entities
+            if entity.get("entity_type") == "TreatmentOrIntervention"
+        }
+        topic_names = [entity["canonical_name"] for entity in entities]
+        if (
+            len(drugs) > 1
+            and len(drugs) == len(entities)
+            and COMBINATION.search(query)
+            and not unresolved_alternative
+        ):
+            entities = [
+                {
+                    "canonical_name": f"{'/'.join(sorted(drugs))} combination",
+                    "entity_id": None,
+                    "entity_type": "TreatmentOrIntervention",
+                    "ingredients": sorted(drugs),
+                }
+            ]
+        if unresolved_medication_request(query, self.terminology):
+            entities = [{"unresolved": True}]
+            topic_names = []
+        comparing_topics = product_comparison(query, drugs) or (
+            COMPARISON.search(query) and not requests_experiences(query) and not drugs
+        )
+        if entities or correction or (resolution != "MEMORY" and comparing_topics):
             values["ACTIVE_ENTITY"] = entities
-            values["ACTIVE_TOPIC"] = [entity["canonical_name"] for entity in entities]
+            values["ACTIVE_TOPIC"] = topic_names
             values["AMBIGUOUS_TOPIC"] = unresolved_alternative or bool(
-                COMPARISON.search(query) and len(entities) < 2
+                comparing_topics and len(entities) < 2
             )
             values["REFERENCE_BINDING"] = None
             values["USER_STATED_CONTEXT"] = None

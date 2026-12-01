@@ -12,6 +12,7 @@ class CuratedTerminology:
     def __init__(self, path: Path, fallback=None):
         payload = yaml.safe_load(path.read_text(encoding="utf-8-sig"))
         self.release = payload["version"]
+        self.medication_products = payload.get("medication_products", {})
         self.excluded = set(payload.get("external_lookup_exclusions", ()))
         if fallback is None:
             payload.pop("external_lookup_exclusions", None)

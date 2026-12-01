@@ -430,7 +430,7 @@ export default function ConsumerApp() {
               evidence: event.evidence,
               status: "ready",
               limited: event.done_reason === "length",
-              trustScore: event.trust_score,
+              trustScore: event.trust_score_v2 ?? event.trust_score,
             });
             void refreshHistory();
           }

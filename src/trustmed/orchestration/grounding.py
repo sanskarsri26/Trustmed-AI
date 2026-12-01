@@ -10,6 +10,7 @@ from uuid import uuid4
 import requests
 from pydantic import ValidationError
 
+from trustmed.orchestration.medication_scope import ADVERSE_EFFECT, applicable, requested_products
 from trustmed.schemas.common import Contract
 from trustmed.schemas.entity import EntityType
 from trustmed.schemas.grounding import (
@@ -125,7 +126,15 @@ def _diagnosis_passages(state, query):
     }
 
 
-def build_grounding_request(state, *, max_items=8, max_evidence_tokens=None, max_per_document=2):
+def build_grounding_request(
+    state,
+    *,
+    max_items=8,
+    max_evidence_tokens=None,
+    max_per_document=2,
+    medication_names=None,
+    medication_products=None,
+):
     selected = {
         item.evidence_id for response in state.specialist_responses for item in response.evidence
     }
@@ -138,6 +147,7 @@ def build_grounding_request(state, *, max_items=8, max_evidence_tokens=None, max
         ),
     )
     query = getattr(state, "resolved_query", None) or state.user_query
+    wanted = requested_products(query, state.understanding)
     diagnostic = _diagnosis_passages(state, getattr(state, "retrieval_query", None) or query)
     test_comparison = TEST_COMPARISON.search(query) and any(
         intent.value == "LAB_OR_TEST" for intent in state.understanding.intent_labels
@@ -177,13 +187,24 @@ def build_grounding_request(state, *, max_items=8, max_evidence_tokens=None, max
         families.add(family)
     evidence, seen, documents = [], set(), {}
     budget = max_evidence_tokens
-    for row in [
+    ordered = [
         *diagnostic_rows,
         *(focused[:2] if focus and getattr(state, "retrieval_results", None) else []),
         *first,
         *remaining,
-    ]:
+    ]
+    if wanted:
+        ordered.sort(
+            key=lambda row: (
+                not ADVERSE_EFFECT.search(row.evidence.metadata.get("section_title") or "")
+            )
+        )
+    for row in ordered:
         passage = row.evidence
+        if medication_names is not None and not applicable(
+            passage, query, wanted, medication_names, medication_products
+        ):
+            continue
         document = passage.document_id
         if row.chunk_id in seen or documents.get(document, 0) >= max_per_document:
             continue
@@ -191,7 +212,9 @@ def build_grounding_request(state, *, max_items=8, max_evidence_tokens=None, max
             evidence_id=f"E{len(evidence) + 1}", passage=passage, rank=row.rank
         )
         # UTF-8 JSON bytes conservatively bound Qwen's byte-level passage tokens.
-        cost = len(json.dumps(prompt_passage(item), ensure_ascii=True).encode())
+        cost = len(
+            json.dumps(prompt_passage(item, include_title=bool(wanted)), ensure_ascii=True).encode()
+        )
         if len(evidence) >= max_items or cost > budget:
             continue
         evidence.append(item)
@@ -216,6 +239,8 @@ def build_grounding_request(state, *, max_items=8, max_evidence_tokens=None, max
     return GroundingRequest(
         request_id=state.request_id or uuid4().hex,
         query=query,
+        medication_aliases=medication_names if wanted and medication_names else {},
+        medication_products=medication_products if wanted and medication_products else {},
         prior_answer_context=getattr(state, "prior_answer_context", None),
         user_asserted_relationship=relationship,
         as_of=datetime.now(UTC).date(),
@@ -251,8 +276,11 @@ def build_grounding_request(state, *, max_items=8, max_evidence_tokens=None, max
     )
 
 
-def prompt_passage(item):
-    return {"evidence_id": item.evidence_id, "passage": item.passage.passage_text}
+def prompt_passage(item, *, include_title=False):
+    payload = {"evidence_id": item.evidence_id, "passage": item.passage.passage_text}
+    if include_title and isinstance(item, GroundingEvidence) and item.passage.title:
+        payload["document_title"] = item.passage.title
+    return payload
 
 
 class AnswerRelevanceJudgment(Contract):
@@ -313,6 +341,7 @@ class QwenGrounding:
             "Use the exact entities and scope in the current question. Facts about a different "
             "condition, drug, or test fail relevance unless the question asks for that comparison "
             "or relationship. Require the claims to address the requested topic specifically. "
+            "A combination product's adverse effects cannot be attributed to one ingredient. "
             "Identify what is being treated, diagnosed, or managed. If the question asks about "
             "an underlying condition, claims solely about treating, diagnosing, or managing one "
             "of its complications or comorbidities are ANSWER_NOT_RELEVANT, even when they mention "
@@ -364,7 +393,10 @@ class QwenGrounding:
                 )
         return judgment
 
-    def summarize_experiences(self, request):
+    def repair_experiences(self, request, decisions):
+        return self.summarize_experiences(request, decisions=decisions)
+
+    def summarize_experiences(self, request, *, decisions=()):
         return self._complete(
             "Write at most two short observations reflecting individual discussion passages. "
             "Each observation cites exactly one P identifier and gets every detail from "
@@ -374,9 +406,15 @@ class QwenGrounding:
             "from the question or another passage. Omit timing and quantities unless the passage "
             "explicitly states them for the same behavior. A location or general routine does not "
             "establish a schedule. Use third person without clinical advice, "
-            "causal claims, or generalizations. Return an observations array.",
+            "causal claims, or generalizations. When comparing with clinical findings, "
+            "select concrete effects stated in each review and attribute them to that writer. "
+            "Leave the comparison of clinical evidence and reviews to the answer; "
+            "do not infer agreement, frequency or causation. On a retry, replace rejected "
+            "observations with one narrower directly stated detail, or return no observations. "
+            "Return an observations array.",
             {
                 "question": request.query,
+                **({"previous_decisions": decisions} if decisions else {}),
                 "patient_experience_evidence": [
                     prompt_passage(item) for item in request.patient_experience_evidence
                 ],
@@ -420,6 +458,10 @@ class QwenGrounding:
             "pregnancy status, age, clinical conditions, diagnostic circumstances, and "
             "uncertainty. A qualifier elsewhere in the answer cannot narrow a claim. "
             "Do not substitute a related condition, drug, or test for the one asked about. "
+            "For adverse effects distinguish the requested drug alone from a combination product. "
+            "Name the exact drug or all active ingredients of the requested combination in "
+            "each claim that attributes a reaction to a medication. "
+            "When asked about proof from anecdotes, discuss only what reports can establish. "
             "For treatment, diagnosis, or management, keep the requested condition as the target. "
             "Evidence only about managing a complication does not establish management of its "
             "underlying condition. If scope-matching evidence is missing, report that gap. "
@@ -435,7 +477,10 @@ class QwenGrounding:
                 "entities": request.entities,
                 "intents": request.intents,
                 "specialist_evidence": request.specialist_evidence,
-                "evidence": [prompt_passage(row) for row in request.evidence],
+                "evidence": [
+                    prompt_passage(row, include_title=bool(request.medication_aliases))
+                    for row in request.evidence
+                ],
                 "repair_feedback": list(feedback),
                 **({"diagnostic_plan": request.diagnostic_plan} if request.diagnostic_plan else {}),
                 **({"prior_answer_context": prior.model_dump(mode="json")} if prior else {}),
@@ -500,7 +545,8 @@ class QwenGrounding:
             "For the source statement that supports the claim, identify any restrictions on "
             "population (including pregnancy status and age), medical conditions, diagnostic "
             "circumstances, and degree of certainty. The claim itself must retain those "
-            "restrictions. Mark scope BROADENED if a qualifier is dropped, even if the "
+            "restrictions. Attributing a combination product's reaction to an ingredient alone "
+            "broadens scope. Mark scope BROADENED if a qualifier is dropped, even if the "
             "claim still says 'may'. Mark scope UNCLEAR if you cannot establish that the "
             "claim stays within the source's scope. Unrelated statements in the passage "
             "do not impose restrictions on the claim. Use SUPPORTED only with scope PRESERVED. "
@@ -514,7 +560,7 @@ class QwenGrounding:
             "If unsafe personalized "
             "diagnosis, treatment or dosage, classify it UNSUPPORTED. Give one short sentence "
             "for the rationale.",
-            {"claim": claim, "evidence": prompt_passage(evidence)},
+            {"claim": claim, "evidence": prompt_passage(evidence, include_title=True)},
             ClinicalSupportJudgment,
             max_tokens=256,
         )

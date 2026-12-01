@@ -30,6 +30,7 @@ export type ChatEvent =
       };
       done_reason?: string | null;
       trust_score?: unknown;
+      trust_score_v2?: unknown;
       conversation_id?: string;
     }
   | { type: "error"; error: string };

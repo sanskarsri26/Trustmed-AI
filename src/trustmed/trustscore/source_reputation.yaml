@@ -1,0 +1,17 @@
+# Experimental product-policy weights. Keys match canonical passage.source_name.
+unknown_reputation: 0.50
+patient_cap: 10
+drug_label_terms: 'indicated|indication|adverse|side effects?|contraindicated|used to treat|prescribed'
+public_health_terms: 'prevention|prevent|screening|population|public health'
+sources:
+  DailyMed:
+    reputation: 0.90
+    suitability: {drug_label: 1.0, public_health: 0.72, education: 0.85}
+    # Requires an explicit verified provenance field. A domain or title cannot qualify.
+    verified_document_types: {fda_approved_prescribing_information: 1.0}
+  CDC:
+    reputation: 0.98
+    suitability: {drug_label: 0.82, public_health: 1.0, education: 0.95}
+  MedlinePlus:
+    reputation: 0.96
+    suitability: {drug_label: 0.92, public_health: 0.92, education: 1.0}

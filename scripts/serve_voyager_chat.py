@@ -79,11 +79,12 @@ class VoyagerChat:
         if experience_release_summary is not None:
             self.info["experience_release"] = experience_release_summary
 
-    def search(self, query, *, scope=()):
+    def search(self, query, *, scope=(), product_scope=None):
         """Load the independent experience lane only for an eligible question."""
         selected = getattr(self, "selected_experience", None)
         if selected is not None:
-            return selected.search(query, scope=scope)
+            kwargs = {"product_scope": product_scope} if product_scope else {}
+            return selected.search(query, scope=scope, **kwargs)
         try:
             with self.sessions() as session:
                 chunks = ExperienceRepository(session).list_chunks()
@@ -94,10 +95,12 @@ class VoyagerChat:
                 retriever = PatientExperienceRetriever(
                     chunks, self.config, artifacts=self.experience_artifacts
                 )
-                return retriever.search(query, scope=scope)
+                return retriever.search(query, scope=scope, product_scope=product_scope)
             except (OSError, ValueError, RuntimeError, KeyError, TypeError, ImportError, EOFError):
                 logging.warning("experience_retrieval status=dense_unavailable fallback=bm25")
-        return PatientExperienceRetriever(chunks, self.config).search(query, scope=scope)
+        return PatientExperienceRetriever(chunks, self.config).search(
+            query, scope=scope, product_scope=product_scope
+        )
 
     def health(self):
         try:
@@ -245,6 +248,9 @@ class VoyagerChat:
             "answer": answer["answer_text"],
             "evidence": sources,
             "trust_score": answer["trust_score"],
+            "trust_score_v2": answer.get("trust_score_v2"),
+            "answer_relevance": answer.get("answer_relevance"),
+            "experience_audit": answer.get("experience_metadata"),
             "limitations": answer["limitations"],
             "conversation_id": key,
             "usage": totals,

@@ -7,6 +7,13 @@ from pydantic import Field
 
 from trustmed.agents.specialists import analyze_evidence
 from trustmed.orchestration.grounding import DIAGNOSIS_QUESTION
+from trustmed.orchestration.medication_scope import (
+    applicable,
+    drug_aliases,
+    product_comparison,
+    requested_products,
+)
+from trustmed.orchestration.memory import unresolved_medication_request
 from trustmed.orchestration.understanding import Intent, QueryUnderstanding, understand
 from trustmed.retrieval.fusion import fuse_rankings
 from trustmed.schemas import RetrievalResult, TrustMedState
@@ -55,6 +62,9 @@ def build_pipeline(
     graph_configured=None,
 ):
     from langgraph.graph import END, START, StateGraph
+
+    medication_names = drug_aliases(terminology)
+    medication_products = getattr(terminology, "medication_products", {})
 
     if conversation_store is not None:
         from sqlalchemy.exc import SQLAlchemyError
@@ -209,12 +219,26 @@ def build_pipeline(
         }
 
     def evidence_aggregation(state):
+        wanted = requested_products(state.resolved_query, state.understanding)
+        rankings = {
+            name: [
+                row
+                for row in rows
+                if row.evidence is None
+                or applicable(
+                    row.evidence,
+                    state.resolved_query,
+                    wanted,
+                    medication_names,
+                    medication_products,
+                )
+            ]
+            for name, rows in state.retrieval_results.items()
+        }
         if state.mode == "fused":
-            results = fuse_rankings(
-                state.retrieval_query, state.retrieval_results, top_k=state.top_k, rrf_k=rrf_k
-            )
+            results = fuse_rankings(state.retrieval_query, rankings, top_k=state.top_k, rrf_k=rrf_k)
         else:
-            results = state.retrieval_results[state.retrieval_plan[0]]
+            results = rankings[state.retrieval_plan[0]]
         evidence = {}
         for result in results:
             if result.evidence is not None:
@@ -283,7 +307,19 @@ def build_pipeline(
                         if candidate["name"] == name
                     ),
                 )
-            evidence = experience_retriever.search(state.resolved_query, scope=scope)
+            wanted = set(medication_names).intersection(e.canonical_name for e in entities)
+            if wanted:
+                evidence = experience_retriever.search(
+                    state.resolved_query,
+                    scope=scope,
+                    product_scope=(
+                        wanted,
+                        medication_names,
+                        product_comparison(state.resolved_query, wanted),
+                    ),
+                )
+            else:
+                evidence = experience_retriever.search(state.resolved_query, scope=scope)
         except (ValueError, RuntimeError, OSError):
             return {"experience_query_reason": "unavailable", "patient_experience_evidence": []}
         return {
@@ -309,6 +345,7 @@ def build_pipeline(
         lambda state: (
             "clarification"
             if state.reference_resolution in {"AMBIGUOUS_REFERENCE", "UNRESOLVED_REFERENCE"}
+            or unresolved_medication_request(state.user_query, terminology)
             else "query_understanding"
         ),
         ["clarification", "query_understanding"],
@@ -336,7 +373,13 @@ def build_pipeline(
             raise ValueError("Grounded generation requires a verifier and canonical provenance")
 
         def grounding_request_builder(state):
-            return {"grounding_request": build_grounding_request(state)}
+            return {
+                "grounding_request": build_grounding_request(
+                    state,
+                    medication_names=medication_names,
+                    medication_products=medication_products,
+                )
+            }
 
         def grounded_finalization(state):
             answer = finalize(state.grounding_request, generator, verifier, provenance, calibration)

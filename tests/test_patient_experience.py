@@ -15,6 +15,7 @@ from trustmed.jsonl import write_jsonl
 from trustmed.knowledge_graph.build import build_records
 from trustmed.orchestration.finalization import finalize
 from trustmed.orchestration.grounding import GenerationError, QwenGrounding
+from trustmed.orchestration.medication_scope import drug_aliases
 from trustmed.orchestration.pipeline import build_pipeline
 from trustmed.retrieval.batch_embeddings import write_embeddings
 from trustmed.retrieval.config import RetrievalConfig, load_retrieval_config
@@ -110,6 +111,32 @@ def test_saved_experience_matrix_requires_matching_canonical_snapshot(snapshot, 
     assert saved.search("blood glucose")[0].evidence_id == "P1"
     with pytest.raises(ValueError, match="differs from PostgreSQL"):
         PatientExperienceRetriever(chunks[:1], config, artifacts=(path, output))
+
+
+@pytest.mark.parametrize(
+    ("query", "wanted", "comparing", "expected"),
+    [
+        ("metformin", {"Metformin"}, False, {0}),
+        ("metformin glipizide combination", {"Metformin", "Glipizide"}, False, {2}),
+        ("metformin versus glipizide", {"Metformin", "Glipizide"}, True, {0, 1}),
+    ],
+)
+def test_experience_scope_before_fusion(snapshot, query, wanted, comparing, expected):
+    terminology = CuratedTerminology(ROOT / "configs/terminology_demo.yaml")
+    texts = [
+        "One writer reported taking metformin.",
+        "One writer reported taking glipizide.",
+        "One writer reported taking a metformin and glipizide combination tablet.",
+        "One writer mentioned metformin and glipizide in different years.",
+    ]
+    chunks = [
+        snapshot[1][0].model_copy(update={"chunk_id": f"fixture-{index}", "text": text})
+        for index, text in enumerate(texts)
+    ]
+    retriever = PatientExperienceRetriever(chunks, RetrievalConfig(), dense=True, encoder=Encoder())
+    rows = retriever.search(query, product_scope=(wanted, drug_aliases(terminology), comparing))
+    assert {row.passage.passage_text for row in rows} == {texts[index] for index in expected}
+    assert all(row.evidence_id.startswith("P") for row in rows)
 
 
 def test_policy_run_skip_and_optional_failure(snapshot):
