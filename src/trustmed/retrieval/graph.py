@@ -4,6 +4,7 @@ from sqlalchemy import select
 
 from trustmed.db.knowledge import claims
 from trustmed.db.repositories import CorpusRepository
+from trustmed.latency import span, timed
 from trustmed.schemas import EvidenceItem, RetrievalResult
 from trustmed.terminology.query_matching import resolve_aliases
 
@@ -32,7 +33,8 @@ class GraphRetriever:
         self.aliases = aliases or {}
 
     def resolve(self, query):
-        rows = self.driver.execute_query(CONCEPTS, database_=self.database).records
+        with span("neo4j.concepts"):
+            rows = self.driver.execute_query(CONCEPTS, database_=self.database).records
         return resolve_aliases(
             query,
             (
@@ -41,14 +43,16 @@ class GraphRetriever:
             ),
         )
 
+    @timed("graph.search")
     def search(self, query, top_k=5):
         if top_k <= 0:
             raise ValueError("top_k must be positive")
         if not query.strip() or not (ids := self.resolve(query)):
             return []
-        rows = self.driver.execute_query(
-            EDGES, ids=ids, predicates=list(PRIORITY), database_=self.database
-        ).records
+        with span("neo4j.edges"):
+            rows = self.driver.execute_query(
+                EDGES, ids=ids, predicates=list(PRIORITY), database_=self.database
+            ).records
         results = []
         seen = set()
         for row in sorted(

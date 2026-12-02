@@ -3,15 +3,19 @@
 import json
 import os
 import re
-from contextvars import ContextVar
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from contextvars import ContextVar, copy_context
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from queue import LifoQueue
 from time import perf_counter, sleep
 from typing import Literal
 
 import requests
 from pydantic import Field, ValidationError
 
+from trustmed.latency import observe, timed
 from trustmed.orchestration.grounding import SYSTEM, GenerationError, QwenGrounding
 from trustmed.schemas.common import Contract
 
@@ -62,18 +66,81 @@ class VoyagerGroundedGenerator(QwenGrounding):
         if not self._api_key:
             raise GenerationError("Set TRUSTMED_VOYAGER_API_KEY to use ASU Voyager")
         self._calls = ContextVar("voyager_calls", default=())
-        self._config = self._discover()
+        self._sessions = LifoQueue(maxsize=3)
+        for _ in range(self._sessions.maxsize):
+            session = requests.Session()
+            session.trust_env = False
+            self._sessions.put(session)
+        try:
+            self._config = self._discover()
+        except Exception:
+            self.close()
+            raise
+
+    def close(self):
+        while not self._sessions.empty():
+            self._sessions.get_nowait().close()
+
+    @contextmanager
+    def _connection(self):
+        session = self._sessions.get()
+        try:
+            yield session
+        finally:
+            session.cookies.clear()
+            self._sessions.put(session)
+
+    @timed("clinical.verification_wall")
+    def verify_many(self, pairs):
+        """Run independent single-passage checks. Restore audit order on the caller."""
+
+        def check(pair):
+            self.start_run()
+            try:
+                result = self.verify(*pair)
+            except GenerationError as exc:
+                result = exc
+            return result, self._calls.get()
+
+        if not pairs:
+            return []
+        if len(pairs) == 1:
+            results = [copy_context().run(check, pairs[0])]
+        else:
+            with ThreadPoolExecutor(max_workers=min(len(pairs), self._sessions.maxsize)) as pool:
+                futures = [pool.submit(copy_context().run, check, pair) for pair in pairs]
+                results = [future.result() for future in futures]
+        self._calls.set((*self._calls.get(), *(call for _, calls in results for call in calls)))
+        return [result for result, _ in results]
 
     def start_run(self):
         self._calls.set(())
+
+    @contextmanager
+    def parallel_experience(self, operation):
+        """Keep P verification isolated while the owning thread completes clinical work."""
+
+        def run():
+            self.start_run()
+            value = operation()
+            return value, self._calls.get()
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(copy_context().run, run)
+
+            def collect():
+                value, calls = future.result()
+                self._calls.set((*self._calls.get(), *calls))
+                return value
+
+            yield collect
 
     @property
     def metadata(self):
         return {**self._config, "requests": list(self._calls.get())}
 
     def _request(self, method, route, payload=None):
-        with requests.Session() as session:
-            session.trust_env = False
+        with self._connection() as session:
             for attempt in range(self.settings.max_retries + 1):
                 try:
                     response = session.request(
@@ -89,6 +156,8 @@ class VoyagerGroundedGenerator(QwenGrounding):
                 except requests.RequestException:
                     raise GenerationError("ASU Voyager connection failed") from None
                 status = response.status_code
+                if hasattr(response, "elapsed"):
+                    observe("voyager.to_headers", response.elapsed.total_seconds())
                 if status == 200:
                     try:
                         return response.json(), response.headers
@@ -105,6 +174,7 @@ class VoyagerGroundedGenerator(QwenGrounding):
                     )
                 sleep(delay)
 
+    @timed("voyager.discover")
     def _discover(self):
         response, _ = self._request("GET", "models")
         if not isinstance(response, dict) or not isinstance(response.get("data"), list):

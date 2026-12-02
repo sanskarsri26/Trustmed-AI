@@ -7,6 +7,8 @@ No benchmark references or gold labels are loaded by this runtime.
 import hashlib
 import hmac
 import json
+import logging
+import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -17,6 +19,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy.exc import SQLAlchemyError
+
+from trustmed.latency import span, timed
 
 SYSTEM_PROMPT = """You are TrustMedAI, a medical information research assistant.
 Use the supplied source passages for medical factual statements. Cite supporting
@@ -220,6 +224,7 @@ def handler_for(chat):
                 f"http://localhost:{self.server.server_port}",
             )
 
+        @timed("http.authenticate")
         def admin_allowed(self):
             token = self.headers.get("X-TrustMed-Local-Admin", "")
             expected = getattr(chat, "history_token", None)
@@ -331,6 +336,27 @@ def handler_for(chat):
                 self.json_response(404, {"error": "NotFound"})
 
         def do_POST(self):
+            if self.path == "/chat" and os.getenv("TRUSTMED_PROFILE_LATENCY") == "1":
+                from trustmed.latency import capture
+
+                self.profile_id = None
+                with capture() as profile:
+                    try:
+                        return self.post()
+                    finally:
+                        logging.info(
+                            "latency %s",
+                            json.dumps(
+                                {
+                                    "request_id": self.profile_id,
+                                    "stages": profile.stages,
+                                    "candidates": profile.candidates,
+                                }
+                            ),
+                        )
+            return self.post()
+
+        def post(self):
             if self.is_history_route():
                 return self.history_route("POST")
             if self.path != "/chat":
@@ -350,7 +376,9 @@ def handler_for(chat):
                 size = int(self.headers.get("Content-Length", "0"))
                 if size < 1 or size > 65536:
                     raise ValueError("Request must contain 1..65536 bytes")
-                request = ChatRequest.model_validate_json(self.rfile.read(size))
+                with span("http.parse"):
+                    request = ChatRequest.model_validate_json(self.rfile.read(size))
+                self.profile_id = str(request.request_id) if request.request_id else None
                 if getattr(chat, "history_token", None) and request.conversation_id is not None:
                     if chat.conversations.get_conversation(str(request.conversation_id)) is None:
                         self.json_response(404, {"error": "ConversationNotFound"})
@@ -371,7 +399,14 @@ def handler_for(chat):
                 self.wfile.write((json.dumps(first_event) + "\n").encode())
                 self.wfile.flush()
                 for event in events:
-                    self.wfile.write((json.dumps(event) + "\n").encode())
+                    if (
+                        event["type"] == "progress"
+                        and self.headers.get("X-TrustMed-Progress") != "1"
+                    ):
+                        continue
+                    with span("http.serialize"):
+                        wire = (json.dumps(event) + "\n").encode()
+                    self.wfile.write(wire)
                     self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError):
                 pass

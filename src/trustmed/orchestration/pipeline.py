@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from trustmed.agents.specialists import analyze_evidence
+from trustmed.latency import timed
 from trustmed.orchestration.grounding import DIAGNOSIS_QUESTION
 from trustmed.orchestration.medication_scope import (
     applicable,
@@ -47,6 +48,7 @@ class PipelineState(TrustMedState):
     experience_query_reason: str = "not_configured"
 
 
+@timed("graph.compile")
 def build_pipeline(
     terminology,
     retrievers,
@@ -73,6 +75,7 @@ def build_pipeline(
 
         memory = MemoryRetriever(conversation_store, terminology)
 
+    @timed("memory.resolve")
     def resolve_references(state):
         if conversation_store is None or state.conversation_id is None:
             return {"resolved_query": state.user_query}
@@ -119,10 +122,12 @@ def build_pipeline(
     def clarification(state):
         return {"final_response": "Which medication, condition, or test do you mean?"}
 
+    @timed("query.understand")
     def query_understanding(state):
         result = understand(state.resolved_query, terminology)
         return {"understanding": result, "warnings": result.warnings}
 
+    @timed("specialist.route")
     def routing(state):
         understanding = state.understanding
         mode = state.mode
@@ -143,6 +148,7 @@ def build_pipeline(
             "selected_agents": understanding.agent_candidates,
         }
 
+    @timed("clinical.retrieve")
     def retrieval(state):
         query = state.resolved_query
         conditions = [
@@ -218,6 +224,7 @@ def build_pipeline(
             "warnings": warnings,
         }
 
+    @timed("clinical.select")
     def evidence_aggregation(state):
         wanted = requested_products(state.resolved_query, state.understanding)
         rankings = {
@@ -288,6 +295,7 @@ def build_pipeline(
             }
         }
 
+    @timed("experience.retrieve")
     def experience_retrieval(state):
         from trustmed.retrieval.experience import requests_experiences
 
@@ -372,6 +380,7 @@ def build_pipeline(
         if verifier is None or provenance is None:
             raise ValueError("Grounded generation requires a verifier and canonical provenance")
 
+        @timed("grounding.prepare")
         def grounding_request_builder(state):
             return {
                 "grounding_request": build_grounding_request(
@@ -381,6 +390,7 @@ def build_pipeline(
                 )
             }
 
+        @timed("answer.finalize")
         def grounded_finalization(state):
             answer = finalize(state.grounding_request, generator, verifier, provenance, calibration)
             return {

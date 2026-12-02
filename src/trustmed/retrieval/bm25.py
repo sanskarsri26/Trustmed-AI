@@ -4,6 +4,7 @@ import math
 from collections import Counter
 from copy import deepcopy
 
+from trustmed.latency import timed
 from trustmed.retrieval.config import BM25Config
 from trustmed.retrieval.tokenization import tokenize
 from trustmed.schemas import Chunk, EvidenceItem, RetrievalResult
@@ -25,6 +26,7 @@ class BM25Retriever:
             text, lowercase=self.config.lowercase, remove_stopwords=self.config.remove_stopwords
         )
 
+    @timed("bm25")
     def search(self, query: str, top_k: int | None = None) -> list[RetrievalResult]:
         k = self.config.default_top_k if top_k is None else top_k
         if k < 1:

@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import Field
 
+from trustmed.latency import timed
 from trustmed.schemas.common import Contract
 
 Weight = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
@@ -143,6 +144,7 @@ def claim_quality(row, passages, as_of, config):
     )
 
 
+@timed("trustscore.v2")
 def score_answer(
     request, current, published, observations, rejected_observations, relevance, gap, patient_status
 ):

@@ -10,6 +10,7 @@ from uuid import uuid4
 import requests
 from pydantic import ValidationError
 
+from trustmed.latency import timed
 from trustmed.orchestration.medication_scope import ADVERSE_EFFECT, applicable, requested_products
 from trustmed.schemas.common import Contract
 from trustmed.schemas.entity import EntityType
@@ -317,6 +318,7 @@ def _experience_timing_supported(observation, source):
 
 
 class QwenGrounding:
+    @timed("voyager.relevance")
     def assess_answer_relevance(self, query, claims, *, prior_answer=None):
         if MEASUREMENT_QUESTION.fullmatch(query) and not any(
             MEASUREMENT_CLAIM.search(claim) for claim in claims
@@ -358,6 +360,7 @@ class QwenGrounding:
             max_tokens=80,
         ).state
 
+    @timed("voyager.verify_experience")
     def verify_experience(self, observation, evidence):
         passage = " ".join(evidence.passage.passage_text.split())
         if not _experience_timing_supported(observation, passage):
@@ -393,9 +396,11 @@ class QwenGrounding:
                 )
         return judgment
 
+    @timed("voyager.repair_experience")
     def repair_experiences(self, request, decisions):
         return self.summarize_experiences(request, decisions=decisions)
 
+    @timed("voyager.summarize")
     def summarize_experiences(self, request, *, decisions=()):
         return self._complete(
             "Write at most two short observations reflecting individual discussion passages. "
@@ -423,6 +428,7 @@ class QwenGrounding:
             max_tokens=320,
         )
 
+    @timed("voyager.generate")
     def generate(self, request, *, feedback=()):
         prior = request.prior_answer_context
         novelty_rule = (
@@ -538,6 +544,7 @@ class QwenGrounding:
             update={"claims": [*claims, claim.model_copy(update={"claim_id": claim_id})]}
         )
 
+    @timed("voyager.verify_clinical")
     def verify(self, claim, evidence):
         judgment = self._complete(
             "Assess this one claim against this one passage. Check entities, population, "

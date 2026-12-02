@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 
+from trustmed.latency import timed
 from trustmed.schemas.entity import EntityType
 from trustmed.terminology.query_matching import resolve_aliases
 
@@ -95,6 +96,7 @@ def experience_matches(text, wanted, aliases, comparing):
     return bool(names) and MedicationIdentity(names).applies_to(wanted, comparing)
 
 
+@timed("medication.filter")
 def applicable(passage, query, wanted, aliases, products=None):
     from trustmed.retrieval.experience import asks_about_anecdotal_causation
 

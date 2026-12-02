@@ -45,6 +45,7 @@ type Turn = {
   status: "ready" | "waiting" | "writing" | "error" | "stopped" | "unavailable";
   sample: boolean;
   limited?: boolean;
+  checkingEvidence?: boolean;
   error?: string;
   trustScore?: unknown;
 };
@@ -416,6 +417,7 @@ export default function ConsumerApp() {
       await streamChat(
         [{ role: "user", content: question }],
         (event) => {
+          if (event.type === "progress") patchTurn(id, { checkingEvidence: true });
           if (event.type === "evidence")
             patchTurn(id, { evidence: event.evidence });
           if (event.type === "token")
@@ -633,6 +635,8 @@ export default function ConsumerApp() {
                       />
                       {turn.status === "writing"
                         ? "Writing from the retrieved passages…"
+                        : turn.checkingEvidence
+                          ? "Checking the answer against the retrieved evidence…"
                         : turn.evidence.length
                           ? "Sources found. Preparing the answer…"
                           : "Looking for source passages…"}

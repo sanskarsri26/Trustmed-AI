@@ -1,8 +1,9 @@
 """Build a PostgreSQL connection from environment variables."""
 
 import os
+from time import perf_counter
 
-from sqlalchemy import URL, create_engine
+from sqlalchemy import URL, create_engine, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
@@ -31,13 +32,25 @@ def database_url():
 
 
 def database_engine():
-    return create_engine(
+    engine = create_engine(
         database_url(),
         pool_pre_ping=True,
         hide_parameters=True,
         connect_args={"connect_timeout": 5, "options": "-c statement_timeout=15000"},
         pool_timeout=10,
     )
+    if os.getenv("TRUSTMED_PROFILE_LATENCY") == "1":
+        from trustmed.latency import observe
+
+        @event.listens_for(engine, "before_cursor_execute")
+        def start(conn, cursor, statement, parameters, context, executemany):
+            context.trustmed_started = perf_counter()
+
+        @event.listens_for(engine, "after_cursor_execute")
+        def finish(conn, cursor, statement, parameters, context, executemany):
+            observe("postgres.execute", perf_counter() - context.trustmed_started)
+
+    return engine
 
 
 def session_factory(engine=None):

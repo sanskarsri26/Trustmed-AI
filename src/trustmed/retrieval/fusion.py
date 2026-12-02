@@ -1,8 +1,10 @@
 """Reciprocal rank fusion across independent retrieval lists."""
 
+from trustmed.latency import timed
 from trustmed.schemas import RetrievalResult
 
 
+@timed("rrf")
 def fuse_rankings(query, rankings, *, top_k=5, rrf_k=60):
     if top_k < 1 or rrf_k <= 0:
         raise ValueError("top_k and rrf_k must be positive")

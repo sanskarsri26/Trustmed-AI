@@ -4,7 +4,7 @@ import argparse
 import json
 import logging
 import os
-from contextlib import ExitStack
+from contextlib import closing
 from pathlib import Path
 from threading import RLock
 from time import perf_counter
@@ -19,12 +19,13 @@ from trustmed.db.conversation import ADMIN_OWNER, PREVIEW_OWNER, PostgresConvers
 from trustmed.db.experience import ExperienceRepository
 from trustmed.db.session import session_factory
 from trustmed.knowledge_graph.neo4j_projection import connect, database
+from trustmed.latency import lane, span, startup_stage
 from trustmed.local_chat import LocalChatServer, handler_for
 from trustmed.orchestration.pipeline import build_pipeline
 from trustmed.orchestration.voyager import VoyagerGroundedGenerator
 from trustmed.retrieval.bm25 import BM25Retriever
 from trustmed.retrieval.config import load_retrieval_config
-from trustmed.retrieval.dense import DenseRetriever
+from trustmed.retrieval.dense import DenseRetriever, share_query_encoding
 from trustmed.retrieval.experience import PatientExperienceRetriever
 from trustmed.retrieval.experience_release import MINIMIZED_SCHEMA, load_minimized_experiences
 from trustmed.retrieval.graph import GraphRetriever
@@ -36,6 +37,7 @@ from trustmed.verification.grounded import postgres_provenance
 
 
 class VoyagerChat:
+    @startup_stage
     def __init__(
         self,
         chunks,
@@ -75,16 +77,32 @@ class VoyagerChat:
         self.generator = VoyagerGroundedGenerator()
         self.calibration = Calibration.load(calibration) if calibration else None
         self.lock = RLock()
+        self.driver = None
         self.info = {"provider": "ASU_VOYAGER", "model": self.generator.metadata["model"]}
         if experience_release_summary is not None:
             self.info["experience_release"] = experience_release_summary
+
+    def close(self):
+        if self.driver is not None:
+            self.driver.close()
+        self.generator.close()
 
     def search(self, query, *, scope=(), product_scope=None):
         """Load the independent experience lane only for an eligible question."""
         selected = getattr(self, "selected_experience", None)
         if selected is not None:
             kwargs = {"product_scope": product_scope} if product_scope else {}
-            return selected.search(query, scope=scope, **kwargs)
+            # Both validated releases use the same pinned encoder. Only share its
+            # weights, never the corpus matrices or a previous request's query.
+            dense = getattr(self, "retrievers", {}).get("dense")
+            if (
+                dense is not None
+                and selected.dense is not None
+                and selected.dense.config == dense.config
+            ):
+                selected.dense.encoder = dense.encoder or selected.dense.encoder
+            with lane("experience"):
+                return selected.search(query, scope=scope, **kwargs)
         try:
             with self.sessions() as session:
                 chunks = ExperienceRepository(session).list_chunks()
@@ -123,11 +141,14 @@ class VoyagerChat:
                     pending = PendingChatTurn(self.conversations)
                     for event in self._stream(request, pending, trace=trace):
                         if event["type"] == "done":
-                            pending.complete(event, request_id, self.terms)
+                            with span("history.complete"):
+                                pending.complete(event, request_id, self.terms)
                             break
                         if event["type"] == "error":
                             yield event
                             return
+                        if event["type"] == "progress":
+                            yield event
                     else:
                         raise RuntimeError("Missing completed response")
                 else:
@@ -153,7 +174,7 @@ class VoyagerChat:
         yield {"type": "evidence", "evidence": [], "retrieval_s": 0}
         start = perf_counter()
         try:
-            with self.lock, self.sessions() as session, ExitStack() as resources:
+            with self.lock, self.sessions() as session:
                 key = str(request.conversation_id) if request.conversation_id else None
                 if key is not None and store.get_conversation(key) is None:
                     yield {"type": "error", "error": "Conversation not found. Start a new chat."}
@@ -161,12 +182,15 @@ class VoyagerChat:
                 key = key or store.create_conversation()
                 retrievers = dict(self.retrievers)
                 try:
-                    driver = resources.enter_context(connect())
+                    if getattr(self, "driver", None) is None:
+                        self.driver = connect()
                 except (ConfigurationError, ValueError):
                     graph_configured = False
                 else:
                     graph_configured = True
-                    retrievers["graph"] = GraphRetriever(driver, database(), session, self.aliases)
+                    retrievers["graph"] = GraphRetriever(
+                        self.driver, database(), session, self.aliases
+                    )
                 pipeline = build_pipeline(
                     self.terms,
                     retrievers,
@@ -179,12 +203,26 @@ class VoyagerChat:
                     calibration=self.calibration,
                     conversation_store=store,
                 )
-                result = pipeline.invoke(
-                    {
-                        "user_query": request.messages[-1].content,
-                        "conversation_id": key,
-                    }
-                )
+                inputs = {"user_query": request.messages[-1].content, "conversation_id": key}
+                if request.request_id:
+                    inputs["request_id"] = str(request.request_id)
+                retrieval_start = generation_start = None
+                retrieval_s = generation_s = 0.0
+                result = {}
+                with (
+                    share_query_encoding(),
+                    closing(pipeline.stream(inputs, stream_mode="values")) as updates,
+                ):
+                    for result in updates:
+                        if result.get("retrieval_plan") and retrieval_start is None:
+                            retrieval_start = perf_counter()
+                        if result.get("grounding_request") and generation_start is None:
+                            generation_start = perf_counter()
+                            if retrieval_start is not None:
+                                retrieval_s = generation_start - retrieval_start
+                            yield {"type": "progress", "stage": "checking_evidence"}
+                        if result.get("grounded_answer") and generation_start and not generation_s:
+                            generation_s = perf_counter() - generation_start
                 logging.info(
                     "retrieval mode=%s candidates=%s status=%s experience=%s",
                     result.get("mode", "not_run"),
@@ -255,10 +293,12 @@ class VoyagerChat:
             "conversation_id": key,
             "usage": totals,
             "timing": {
+                "voyager_calls": len(calls),
+                "candidates": result.get("retrieval_trace", {}),
                 "server_latency_s": elapsed,
                 "server_ttft_s": elapsed,
-                "server_generation_s": 0,
-                "retrieval_s": 0,
+                "server_generation_s": generation_s,
+                "retrieval_s": retrieval_s,
                 "model_eval_s": sum(call["latency_seconds"] for call in calls),
             },
         }
@@ -281,6 +321,7 @@ def main():
     )
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO)
     if bool(args.experience_chunks) != bool(args.experience_embeddings):
         parser.error("Supply both experience artifact paths")
     artifacts = (
@@ -324,7 +365,6 @@ def main():
         parser.error("--check-experience-release requires --experience-release")
     if args.chunks is None or args.embeddings is None:
         parser.error("Supply both authoritative artifact paths")
-    logging.basicConfig(level=logging.INFO)
     chat = VoyagerChat(
         args.chunks,
         args.embeddings,
@@ -333,7 +373,7 @@ def main():
         selected_experience=selected_experience,
         experience_release_summary=experience_release_summary,
     )
-    with LocalChatServer(("127.0.0.1", args.port), handler_for(chat)) as server:
+    with closing(chat), LocalChatServer(("127.0.0.1", args.port), handler_for(chat)) as server:
         print(f"Voyager chat ready on http://127.0.0.1:{args.port}", flush=True)
         server.serve_forever()
 

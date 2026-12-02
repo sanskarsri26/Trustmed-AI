@@ -7,6 +7,7 @@ from sqlalchemy import Column, DateTime, ForeignKey, Integer, Table, Text, delet
 from sqlalchemy.dialects.postgresql import insert
 
 from trustmed.db.base import JSON_META, Base
+from trustmed.latency import timed
 
 CONTEXT_BOUNDARY = "CONTEXT_BOUNDARY"
 ADMIN_OWNER = str(uuid5(NAMESPACE_URL, "trustmedai:local-admin"))
@@ -94,6 +95,7 @@ class PostgresConversationStore:
             self._create(session, key, datetime.now(UTC))
         return key
 
+    @timed("db.ownership")
     def get_conversation(self, key):
         with self.factory.begin() as session:
             row = (
@@ -153,6 +155,7 @@ class PostgresConversationStore:
     def _request_key(self, request_id):
         return str(uuid5(NAMESPACE_URL, f"trustmedai:{self.owner_id}:{request_id}"))
 
+    @timed("db.replay_check")
     def completed_request(self, request_id):
         with self.factory.begin() as session:
             return session.execute(
@@ -164,6 +167,7 @@ class PostgresConversationStore:
                 )
             ).scalar_one_or_none()
 
+    @timed("db.memory_load")
     def load(self, key):
         with self.factory.begin() as session:
             active = session.execute(
@@ -213,6 +217,7 @@ class PostgresConversationStore:
                 )
             )
 
+    @timed("db.persist")
     def save_turn(
         self,
         key,

@@ -69,6 +69,13 @@ function mockStream(
 afterEach(() => vi.unstubAllGlobals());
 
 describe("streamChat", () => {
+  it("reports a grounding milestone before any verified answer text", async () => {
+    const progress = { type: "progress", stage: "checking_evidence" };
+    mockStream([events[0], progress, ...events.slice(1)], true);
+    const observed: ChatEvent[] = [];
+    await streamChat(messages, event => observed.push(event), new AbortController().signal);
+    expect(observed).toEqual([events[0], progress, ...events.slice(1)]);
+  });
   it("preserves separate authoritative and anecdotal source IDs", async () => {
     const sources = [
       { ...evidence, citation: "E1" },
@@ -104,7 +111,7 @@ describe("streamChat", () => {
     expect(observed).toEqual(events);
     expect(fetch).toHaveBeenCalledWith("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-TrustMed-Progress": "1" },
       body: JSON.stringify({ messages }),
       signal,
     });

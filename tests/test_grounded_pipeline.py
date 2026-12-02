@@ -618,6 +618,37 @@ def test_graph_rule_requires_supporting_sentence():
     assert score_claims(context, rows).claim_scores[0].factors.E == pytest.approx(1 / 3)
 
 
+def test_independent_graph_sentence_checks_keep_each_claims_judgment():
+    items = []
+    for key in ("E1", "E2"):
+        item = evidence(key)
+        item.passage.metadata["graph_evidence"] = {"claim_id": key, "supporting_text": key}
+        items.append(item)
+    batches = []
+
+    def batch(pairs):
+        texts = [item.passage.passage_text for _, item in pairs]
+        batches.append(texts)
+        return [
+            SupportJudgment(
+                state="UNSUPPORTED" if text == "E2" else "SUPPORTED", rationale="Fixture"
+            )
+            for text in texts
+        ]
+
+    results = verify_draft(
+        request(*items),
+        draft(claim(), claim(ids=("E2",), key="G2")),
+        supported,
+        check,
+        "fixture",
+        verify_many=batch,
+    )
+    assert len(batches) == 2 and batches[1] == ["E1", "E2"]
+    assert [r.verified_rule_ids for r in results] == [["E1"], []]
+    assert [r.verified_evidence_ids for r in results] == [["E1"], ["E2"]]
+
+
 def test_qwen_transport_keeps_passages_in_data_and_validates_json(monkeypatch):
     import requests
 
