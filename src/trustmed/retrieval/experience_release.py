@@ -7,7 +7,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from trustmed.db.experience import chunks, documents
 from trustmed.db.session import database_engine, session_factory
 from trustmed.ingestion.experience import digest
+from trustmed.latency import startup_stage
 from trustmed.retrieval.batch_embeddings import load_corpus_embeddings
+from trustmed.retrieval.dense import DenseRetriever
 from trustmed.retrieval.experience import PatientExperienceRetriever
 from trustmed.schemas import Chunk, Document
 from trustmed.schemas.common import SourceType
@@ -16,6 +18,7 @@ MINIMIZED_SCHEMA = "experience_druglib_v1_minimized"
 DRUGLIB_DOI = "https://doi.org/10.24432/C55G6J"
 
 
+@startup_stage
 def load_minimized_experiences(config, chunk_file, embeddings):
     """Bind a validated snapshot to an explicitly isolated PostgreSQL schema."""
     engine = database_engine().execution_options(schema_translate_map={None: MINIMIZED_SCHEMA})
@@ -74,7 +77,10 @@ def load_minimized_experiences(config, chunk_file, embeddings):
         raise ValueError("Minimized experience vectors must be normalized and 768-dimensional.")
     if {row.chunk_id: row for row in saved} != {row.chunk_id: row for row in canonical}:
         raise ValueError("Minimized experience snapshot differs from PostgreSQL.")
-    retriever = PatientExperienceRetriever(canonical, config, artifacts=(chunk_file, embeddings))
+    retriever = PatientExperienceRetriever(canonical, config)
+    if len(retriever.bm25.chunks) != len(saved):
+        raise ValueError("Minimized experience snapshot contains duplicate review text.")
+    retriever.dense = DenseRetriever.from_verified_vectors(saved, vectors, manifest, config.dense)
     return retriever, {
         "schema": MINIMIZED_SCHEMA,
         "documents": len(parents),

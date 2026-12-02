@@ -14,6 +14,7 @@ export type ChatMessage = {
 };
 
 export type ChatEvent =
+  | { type: "progress"; stage: "checking_evidence" }
   | { type: "evidence"; evidence: Evidence[]; retrieval_s: number }
   | { type: "token"; content: string }
   | {
@@ -91,6 +92,9 @@ function parseEvent(line: string): ChatEvent {
     throw new Error(INVALID_STREAM);
   }
   if (!isObject(value)) throw new Error(INVALID_STREAM);
+  if (value.type === "progress" && value.stage === "checking_evidence") {
+    return { type: "progress", stage: "checking_evidence" };
+  }
   if (
     value.type === "evidence" &&
     isEvidence(value.evidence) &&
@@ -214,7 +218,7 @@ export async function streamChat(
   try {
     response = await fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-TrustMed-Progress": "1" },
       body,
       signal,
     });
@@ -254,7 +258,7 @@ export async function streamChat(
       throw new Error(INVALID_STREAM);
     } else if (event.type === "token") {
       answer += event.content;
-    } else {
+    } else if (event.type === "done") {
       if ((!answer && !isObject(event.trust_score)) || (answer && event.answer !== answer))
         throw new Error(INCOMPLETE_STREAM);
       completed = true;

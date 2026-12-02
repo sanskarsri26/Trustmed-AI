@@ -2,6 +2,7 @@
 
 import json
 from datetime import date
+from threading import Barrier
 from types import SimpleNamespace
 
 import pytest
@@ -97,6 +98,122 @@ def draft(evidence_id="E1"):
             "relationship_unestablished": False,
         }
     )
+
+
+def test_parallel_passage_checks_keep_order_request_audit_and_fail_closed(
+    mock_gateway, monkeypatch
+):
+    from trustmed.orchestration.grounding import GenerationError
+
+    calls, replies = mock_gateway
+    replies.append(response({"data": [CATALOG]}))
+    generator = VoyagerGroundedGenerator()
+    barrier = Barrier(3)
+
+    def verify(claim, _evidence):
+        barrier.wait(timeout=5)
+        generator._calls.set(({"request_id": claim},))
+        if claim == "second":
+            raise GenerationError("test timeout")
+        return claim
+
+    monkeypatch.setattr(generator, "verify", verify)
+    for _ in range(2):
+        generator.start_run()
+        first, failure, third = generator.verify_many(
+            [(key, None) for key in ("first", "second", "third")]
+        )
+        assert (first, third) == ("first", "third")
+        assert isinstance(failure, GenerationError)
+        assert [r["request_id"] for r in generator.metadata["requests"]] == [
+            "first",
+            "second",
+            "third",
+        ]
+    assert len(calls) == 1
+    generator.close()
+
+
+def test_transport_reuses_connection_without_sharing_cookies(mock_gateway):
+    _, replies = mock_gateway
+    replies.append(response({"data": [CATALOG]}))
+    generator = VoyagerGroundedGenerator()
+    with generator._connection() as first:
+        first.cookies.set("fixture", "discard")
+        with generator._connection() as second:
+            assert first is not second
+    with generator._connection() as again:
+        assert again is first
+        assert not again.cookies
+    generator.close()
+
+
+def test_parallel_experience_keeps_both_call_audits_in_publication_order(mock_gateway):
+    _, replies = mock_gateway
+    replies.append(response({"data": [CATALOG]}))
+    generator = VoyagerGroundedGenerator()
+    rendezvous = Barrier(2)
+
+    def observations():
+        generator._calls.set(({"operation": "summary"}, {"operation": "source_check"}))
+        rendezvous.wait(timeout=5)
+        return ["verified P1"]
+
+    with generator.parallel_experience(observations) as collect:
+        generator.start_run()
+        generator._calls.set(({"operation": "clinical_check"},))
+        rendezvous.wait(timeout=5)
+        assert collect() == ["verified P1"]
+    assert [r["operation"] for r in generator.metadata["requests"]] == [
+        "clinical_check",
+        "summary",
+        "source_check",
+    ]
+    generator.close()
+
+
+def test_bounded_repair_reuses_only_identical_checks_in_this_turn(mock_gateway, monkeypatch):
+    from trustmed.schemas.grounding import GroundedDraft, SupportJudgment
+
+    _, replies = mock_gateway
+    replies.append(response({"data": [CATALOG]}))
+    generator = VoyagerGroundedGenerator()
+    retained = {"claim_id": "G1", "text": "Test X measures Y.", "evidence_ids": ["E1"]}
+    checked = []
+    attempts = []
+
+    def generate(request, *, feedback):
+        attempts.append(bool(feedback))
+        other = "Unsupported detail." if not feedback else "Another supported detail."
+        return GroundedDraft(
+            answer="Draft",
+            limitations=[],
+            claims=[retained, {**retained, "claim_id": "G2", "text": other}],
+        )
+
+    def check(pairs):
+        checked.append([text for text, _ in pairs])
+        return [
+            SupportJudgment(
+                state="UNSUPPORTED" if text == "Unsupported detail." else "SUPPORTED",
+                rationale="fixture",
+            )
+            for text, _ in pairs
+        ]
+
+    monkeypatch.setattr(generator, "generate", generate)
+    monkeypatch.setattr(generator, "verify_many", check)
+    monkeypatch.setattr(generator, "assess_answer_relevance", lambda *_: "ANSWER_RELEVANT")
+    for _ in range(2):
+        result = finalize(grounding_request(), generator, generator.verify, lambda _: True)
+        assert result.verification_metadata["repair_attempts"] == 1
+        assert [row.claim.text for row in result.verified_claims] == [
+            retained["text"],
+            "Another supported detail.",
+        ]
+    assert attempts == [False, True] * 2
+    assert checked == [[retained["text"], "Unsupported detail."], ["Another supported detail."]] * 2
+    generator.close()
 
 
 def test_discovery_generation_verification_and_audit(mock_gateway):

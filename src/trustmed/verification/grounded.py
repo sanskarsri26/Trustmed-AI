@@ -111,7 +111,7 @@ def postgres_provenance(session):
     return check
 
 
-def verify_draft(request, draft, verifier, provenance, verification_model):
+def verify_draft(request, draft, verifier, provenance, verification_model, *, verify_many=None):
     from sqlalchemy.exc import SQLAlchemyError
 
     from trustmed.orchestration.medication_scope import (
@@ -133,6 +133,7 @@ def verify_draft(request, draft, verifier, provenance, verification_model):
     results = []
     wanted = set(request.entities).intersection(request.medication_aliases)
     causal_proof = asks_about_anecdotal_causation(request.query)
+    plans = []
     for claim in draft.claims:
         base = {"claim": claim, "verification_model": verification_model}
         if (
@@ -167,7 +168,7 @@ def verify_draft(request, draft, verifier, provenance, verification_model):
                 )
             )
             continue
-        judgments = {}
+        eligible = []
         for key in dict.fromkeys(claim.evidence_ids):
             item = evidence[key]
             if not applicable(
@@ -191,50 +192,10 @@ def verify_draft(request, draft, verifier, provenance, verification_model):
                 for assertion, source in STRENGTHENING
             ):
                 continue
-            judgments[key] = verifier(claim.text, item)
+            eligible.append(key)
         else:
-            supported = [key for key, row in judgments.items() if row.state == "SUPPORTED"]
-            partial = [key for key, row in judgments.items() if row.state == "PARTIALLY_SUPPORTED"]
-            conflicts = [key for key, row in judgments.items() if row.state == "CONTRADICTED"]
-            if conflicts:
-                state, ids = "CONTRADICTED", []
-            elif supported:
-                state, ids = "SUPPORTED", supported
-            elif partial:
-                state, ids = "PARTIALLY_SUPPORTED", partial
-            elif any(row.state == "INSUFFICIENT" for row in judgments.values()):
-                state, ids = "INSUFFICIENT", []
-            else:
-                state, ids = "UNSUPPORTED", []
-            rules = set()
-            for key in ids:
-                item = evidence[key]
-                graph = graph_provenance(item.passage)
-                if graph and graph.get("claim_id") and graph.get("supporting_text"):
-                    sentence = graph["supporting_text"]
-                    rule_evidence = item.model_copy(
-                        update={
-                            "passage": item.passage.model_copy(update={"passage_text": sentence})
-                        }
-                    )
-                    if (
-                        not quantities(claim.text) - quantities(sentence)
-                        and verifier(claim.text, rule_evidence).state == "SUPPORTED"
-                    ):
-                        rules.add(graph["claim_id"])
-            results.append(
-                VerifiedClaim(
-                    **base,
-                    state=state,
-                    verified_evidence_ids=ids,
-                    contradictory_evidence_ids=conflicts,
-                    verified_rule_ids=sorted(rules),
-                    rationale=" ".join(
-                        f"{key}: {row.state} ({row.rationale})" for key, row in judgments.items()
-                    )
-                    or "Cited text failed quantity or language-strength checks.",
-                )
-            )
+            plans.append((len(results), base, eligible))
+            results.append(None)
             continue
         results.append(
             VerifiedClaim(
@@ -243,4 +204,65 @@ def verify_draft(request, draft, verifier, provenance, verification_model):
                 rationale="Citation failed canonical provenance check.",
             )
         )
+
+    # Complete all canonical database checks on the owning request thread first.
+    pairs = [(base["claim"].text, evidence[key]) for _, base, keys in plans for key in keys]
+
+    def check_pairs(checks):
+        if verify_many is None:
+            return [verifier(text, item) for text, item in checks]
+        return verify_many(checks)
+
+    replies = check_pairs(pairs)
+    if len(replies) != len(pairs):
+        raise ValueError("Incomplete clinical verification results")
+    replies = iter(replies)
+    rule_checks = []
+    for index, base, keys in plans:
+        claim = base["claim"]
+        judgments = {key: next(replies) for key in keys}
+        supported = [key for key, row in judgments.items() if row.state == "SUPPORTED"]
+        partial = [key for key, row in judgments.items() if row.state == "PARTIALLY_SUPPORTED"]
+        conflicts = [key for key, row in judgments.items() if row.state == "CONTRADICTED"]
+        if conflicts:
+            state, ids = "CONTRADICTED", []
+        elif supported:
+            state, ids = "SUPPORTED", supported
+        elif partial:
+            state, ids = "PARTIALLY_SUPPORTED", partial
+        elif any(row.state == "INSUFFICIENT" for row in judgments.values()):
+            state, ids = "INSUFFICIENT", []
+        else:
+            state, ids = "UNSUPPORTED", []
+        for key in ids:
+            item = evidence[key]
+            graph = graph_provenance(item.passage)
+            if graph and graph.get("claim_id") and graph.get("supporting_text"):
+                sentence = graph["supporting_text"]
+                rule_evidence = item.model_copy(
+                    update={"passage": item.passage.model_copy(update={"passage_text": sentence})}
+                )
+                if not quantities(claim.text) - quantities(sentence):
+                    rule_checks.append((index, graph["claim_id"], claim.text, rule_evidence))
+        results[index] = VerifiedClaim(
+            **base,
+            state=state,
+            verified_evidence_ids=ids,
+            contradictory_evidence_ids=conflicts,
+            verified_rule_ids=[],
+            rationale=" ".join(
+                f"{key}: {row.state} ({row.rationale})" for key, row in judgments.items()
+            )
+            or "Cited text failed quantity or language-strength checks.",
+        )
+    if rule_checks:
+        # Whole-passage support is already known. The narrower graph sentence
+        # still needs its own judgment unless the verifier input is identical.
+        judgments = check_pairs([(text, item) for _, _, text, item in rule_checks])
+        supported_rules = {}
+        for (index, rule_id, _, _), judgment in zip(rule_checks, judgments, strict=True):
+            if judgment.state == "SUPPORTED":
+                supported_rules.setdefault(index, set()).add(rule_id)
+        for index, ids in supported_rules.items():
+            results[index].verified_rule_ids = sorted(ids)
     return results

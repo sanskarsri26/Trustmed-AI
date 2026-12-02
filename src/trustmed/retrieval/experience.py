@@ -3,6 +3,7 @@
 import re
 
 from trustmed.ingestion.experience import digest
+from trustmed.latency import candidates
 from trustmed.orchestration.medication_scope import experience_matches
 from trustmed.retrieval.bm25 import BM25Retriever
 from trustmed.retrieval.dense import DenseRetriever
@@ -96,11 +97,14 @@ class PatientExperienceRetriever:
         )
         if not depth:
             return []
-        results = in_scope(self.bm25.search(query, top_k=depth))
+        results = in_scope(candidates("bm25_raw", self.bm25.search(query, top_k=depth)))
         if self.dense:
             results = fuse_rankings(
                 query,
-                {"bm25": results, "dense": in_scope(self.dense.search(query, depth))},
+                {
+                    "bm25": results,
+                    "dense": in_scope(candidates("dense_raw", self.dense.search(query, depth))),
+                },
                 top_k=top_k,
                 rrf_k=self.fusion.rrf_k,
             )

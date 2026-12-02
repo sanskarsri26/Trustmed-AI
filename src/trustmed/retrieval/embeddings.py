@@ -4,6 +4,7 @@ from typing import Protocol
 
 import numpy as np
 
+from trustmed.latency import timed
 from trustmed.retrieval.config import DenseConfig
 
 
@@ -15,6 +16,7 @@ class RetrievalEncoder(Protocol):
 class SentenceTransformerEncoder:
     """Load one public model lazily. Its weights are downloaded, inference stays local."""
 
+    @timed("encoder.load")
     def __init__(self, config: DenseConfig):
         import torch
         from sentence_transformers import SentenceTransformer

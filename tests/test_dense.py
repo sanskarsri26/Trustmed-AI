@@ -6,7 +6,7 @@ import pytest
 
 from trustmed.preprocessing.chunking import chunk_document
 from trustmed.retrieval.config import DenseConfig
-from trustmed.retrieval.dense import DenseRetriever
+from trustmed.retrieval.dense import DenseRetriever, share_query_encoding
 from trustmed.schemas import RetrievalResult
 
 
@@ -70,6 +70,33 @@ def test_cosine_ranking_api_result_fields_and_provenance(chunks):
             assert getattr(hit.evidence, field) == getattr(source, field)
     assert hits == retriever.search("Question", top_k=2)
     assert len(retriever.search("Question", top_k=100)) == 3
+
+
+def test_turn_shares_only_identical_encoding_and_ranks_each_matrix(chunks):
+    encoder = FakeEncoder()
+    clinical = DenseRetriever(chunks, encoder=encoder)
+    experience = DenseRetriever(list(reversed(chunks)), encoder=encoder)
+    expected = [r.chunk_id for r in experience.search("question")]
+    encoder.calls.clear()
+    with share_query_encoding():
+        clinical_hits = clinical.search("question")
+        assert [r.chunk_id for r in experience.search("question")] == expected
+        assert clinical_hits[0].chunk_id != expected[0]
+        experience.search("different")
+        experience.config.batch_size += 1
+        experience.search("different")
+        different_encoder = FakeEncoder()
+        experience.encoder = different_encoder
+        experience.search("different")
+        assert [c[0] for c in different_encoder.calls] == ["query"]
+    with share_query_encoding():
+        clinical.search("question")
+    assert [c[1] for c in encoder.calls if c[0] == "query"] == [
+        ["question"],
+        ["different"],
+        ["different"],
+        ["question"],
+    ]
 
 
 def test_stable_ties_input_isolation_and_automatic_build(chunks):

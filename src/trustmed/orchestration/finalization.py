@@ -1,12 +1,14 @@
 """Bound repair and render verified claims with canonical citations."""
 
 import re
+from contextlib import nullcontext
 from time import perf_counter
 from typing import Literal
 
 from pydantic import Field, ValidationError
 
 from trustmed.ingestion.experience import CONTACT
+from trustmed.latency import timed
 from trustmed.orchestration.grounding import GenerationError
 from trustmed.retrieval.experience import asks_about_anecdotal_causation
 from trustmed.schemas.common import Contract
@@ -234,6 +236,24 @@ def _experience_section(request, generator):
 
 
 def finalize(request, generator, verifier, provenance, calibration=None):
+    def experiences():
+        return _experience_section(request, generator)
+
+    concurrent = getattr(type(generator), "parallel_experience", None)
+    if (
+        concurrent
+        and request.evidence
+        and request.patient_experience_evidence
+        and not asks_about_anecdotal_causation(request.query)
+    ):
+        pending = generator.parallel_experience(experiences)
+    else:
+        pending = nullcontext(experiences)
+    with pending as collect:
+        return _finalize(request, generator, verifier, provenance, calibration, collect)
+
+
+def _finalize(request, generator, verifier, provenance, calibration, collect):
     started = perf_counter()
     limitations = list(request.limitations)
     start_run = getattr(generator, "start_run", None)
@@ -249,12 +269,38 @@ def finalize(request, generator, verifier, provenance, calibration=None):
     evidence_gap = False
     relationship_unestablished = False
 
+    provider = getattr(verifier, "__self__", None)
+    batch = (
+        getattr(provider, "verify_many", None)
+        if verifier == getattr(provider, "verify", None)
+        else None
+    )
+
+    def unavailable(exc):
+        limitations.append(f"Claim verification could not complete ({exc}).")
+        return SupportJudgment(state="INSUFFICIENT", rationale="Verifier unavailable.")
+
     def judge(text, evidence):
         try:
             return verifier(text, evidence)
         except GenerationError as exc:
-            limitations.append(f"Claim verification could not complete ({exc}).")
-            return SupportJudgment(state="INSUFFICIENT", rationale="Verifier unavailable.")
+            return unavailable(exc)
+
+    judgments = {}
+
+    def judge_many(pairs):
+        # A repair can repeat unchanged claims. Share only identical verifier
+        # inputs within this answer; never cache a transport failure.
+        keys = [
+            (claim, item.evidence_id, item.passage.title, item.passage.passage_text)
+            for claim, item in pairs
+        ]
+        missing = {key: pair for key, pair in zip(keys, pairs, strict=True) if key not in judgments}
+        fresh = dict(zip(missing, batch(list(missing.values())), strict=True))
+        judgments.update(
+            {key: value for key, value in fresh.items() if not isinstance(value, GenerationError)}
+        )
+        return [judgments[key] if key in judgments else unavailable(fresh[key]) for key in keys]
 
     def run(feedback=()):
         draft = GroundedDraft.model_validate(generator.generate(request, feedback=feedback))
@@ -263,11 +309,19 @@ def finalize(request, generator, verifier, provenance, calibration=None):
         if draft.answer.strip() and not draft.claims and not draft.relationship_unestablished:
             limitations.append("Generation returned no verifiable claims.")
         return (
-            verify_draft(request, draft, judge, provenance, model),
+            verify_draft(
+                request,
+                draft,
+                judge,
+                provenance,
+                model,
+                verify_many=judge_many if batch is not None else None,
+            ),
             bool(draft.limitations),
             draft.relationship_unestablished,
         )
 
+    repair = timed("clinical.repair_round")(run)
     if request.evidence:
         try:
             current, evidence_gap, relationship_unestablished = run()
@@ -279,7 +333,7 @@ def finalize(request, generator, verifier, provenance, calibration=None):
                     {"claim": row.claim.text, "state": row.state, "reason": row.rationale}
                     for row in failures
                 )
-                repaired, repaired_gap, repaired_relationship_gap = run(feedback)
+                repaired, repaired_gap, repaired_relationship_gap = repair(feedback)
                 if repaired or repaired_relationship_gap:
                     archived = [row for row in current if row not in repaired]
                     current = repaired
@@ -322,7 +376,7 @@ def finalize(request, generator, verifier, provenance, calibration=None):
             relevance = assess_rows(approved)
             if relevance == "ANSWER_NOT_RELEVANT" and not attempts:
                 attempts = 1
-                repaired, repaired_gap, repaired_relationship = run(
+                repaired, repaired_gap, repaired_relationship = repair(
                     (
                         {
                             "state": "ANSWER_NOT_RELEVANT",
@@ -376,9 +430,7 @@ def finalize(request, generator, verifier, provenance, calibration=None):
         or (initial.unsupported_claim_count and len(current) < initial.factual_claim_count)
     ):
         lines.append(INSUFFICIENT)
-    observations, experience_citations, experience_status, experience_audit = _experience_section(
-        request, generator
-    )
+    observations, experience_citations, experience_status, experience_audit = collect()
     experience_requested = request.experience_query_reason in {
         "experience_requested",
         "unavailable",

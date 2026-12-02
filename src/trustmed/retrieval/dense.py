@@ -1,13 +1,28 @@
 """One embedding per chunk, exact in-memory cosine search, no vector database."""
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 
 import numpy as np
 
+from trustmed.latency import span, timed
 from trustmed.retrieval.batch_embeddings import load_corpus_embeddings, validate_corpus_embeddings
 from trustmed.retrieval.config import DenseConfig
 from trustmed.retrieval.embeddings import RetrievalEncoder, SentenceTransformerEncoder
 from trustmed.schemas import Chunk, EvidenceItem, RetrievalResult
+
+_turn_vector = ContextVar("trustmed_turn_query_vector", default=None)
+
+
+@contextmanager
+def share_query_encoding():
+    """One encoder output per active turn, shared by the sequential E and P searches."""
+    token = _turn_vector.set({})
+    try:
+        yield
+    finally:
+        _turn_vector.reset(token)
 
 
 def _unit_vectors(values, expected_rows: int) -> np.ndarray:
@@ -44,6 +59,7 @@ class DenseRetriever:
         self._artifact_manifest: dict | None = None
 
     @classmethod
+    @timed("dense.load_saved")
     def from_artifacts(cls, chunks_path, artifact_dir, config: DenseConfig, *, encoder=None):
         """Load the corpus matrix without encoding any document texts."""
         chunks, vectors, manifest = load_corpus_embeddings(
@@ -53,7 +69,7 @@ class DenseRetriever:
             revision=config.revision,
             normalize=config.normalize_embeddings,
         )
-        return cls._from_verified_vectors(chunks, vectors, manifest, config, encoder)
+        return cls.from_verified_vectors(chunks, vectors, manifest, config, encoder)
 
     @classmethod
     def from_corpus_artifacts(cls, chunks, chunk_file_hash, artifact_dir, config, *, encoder=None):
@@ -66,10 +82,11 @@ class DenseRetriever:
             revision=config.revision,
             normalize=config.normalize_embeddings,
         )
-        return cls._from_verified_vectors(chunks, vectors, manifest, config, encoder)
+        return cls.from_verified_vectors(chunks, vectors, manifest, config, encoder)
 
     @classmethod
-    def _from_verified_vectors(cls, chunks, vectors, manifest, config, encoder):
+    def from_verified_vectors(cls, chunks, vectors, manifest, config, encoder=None):
+        """Bind rows already verified by the corpus artifact loader, in manifest order."""
         retriever = cls(chunks, config, encoder=encoder)
         retriever._vectors = _unit_vectors(vectors, len(chunks))
         retriever._artifact_manifest = manifest
@@ -102,6 +119,7 @@ class DenseRetriever:
         # Always normalize for cosine, even when the model-side normalization is disabled.
         self._vectors = _unit_vectors(vectors, len(self.chunks))
 
+    @timed("dense")
     def search(self, query: str, top_k: int | None = None) -> list[RetrievalResult]:
         k = self.config.default_top_k if top_k is None else top_k
         if k < 1:
@@ -118,10 +136,21 @@ class DenseRetriever:
                 raise ValueError("Query encoder revision differs from saved embeddings")
             if info.get("model_name") not in (None, self.config.model_name):
                 raise ValueError("Query encoder model differs from saved embeddings")
-        vector = _unit_vectors(self.encoder.encode_query([query], **self._encode_options()), 1)
+        options = self._encode_options()
+        cache = _turn_vector.get()
+        key = (id(self.encoder), query, tuple(options.items()))
+        if cache is not None and key in cache:
+            _, vector = cache[key]
+        else:
+            with span("dense.encode_query"):
+                vector = _unit_vectors(self.encoder.encode_query([query], **options), 1)
+            if cache is not None:
+                cache.clear()
+                cache[key] = self.encoder, vector
         if vector.shape[1] != self._vectors.shape[1]:
             raise ValueError("Query and document embedding dimensions differ")
-        scores = np.clip(self._vectors @ vector[0], -1, 1)
+        with span("dense.similarity"):
+            scores = np.clip(self._vectors @ vector[0], -1, 1)
         order = sorted(
             range(len(self.chunks)), key=lambda i: (-float(scores[i]), self.chunks[i].chunk_id)
         )
